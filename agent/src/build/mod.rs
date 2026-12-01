@@ -13,7 +13,7 @@ mod model_selection;
 mod registry;
 mod stages;
 
-pub use model_selection::configured_model_applies;
+pub use model_selection::should_apply_model;
 
 use stages::{build_prompt_setup, build_tools, open_session_repository, resolve_setup};
 

@@ -12,7 +12,7 @@ pub(super) fn apply_model_settings(
     if let Some(model) = model_override {
         provider.set_model(model);
     } else if let Some(ref model) = config.model
-        && configured_model_applies(config, provider_label, model)
+        && should_apply_model(config, provider_label, model)
     {
         provider.set_model(model);
     }
@@ -30,7 +30,7 @@ pub(super) fn apply_model_settings(
     }
 }
 
-pub fn configured_model_applies(config: &Settings, provider_label: &str, model: &str) -> bool {
+pub fn should_apply_model(config: &Settings, provider_label: &str, model: &str) -> bool {
     let configured = std::env::var("STYNX_MAIN_PROVIDER").ok().or_else(|| config.main_provider.clone());
     let provider_matches = configured
         .as_deref()
@@ -49,18 +49,18 @@ pub fn configured_model_applies(config: &Settings, provider_label: &str, model: 
 mod tests {
     use super::*;
 
-    fn settings(main_provider: &str) -> Settings {
+    fn build_settings(main_provider: &str) -> Settings {
         serde_json::from_value(serde_json::json!({ "main_provider": main_provider })).unwrap()
     }
 
     #[test]
-    fn configured_model_only_applies_to_its_provider_family() {
-        let claude = settings("claude");
-        assert!(!configured_model_applies(&claude, "claude", "deepseek-v4-pro"));
-        assert!(configured_model_applies(&claude, "claude", "claude-opus-4-6[1m]"));
-        let deepseek = settings("deepseek");
-        assert!(configured_model_applies(&deepseek, "deepseek", "deepseek-v4-pro"));
-        assert!(!configured_model_applies(&deepseek, "claude", "deepseek-v4-pro"));
-        assert!(!configured_model_applies(&deepseek, "deepseek", "claude-sonnet-4-6"));
+    fn test_should_apply_model() {
+        let claude = build_settings("claude");
+        assert!(!should_apply_model(&claude, "claude", "deepseek-v4-pro"));
+        assert!(should_apply_model(&claude, "claude", "claude-opus-4-6[1m]"));
+        let deepseek = build_settings("deepseek");
+        assert!(should_apply_model(&deepseek, "deepseek", "deepseek-v4-pro"));
+        assert!(!should_apply_model(&deepseek, "claude", "deepseek-v4-pro"));
+        assert!(!should_apply_model(&deepseek, "deepseek", "claude-sonnet-4-6"));
     }
 }

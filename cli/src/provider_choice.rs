@@ -97,7 +97,7 @@ impl MainProvider {
         let provider = &self.provider;
         if let Some(ref model) = cli.model { provider.set_model(model); }
         else if let Some(ref model) = config.model
-            && stynx_agent::configured_model_applies(config, &self.label, model)
+            && stynx_agent::should_apply_model(config, &self.label, model)
         {
             provider.set_model(model);
         }

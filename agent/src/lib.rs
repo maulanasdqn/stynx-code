@@ -16,7 +16,7 @@ pub mod sessions;
 pub mod commands;
 pub mod truncus;
 
-pub use build::{AppHandles, AppOptions, build_app, configured_model_applies};
+pub use build::{AppHandles, AppOptions, build_app, should_apply_model};
 pub use git::{load_git_branch, load_git_status, is_git_repo};
 pub use keys::{apply_persisted_keys, save_provider_key};
 pub use prompt_sections::Environment;
