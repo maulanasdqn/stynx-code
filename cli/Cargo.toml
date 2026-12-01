@@ -6,6 +6,7 @@ description = "stynx-code — interactive AI coding assistant"
 license = "MIT"
 repository = "https://github.com/maulanasdqn/stynx-code"
 readme = "../README.md"
+exclude = ["/README.md"]
 
 [[bin]]
 name = "stynx"
