@@ -50,7 +50,7 @@ impl ShellRegistry {
         Ok(handle)
     }
 
-    pub async fn read_background(&self, handle: &str, full: bool) -> AppResult<String> {
+    pub async fn read_background_output(&self, handle: &str, full: bool) -> AppResult<String> {
         let guard = self.background.lock().await;
         let bg = guard
             .get(handle)

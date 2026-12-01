@@ -101,7 +101,7 @@ prefer `background: true` for anything that legitimately runs longer."
 
         if let Some(handle) = input.get("status").and_then(|v| v.as_str()) {
             let full = input.get("full").and_then(|v| v.as_bool()).unwrap_or(false);
-            return self.shells.read_background(handle, full).await;
+            return self.shells.read_background_output(handle, full).await;
         }
 
         let command = input

@@ -68,7 +68,7 @@ impl Tool for RecentSessionsTool {
         let project = resolve_project(&input, &self.project);
         let response = self
             .client
-            .fetch_sessions(project.as_deref(), get_limit(&input, 10))
+            .fetch_truncus_sessions(project.as_deref(), get_limit(&input, 10))
             .await
             .map_err(to_tool_error)?;
         if response.sessions.is_empty() {
@@ -106,7 +106,7 @@ impl Tool for GetSessionTool {
     fn is_read_only(&self, _input: &Value) -> bool { true }
     async fn run(&self, input: Value) -> AppResult<String> {
         let id = get_required_text(&input, "session_id")?;
-        let meta = self.client.fetch_session(id).await.map_err(to_tool_error)?;
+        let meta = self.client.fetch_truncus_session(id).await.map_err(to_tool_error)?;
         Ok(render_session(&meta))
     }
 }

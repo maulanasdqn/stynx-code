@@ -75,7 +75,7 @@ impl ApiClient {
             .await
     }
 
-    pub async fn fetch_sessions(
+    pub async fn fetch_truncus_sessions(
         &self,
         project: Option<&str>,
         limit: usize,
@@ -88,7 +88,7 @@ impl ApiClient {
             .await
     }
 
-    pub async fn fetch_session(&self, id: &str) -> Result<SessionMeta, String> {
+    pub async fn fetch_truncus_session(&self, id: &str) -> Result<SessionMeta, String> {
         self.send_request(self.http.get(self.build_url(&format!("/v1/sessions/{id}"))))
             .await
     }
