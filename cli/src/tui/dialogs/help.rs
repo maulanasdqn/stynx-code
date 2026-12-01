@@ -39,7 +39,6 @@ const SLASH: &[(&str, &str)] = &[
     ("/review", "Review current diff"),
     ("/commit", "Generate commit message"),
     ("/memory", "Show CLAUDE.md"),
-    ("/init", "Create / update CLAUDE.md"),
     ("/add <path>", "Pin a file to every message"),
     ("/files", "List pinned files"),
     ("/skills", "List available skills"),
@@ -47,7 +46,6 @@ const SLASH: &[(&str, &str)] = &[
     ("/rewind [n]", "Remove last n exchanges"),
     ("/export", "Export conversation"),
     ("/copy", "Copy last response"),
-    ("/undo [n]", "Restore last n file edits"),
     ("/config", "Show merged config"),
     ("/permissions", "Show allow / deny rules"),
 ];

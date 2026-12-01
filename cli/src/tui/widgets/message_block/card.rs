@@ -4,60 +4,46 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
-use crate::tui::theme;
-
 pub(super) const CARD_MARGIN: usize = 1;
-const CARD_CHROME: usize = 4;
+const SURFACE_PADDING: usize = 2;
 
-#[derive(Default)]
-pub(super) struct CardRow {
-    pub(super) left: Vec<Span<'static>>,
-    pub(super) right: Vec<Span<'static>>,
-    pub(super) fill: Option<Color>,
+pub(super) struct Surface {
+    pub(super) indent: usize,
+    pub(super) width: usize,
+    pub(super) fill: Color,
 }
 
-impl CardRow {
-    pub(super) fn from_left(left: Vec<Span<'static>>) -> Self {
-        Self { left, ..Self::default() }
+impl Surface {
+    pub(super) fn text_width(&self) -> usize {
+        self.width.saturating_sub(SURFACE_PADDING * 2).max(1)
     }
-}
 
-pub(super) fn compute_card_text_width(width: usize) -> usize {
-    width.saturating_sub(CARD_MARGIN * 2 + CARD_CHROME).max(8)
-}
+    fn build_edge(&self, corners: (&str, &str), middle: &str) -> Line<'static> {
+        let inner = self.width.saturating_sub(2);
+        Line::from(vec![
+            Span::raw(" ".repeat(self.indent)),
+            Span::styled(format!("{}{}{}", corners.0, middle.repeat(inner), corners.1), Style::default().fg(self.fill)),
+        ])
+    }
 
-fn paint_spans(spans: Vec<Span<'static>>, fill: Color) -> Vec<Span<'static>> {
-    spans
-        .into_iter()
-        .map(|span| {
-            let style = if span.style.bg.is_some() { span.style } else { span.style.bg(fill) };
+    pub(super) fn build_top_edge(&self) -> Line<'static> {
+        self.build_edge(("▗", "▖"), "▄")
+    }
+
+    pub(super) fn build_bottom_edge(&self) -> Line<'static> {
+        self.build_edge(("▝", "▘"), "▀")
+    }
+
+    pub(super) fn build_line(&self, spans: Vec<Span<'static>>) -> Line<'static> {
+        let used: usize = spans.iter().map(|span| span.content.width()).sum();
+        let fill = Style::default().bg(self.fill);
+        let mut line = vec![Span::raw(" ".repeat(self.indent)), Span::styled(" ".repeat(SURFACE_PADDING), fill)];
+        line.extend(spans.into_iter().map(|span| {
+            let style = if span.style.bg.is_some() { span.style } else { span.style.bg(self.fill) };
             Span::styled(span.content, style)
-        })
-        .collect()
-}
-
-fn measure_spans(spans: &[Span<'static>]) -> usize {
-    spans.iter().map(|span| span.content.width()).sum()
-}
-
-pub(super) fn build_card_line(row: CardRow, width: usize, bar: Color) -> Line<'static> {
-    let panel = theme::get_background_panel();
-    let fill = row.fill.unwrap_or(panel);
-    let inner = width.saturating_sub(CARD_MARGIN * 2);
-    let used = 2 + measure_spans(&row.left) + measure_spans(&row.right) + 1;
-    let gap = inner.saturating_sub(used);
-    let mut spans = vec![
-        Span::raw(" ".repeat(CARD_MARGIN)),
-        Span::styled("▌", Style::default().fg(bar).bg(panel)),
-        Span::styled(" ", Style::default().bg(fill)),
-    ];
-    spans.extend(paint_spans(row.left, fill));
-    spans.push(Span::styled(" ".repeat(gap), Style::default().bg(fill)));
-    spans.extend(paint_spans(row.right, fill));
-    spans.push(Span::styled(" ", Style::default().bg(fill)));
-    Line::from(spans)
-}
-
-pub(super) fn build_card(rows: Vec<CardRow>, width: usize, bar: Color) -> Vec<Line<'static>> {
-    rows.into_iter().map(|row| build_card_line(row, width, bar)).collect()
+        }));
+        let pad = self.width.saturating_sub(used + SURFACE_PADDING);
+        line.push(Span::styled(" ".repeat(pad), fill));
+        Line::from(line)
+    }
 }

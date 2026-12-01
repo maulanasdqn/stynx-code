@@ -8,6 +8,7 @@ use ratatui::{
 
 use crate::tui::state::InputState;
 use crate::tui::theme;
+use crate::tui::widgets::surface::paint_soft_surface;
 
 pub struct SlashPopover<'a> {
     pub state: &'a InputState,
@@ -64,7 +65,7 @@ impl<'a> Widget for SlashPopover<'a> {
         let max_show = 8usize;
         let count = self.state.slash_matches.len().min(max_show) as u16;
         let (max_cmd, max_desc) = self.compute_column_widths();
-        let inner_w = (max_cmd + max_desc + 7) as u16;
+        let inner_w = (max_cmd + max_desc + 9) as u16;
         let width = inner_w.min(self.anchor.width.saturating_sub(2)).max(20);
         let height = count + 2;
 
@@ -74,8 +75,7 @@ impl<'a> Widget for SlashPopover<'a> {
         let rect = Rect { x, y, width, height };
         Clear.render(rect, buf);
 
-        buf.set_style(rect, Style::default().bg(theme::get_background_panel()));
-        let inner = Rect { x: rect.x + 1, y: rect.y + 1, width: rect.width.saturating_sub(2), height: rect.height.saturating_sub(2) };
+        let inner = paint_soft_surface(rect, buf, theme::get_background_panel());
 
         Paragraph::new(self.build_match_lines((max_cmd, max_desc), max_show))
             .style(Style::default().bg(theme::get_background_panel()))

@@ -14,6 +14,7 @@ pub mod question_dialog;
 pub mod slash_popover;
 pub mod spinner;
 pub mod status_line;
+pub mod surface;
 pub mod thinking_panel;
 pub mod toast;
 pub mod summary_bar;

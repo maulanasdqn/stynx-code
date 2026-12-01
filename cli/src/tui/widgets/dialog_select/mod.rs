@@ -10,6 +10,7 @@ use ratatui::{
 
 use crate::tui::state::DialogOption;
 use crate::tui::theme;
+use crate::tui::widgets::surface::paint_soft_surface;
 
 pub struct DialogSelect<'a> {
     pub title: &'a str,
@@ -101,13 +102,7 @@ impl<'a> Widget for DialogSelect<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let dialog = Self::compute_dialog_rect(area);
         Clear.render(dialog, buf);
-        buf.set_style(dialog, Style::default().bg(theme::get_background_panel()));
-        let inner = Rect {
-            x: dialog.x + 2,
-            y: dialog.y + 1,
-            width: dialog.width.saturating_sub(4),
-            height: dialog.height.saturating_sub(2),
-        };
+        let inner = paint_soft_surface(dialog, buf, theme::get_background_panel());
 
         let rows = Layout::vertical([
             Constraint::Length(1),

@@ -3,6 +3,8 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use crate::tui::widgets::context_panel::CARD_BORDER_ROWS;
 use crate::tui::widgets::input_box::COMPOSER_CHROME_ROWS;
 
+const THINKING_CHROME_ROWS: usize = 3;
+
 pub struct LayoutResult {
     pub diff: Option<Rect>,
     pub tool_info: Option<Rect>,
@@ -85,7 +87,7 @@ impl MainLayout {
 
         let content = input_lines.clamp(1, 8) as u16;
         let input_h = (content + COMPOSER_CHROME_ROWS).min(main.height.saturating_sub(5));
-        let thinking_h: u16 = if thinking_lines == 0 { 0 } else { (1 + thinking_lines.min(12)) as u16 };
+        let thinking_h: u16 = if thinking_lines == 0 { 0 } else { (THINKING_CHROME_ROWS + thinking_lines.min(12)) as u16 };
         let delegate_h: u16 = delegate_lines.min(8) as u16;
 
         let mut constraints: Vec<Constraint> = vec![Constraint::Min(1)];

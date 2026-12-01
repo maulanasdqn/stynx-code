@@ -9,6 +9,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::tui::state::PermissionChoice;
 use crate::tui::theme;
+use crate::tui::widgets::surface::paint_soft_surface;
 use crate::tui::widgets::toast::wrap_plain;
 
 const MAX_COMMAND_LINES: usize = 6;
@@ -85,10 +86,8 @@ fn build_hint_line() -> Line<'static> {
 
 fn paint_card(card: Rect, buf: &mut Buffer, bar: Color) {
     let panel = theme::get_background_panel();
-    for y in card.y..card.y + card.height {
-        for x in card.x..card.x + card.width {
-            buf[(x, y)].set_style(Style::default().bg(panel));
-        }
+    let body = paint_soft_surface(card, buf, panel);
+    for y in body.y..body.y + body.height {
         buf[(card.x, y)].set_symbol("▌");
         buf[(card.x, y)].set_style(Style::default().fg(bar).bg(panel));
     }

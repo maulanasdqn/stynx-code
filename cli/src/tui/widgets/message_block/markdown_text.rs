@@ -6,8 +6,10 @@ use ratatui::{
 use crate::tui::theme;
 use crate::tui::widgets::markdown::{render_md_line_wrapped, is_table_line, render_table_block};
 
-use super::card::{CardRow, build_card_line, compute_card_text_width};
+use super::card::Surface;
 use super::tool_rows::truncate_text;
+
+const CODE_INDENT: usize = 2;
 
 struct MarkdownLines {
     lines: Vec<Line<'static>>,
@@ -22,28 +24,35 @@ impl MarkdownLines {
         self.lines.extend(lines);
     }
 
-    fn push_card_row(&mut self, row: CardRow) {
-        self.lines.push(build_card_line(row, self.width, theme::get_border()));
+    fn build_code_surface(&self) -> Surface {
+        Surface { indent: CODE_INDENT, width: self.width.saturating_sub(CODE_INDENT + 1), fill: theme::get_background_panel() }
+    }
+
+    fn push_surface_line(&mut self, line: Line<'static>) {
+        self.lines.push(line);
         self.is_card.push(true);
     }
 
     fn push_code_fence(&mut self, trimmed_start: &str) {
+        let surface = self.build_code_surface();
         if self.code_language.take().is_some() {
-            self.push_card_row(CardRow::default());
+            self.push_surface_line(surface.build_bottom_edge());
             return;
         }
         let language = trimmed_start.trim_start_matches('`').trim();
         let label = if language.is_empty() { "code" } else { language };
         self.code_language = Some(label.to_string());
         let style = Style::default().fg(theme::get_text_muted()).add_modifier(Modifier::BOLD);
-        self.push_card_row(CardRow::from_left(vec![Span::styled(label.to_string(), style)]));
+        self.push_surface_line(surface.build_top_edge());
+        self.push_surface_line(surface.build_line(vec![Span::styled(label.to_string(), style)]));
     }
 
     fn push_code_line(&mut self, raw: &str) {
+        let surface = self.build_code_surface();
         let is_mermaid = self.code_language.as_deref() == Some("mermaid");
         let color = if is_mermaid { theme::get_gold() } else { theme::get_text() };
-        let code = truncate_text(&raw.trim_end().replace('\t', "    "), compute_card_text_width(self.width));
-        self.push_card_row(CardRow::from_left(vec![Span::styled(code, Style::default().fg(color))]));
+        let code = truncate_text(&raw.trim_end().replace('\t', "    "), surface.text_width());
+        self.push_surface_line(surface.build_line(vec![Span::styled(code, Style::default().fg(color))]));
     }
 
     fn push_blank(&mut self) {

@@ -9,9 +9,10 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::tui::state::{AppState, DiffLine, DiffLineKind, DisplayToolUse, ToolUseStatus};
 use crate::tui::theme;
-use crate::tui::widgets::context_panel::{build_card_title, build_sidebar_card};
+use crate::tui::widgets::surface::paint_soft_surface;
 
 const DIFF_TINT: f32 = 0.18;
+const HEADER_ROWS: u16 = 2;
 
 pub struct DiffPanel<'a> {
     pub state: &'a mut AppState,
@@ -75,7 +76,7 @@ fn build_edit_header(tool: &DisplayToolUse, cwd: &str, width: usize) -> Line<'st
 }
 
 fn build_diff_line(line: &DiffLine, width: usize) -> Line<'static> {
-    let base = theme::get_background();
+    let base = theme::get_background_panel();
     let (sign, sign_color, text_color, fill) = match line.kind {
         DiffLineKind::Added => ("+", theme::get_success(), theme::get_text(), theme::blend(theme::get_success(), base, DIFF_TINT)),
         DiffLineKind::Removed => ("-", theme::get_error(), theme::get_text(), theme::blend(theme::get_error(), base, DIFF_TINT)),
@@ -107,12 +108,15 @@ fn render_diff_lines(state: &AppState, width: usize) -> (Vec<Line<'static>>, usi
     (lines, tools.len())
 }
 
-fn build_panel_title(edits: usize) -> Line<'static> {
-    let mut title = build_card_title("± Diff".to_string());
+fn build_panel_title(edits: usize, is_focused: bool) -> Line<'static> {
+    let mut title = Line::from(Span::styled("Changes", Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD)));
     if edits > 0 {
         let style = Style::default().fg(theme::get_text()).bg(theme::get_background_element());
+        title.spans.push(Span::raw("  "));
         title.spans.push(Span::styled(format!(" {edits} "), style));
-        title.spans.push(Span::raw(" "));
+    }
+    if is_focused {
+        title.spans.push(Span::styled("  ●", Style::default().fg(theme::get_primary())));
     }
     title
 }
@@ -129,23 +133,24 @@ fn render_empty_state(inner: Rect, buf: &mut Buffer) {
 
 impl<'a> Widget for DiffPanel<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let (body, edits) = render_diff_lines(self.state, usize::from(area.width.saturating_sub(2)));
-        let mut block = build_sidebar_card(build_panel_title(edits), self.state.diff_panel.focused);
-        let visible = usize::from(area.height.saturating_sub(2)).max(1);
+        let inner = paint_soft_surface(area, buf, theme::get_background_panel());
+        let (body, edits) = render_diff_lines(self.state, usize::from(inner.width));
+        buf.set_line(inner.x, inner.y, &build_panel_title(edits, self.state.diff_panel.focused), inner.width);
+        let list = Rect { y: inner.y + HEADER_ROWS, height: inner.height.saturating_sub(HEADER_ROWS), ..inner };
+        if body.is_empty() {
+            render_empty_state(list, buf);
+            return;
+        }
+        let visible = usize::from(list.height).max(1);
         let max_scroll = body.len().saturating_sub(visible);
         let scroll = self.state.diff_panel.scroll.min(max_scroll);
         self.state.diff_panel.scroll = scroll;
         if body.len() > visible {
-            let position = format!(" {} / {} ", (scroll + visible).min(body.len()), body.len());
-            block = block.title_bottom(Line::from(Span::styled(position, Style::default().fg(theme::get_text_muted()))).right_aligned());
-        }
-        let inner = block.inner(area);
-        block.render(area, buf);
-        if body.is_empty() {
-            render_empty_state(inner, buf);
-            return;
+            let position = format!("{} / {}", (scroll + visible).min(body.len()), body.len());
+            let x = inner.x + inner.width.saturating_sub(u16::try_from(position.width()).unwrap_or(0));
+            buf.set_string(x, inner.y, position, Style::default().fg(theme::get_text_muted()));
         }
         let lines: Vec<Line<'static>> = body.into_iter().skip(scroll).take(visible).collect();
-        Paragraph::new(lines).render(inner, buf);
+        Paragraph::new(lines).render(list, buf);
     }
 }

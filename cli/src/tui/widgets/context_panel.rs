@@ -3,11 +3,12 @@ use ratatui::{
     layout::Rect,
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Paragraph, Widget},
+    widgets::{Paragraph, Widget},
 };
 
 use crate::tui::state::AppState;
 use crate::tui::theme;
+use crate::tui::widgets::surface::paint_soft_surface;
 
 pub const CARD_BORDER_ROWS: usize = 2;
 const GAUGE_CELLS: usize = 12;
@@ -40,7 +41,7 @@ fn compute_percent_color(percent: f64) -> Color {
 }
 
 fn build_row(label: &str, value: Vec<Span<'static>>) -> Line<'static> {
-    let mut spans = vec![Span::styled(format!(" {label:<LABEL_WIDTH$}"), Style::default().fg(theme::get_text_muted()))];
+    let mut spans = vec![Span::styled(format!("{label:<LABEL_WIDTH$}"), Style::default().fg(theme::get_text_muted()))];
     spans.extend(value);
     Line::from(spans)
 }
@@ -60,6 +61,8 @@ pub fn render_panel_lines(state: &AppState) -> Vec<Line<'static>> {
     let percent = (used as f64 / window as f64 * 100.0).min(100.0);
     let text = Style::default().fg(theme::get_text());
     vec![
+        Line::from(Span::styled(build_panel_title(state), text.add_modifier(Modifier::BOLD))),
+        Line::from(""),
         build_row("Context", vec![
             Span::styled(compact_tokens(used), text),
             Span::styled(format!(" · {percent:.0}%"), Style::default().fg(compute_percent_color(percent))),
@@ -70,28 +73,13 @@ pub fn render_panel_lines(state: &AppState) -> Vec<Line<'static>> {
     ]
 }
 
-pub fn build_sidebar_card(title: Line<'static>, is_focused: bool) -> Block<'static> {
-    let border = if is_focused { theme::get_border_active() } else { theme::get_border() };
-    Block::default()
-        .borders(Borders::ALL)
-        .border_type(BorderType::Rounded)
-        .border_style(Style::default().fg(border))
-        .title(title)
-}
-
-pub fn build_card_title(text: String) -> Line<'static> {
-    Line::from(Span::styled(format!(" {text} "), Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD)))
-}
-
 pub struct ContextPanel<'a> {
     pub state: &'a AppState,
 }
 
 impl<'a> Widget for ContextPanel<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let block = build_sidebar_card(build_card_title(build_panel_title(self.state)), false);
-        let inner = block.inner(area);
-        block.render(area, buf);
+        let inner = paint_soft_surface(area, buf, theme::get_background_panel());
         Paragraph::new(render_panel_lines(self.state)).render(inner, buf);
     }
 }

@@ -7,6 +7,7 @@ use ratatui::{
 };
 
 use crate::tui::theme;
+use crate::tui::widgets::surface::paint_soft_surface;
 use crate::tui::widgets::spinner::FRAMES;
 
 mod line_wrap;
@@ -35,19 +36,15 @@ fn list_body_lines(text: &str, visible_body: usize) -> Vec<&str> {
     v
 }
 
-fn paint_panel_background(area: Rect, buf: &mut Buffer, accent: Color) {
+fn paint_panel_background(area: Rect, buf: &mut Buffer, accent: Color) -> Rect {
     let panel = theme::get_background_panel();
-    for y in area.y..area.y + area.height {
-        for x in area.x..area.x + area.width {
-            buf[(x, y)].set_style(Style::default().bg(panel));
-        }
-    }
-
-    for y in area.y..area.y + area.height {
+    let body = paint_soft_surface(area, buf, panel);
+    for y in body.y..body.y + body.height {
         buf[(area.x, y)]
             .set_char('▌')
             .set_style(Style::default().fg(accent).bg(panel));
     }
+    body
 }
 
 fn build_header_line(frame: char, accent: Color) -> Line<'static> {
@@ -75,26 +72,18 @@ impl<'a> Widget for ThinkingPanel<'a> {
 
         let frame = FRAMES[self.spinner_frame % FRAMES.len()];
 
-        let visible_body = (area.height as usize).saturating_sub(1);
+        let visible_body = (area.height as usize).saturating_sub(3);
         let body_lines = list_body_lines(self.text, visible_body);
 
         let accent = theme::get_iris();
         let area = Rect { x: area.x + 1, width: area.width.saturating_sub(3), ..area };
 
-        paint_panel_background(area, buf, accent);
-
-        let pad: u16 = 2;
-        let inner_x = area.x + pad;
-        let inner_width = area.width.saturating_sub(pad + 1) as usize;
+        let body = paint_panel_background(area, buf, accent);
+        let inner_width = usize::from(body.width);
 
         let header = build_header_line(frame, accent);
 
-        let inner_area = Rect {
-            x: inner_x,
-            y: area.y,
-            width: inner_width as u16,
-            height: area.height,
-        };
+        let inner_area = body;
 
         let mut lines: Vec<Line<'static>> = vec![header];
         for raw in body_lines {

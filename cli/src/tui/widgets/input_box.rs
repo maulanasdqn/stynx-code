@@ -5,12 +5,13 @@ use ratatui::{
     layout::Rect,
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Paragraph, Widget},
+    widgets::{Paragraph, Widget},
 };
 
 use crate::tui::state::InputState;
 use crate::tui::theme;
 use crate::tui::widgets::input_wrap::{wrap, Wrapped};
+use crate::tui::widgets::surface::paint_soft_surface;
 
 pub const COMPOSER_CHROME_ROWS: u16 = 3;
 
@@ -51,13 +52,6 @@ fn paint_cursor(buf: &mut Buffer, inner: Rect, cursor: (usize, usize)) {
 }
 
 impl<'a> InputBox<'a> {
-    fn build_frame_block(&self) -> Block<'static> {
-        Block::default()
-            .borders(Borders::ALL)
-            .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(theme::get_border()))
-    }
-
     fn render_hint_row(&self, row: Rect, buf: &mut Buffer) {
         let left = Line::from(build_hint_spans(&[("@", "files"), ("/", "commands")]));
         let right_hints: &[(&'static str, &'static str)] = if self.focused { &[("⇧↵", "newline"), ("↵", "send")] } else { &[("esc", "stop")] };
@@ -121,9 +115,7 @@ impl<'a> InputBox<'a> {
 
 impl<'a> Widget for InputBox<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let block = self.build_frame_block();
-        let inner = block.inner(area);
-        block.render(area, buf);
+        let inner = paint_soft_surface(area, buf, theme::get_background_panel());
         if inner.height < 2 {
             self.render_text(inner, buf);
             return;

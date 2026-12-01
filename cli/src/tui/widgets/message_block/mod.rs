@@ -12,7 +12,6 @@ use ratatui::{
 use crate::tui::state::{DisplayMessage, MessagePart};
 use crate::tui::theme;
 
-use card::{CardRow, build_card, compute_card_text_width};
 use markdown_text::render_markdown;
 use tool_rows::{truncate_text, render_tool_row};
 use user_bubble::render_user_bubble;
@@ -20,6 +19,7 @@ use user_bubble::render_user_bubble;
 const INDENT: &str = "   ";
 const BASH_LINES: usize = 10;
 const DIFF_LINES: usize = 40;
+const THOUGHT_MARGIN: usize = 4;
 
 enum Row {
     Text(Vec<Line<'static>>),
@@ -75,21 +75,19 @@ fn find_thought_row(message: &DisplayMessage, width: usize) -> Option<Row> {
     let first_line = message.thinking.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or_default();
     let preview = first_line.trim_start_matches("**").replace("**", "");
     let muted = Style::default().fg(theme::get_text_muted());
-    let rows = vec![
-        CardRow::from_left(vec![Span::styled("◌  Thinking", muted.add_modifier(Modifier::BOLD))]),
-        CardRow::from_left(vec![Span::styled(
-            format!("{INDENT}{}", truncate_text(&preview, compute_card_text_width(width).saturating_sub(INDENT.len()))),
-            muted.add_modifier(Modifier::ITALIC),
-        )]),
-    ];
-    Some(Row::Block(build_card(rows, width, theme::get_border())))
+    let label = format!("{INDENT}◌  Thinking  ");
+    let room = width.saturating_sub(label.len() + THOUGHT_MARGIN);
+    Some(Row::Inline(vec![Line::from(vec![
+        Span::styled(label, muted.add_modifier(Modifier::BOLD)),
+        Span::styled(truncate_text(&preview, room), muted.add_modifier(Modifier::ITALIC)),
+    ])]))
 }
 
 fn build_text_row(text: &str, width: usize) -> Row {
-    let mut lines = vec![Line::from(Span::styled(
-        format!("{INDENT}STYNX"),
-        Style::default().fg(theme::get_text_muted()).add_modifier(Modifier::BOLD),
-    ))];
+    let mut lines = vec![Line::from(vec![
+        Span::styled(format!("{INDENT}✦ "), Style::default().fg(theme::get_primary())),
+        Span::styled("Stynx", Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD)),
+    ])];
     lines.extend(render_markdown(text, width));
     Row::Text(lines)
 }
