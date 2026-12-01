@@ -39,7 +39,7 @@ Highlights:
 
 ## Desktop
 
-Native GPUI app in `stynx-code-desktop/`, targeting macOS, Windows, and Linux from one Rust codebase (no webview, no Node toolchain). It links `stynx-code-app` directly, so the desktop app runs the same engine as the TUI in one process. It has two modes, toggled from the toolbar or with `⌘⇧E`.
+Native GPUI app in `desktop/`, targeting macOS, Windows, and Linux from one Rust codebase (no webview, no Node toolchain). It links `stynx-agent` directly, so the desktop app runs the same engine as the TUI in one process. It has two modes, toggled from the toolbar or with `⌘⇧E`.
 
 **Chat mode** — the agent conversation, with workspaces, sessions, model and permission controls, interns, and a live diff panel for every file the agent touches.
 
@@ -61,13 +61,13 @@ Native GPUI app in `stynx-code-desktop/`, targeting macOS, Windows, and Linux fr
 - **Stynx Agent panel** — asks about the current file or selection (`⌘L`) with the context attached as a chip.
 
 ```bash
-cargo run -p stynx-code-desktop -- .             # develop: open this folder
+cargo run -p stynx-desktop -- .             # develop: open this folder
 cargo install cargo-packager --locked
-cargo build --release -p stynx-code-desktop
-cargo packager -p stynx-code-desktop --release   # .dmg / .deb / .AppImage / NSIS .exe per host OS
+cargo build --release -p stynx-desktop
+cargo packager -p stynx-desktop --release   # .dmg / .deb / .AppImage / NSIS .exe per host OS
 ```
 
-Code mode includes code ported from [Koma](https://github.com/aula-id/koma) (Apache-2.0); see `stynx-code-desktop/THIRD_PARTY_NOTICES.md`.
+Code mode includes code ported from [Koma](https://github.com/aula-id/koma) (Apache-2.0); see `desktop/THIRD_PARTY_NOTICES.md`.
 
 ## Install
 
@@ -75,7 +75,7 @@ Code mode includes code ported from [Koma](https://github.com/aula-id/koma) (Apa
 # from source
 git clone https://github.com/maulanasdqn/stynx-code
 cd stynx-code
-cargo install --path stynx-code
+cargo install --path cli
 
 # with nix
 nix develop
@@ -460,7 +460,7 @@ At 60% token threshold, the engine automatically invokes the compactor to free u
 
 ### Context compaction
 
-When tokens exceed 60% of the limit, the engine builds a text summary of the conversation so far and sends it to the provider for summarization. If the provider call fails, it falls back to keeping the last 6 messages intact. The `stynx-code-compact` crate provides a deeper 4-stage pipeline (Auto → Micro → Session Memory → Full) available for additional compaction strategies.
+When tokens exceed 60% of the limit, the engine builds a text summary of the conversation so far and sends it to the provider for summarization. If the provider call fails, it falls back to keeping the last 6 messages intact. The `compact` module of `stynx-agent` has a deeper 4-stage pipeline (Auto → Micro → Session Memory → Full) for more compaction strategies.
 
 ### File edit undo stack
 
@@ -468,24 +468,18 @@ Every file write/edit is tracked on an undo stack. Use `/undo [n]` to restore th
 
 ## Architecture
 
-The project is a 16-crate Rust workspace. Most crates follow Clean Architecture with `domain/`, `application/`, and `infrastructure/` layers where it adds value.
+The project is a 6-crate Rust workspace. Each crate is a folder at the repository root. Most modules follow Clean Architecture with `domain/`, `application/`, and `infrastructure/` layers where it adds value.
 
-- `stynx-code-errors`: Common application error types and results.
-- `stynx-code-types`: Core traits and structs for tools, providers, messages, and permissions.
-- `stynx-code-tools`: Implements 39 tools — 36 built-in (file I/O, shell, web, tasks, scheduling, LSP) plus 3 MCP dynamic tool wrappers.
-- `stynx-code-provider`: Anthropic SSE streaming and OpenAI-compatible provider integrations.
-- `stynx-code-engine`: Core query engine — multi-turn agentic loop, tool execution, context compaction, hooks, undo stack.
-- `stynx-code`: Main executable — CLI parsing, TUI orchestration, agent/intern delegation, skill loading, system prompt assembly.
-- `stynx-code-auth`: OAuth PKCE and API key credential resolution.
-- `stynx-code-permission`: Interactive and configuration-driven permission gating.
-- `stynx-code-commands`: Slash-command expansion and file reference resolution in the TUI.
-- `stynx-code-memory`: Per-project session persistence.
-- `stynx-code-config`: Global and project-specific settings, hooks, intern config.
-- `stynx-code-compact`: Conversation summarization pipeline (Auto → Micro → Session Memory → Full).
-- `stynx-code-tui`: `ratatui` terminal UI — state management, rendering, themes, widgets.
-- `stynx-code-app`: Application orchestration — agent tool registration, intern delegation (including background mode), system prompt assembly, main provider picker.
-- `stynx-code-truncus`: Truncus memory integration — recalls past session summaries and lessons, captures conversations, and exposes memory search tools.
-- `stynx-code-desktop`: GPUI desktop app — Chat and Code modes, IDE file system, terminals, git, language servers, MCP.
+| Folder | Crate | Contents |
+|---|---|---|
+| `core/` | `stynx-core` | Shared types and traits for messages, providers, tools, and permissions (the crate root), the error types (`errors`), and the settings, hooks, and intern config (`config`). |
+| `providers/` | `stynx-providers` | Anthropic SSE streaming and OpenAI-compatible providers (the crate root), and OAuth PKCE and API-key credentials (`auth`). |
+| `tools/` | `stynx-tools` | The 39 tools: 36 built-in tools (file I/O, shell, web, tasks, scheduling, LSP) and 3 MCP tool wrappers. |
+| `agent/` | `stynx-agent` | App assembly (the crate root: tool registration, intern delegation, system prompt, main provider picker), the query loop with hooks and the undo stack (`engine`), the summary pipeline (`compact`), permission gating (`permission`), session files (`sessions`), slash commands (`commands`), and the Truncus memory integration (`truncus`). |
+| `cli/` | `stynx-code` | The `stynx` binary: CLI parsing, the main loop, skill loading, and the `ratatui` terminal UI (`tui`). |
+| `desktop/` | `stynx-desktop` | The GPUI desktop app: Chat and Code modes, IDE file system, terminals, git, language servers, MCP. |
+
+The dependency order is `core` → `providers`, `tools` → `agent` → `cli`, `desktop`.
 
 ## License
 

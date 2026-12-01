@@ -1,0 +1,24 @@
+use stynx_core::ContentBlock;
+
+pub fn estimate_conversation_tokens(conversation: &stynx_core::Conversation) -> u64 {
+    conversation
+        .messages
+        .iter()
+        .map(|m| estimate_tokens(&m.content))
+        .sum::<u64>()
+        + conversation.system.as_ref().map_or(0, |s| s.len() as u64 / 4)
+}
+
+fn estimate_tokens(blocks: &[ContentBlock]) -> u64 {
+    let chars: usize = blocks
+        .iter()
+        .map(|b| match b {
+            ContentBlock::Text { text } => text.len(),
+            ContentBlock::ToolUse { name, input, .. } => name.len() + input.to_string().len(),
+            ContentBlock::ToolResult { content, .. } => content.len(),
+            ContentBlock::Thinking { thinking } => thinking.len(),
+            ContentBlock::Image { data, .. } => data.len(),
+        })
+        .sum();
+    (chars as u64) / 4
+}

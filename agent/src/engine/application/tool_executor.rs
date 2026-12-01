@@ -1,0 +1,38 @@
+use std::sync::Arc;
+
+use stynx_core::errors::{AppError, AppResult};
+use stynx_core::{PermissionChecker, PermissionDecision, PermissionLevel, ValidationResult};
+use stynx_tools::ToolRegistry;
+
+use crate::engine::application::undo::{UndoStack, push_file_state};
+
+pub async fn run_tool(
+    registry: &ToolRegistry,
+    permission: &Arc<dyn PermissionChecker>,
+    name: &str,
+    input: &serde_json::Value,
+    undo_stack: &Arc<UndoStack>,
+) -> AppResult<String> {
+    let tool = registry
+        .get(name)
+        .ok_or_else(|| AppError::Tool(format!("unknown tool: {name}")))?;
+
+    if let ValidationResult::Error { message, .. } = tool.validate_input(input).await {
+        return Err(AppError::Tool(format!("validation error for {name}: {message}")));
+    }
+
+    if tool.permission_level() == PermissionLevel::Dangerous {
+        let decision = permission.validate(name, input).await?;
+        if let PermissionDecision::Deny(reason) = decision {
+            return Err(AppError::PermissionDenied(reason));
+        }
+    }
+
+    if (tool.is_destructive(input) || matches!(name, "file_edit" | "file_write"))
+        && let Some(path) = tool.get_path(input)
+    {
+        push_file_state(undo_stack, &path).await;
+    }
+
+    tool.run(input.clone()).await
+}

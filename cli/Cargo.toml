@@ -1,0 +1,35 @@
+[package]
+name = "stynx-code"
+version = "0.33.18"
+edition = "2024"
+description = "stynx-code — interactive AI coding assistant"
+license = "MIT"
+repository = "https://github.com/maulanasdqn/stynx-code"
+readme = "../README.md"
+
+[[bin]]
+name = "stynx"
+path = "src/main.rs"
+
+[dependencies]
+stynx-core = { workspace = true }
+stynx-providers = { workspace = true }
+stynx-tools = { workspace = true }
+stynx-agent = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+crossterm = { workspace = true }
+async-trait = { workspace = true }
+clap = { workspace = true }
+dotenvy = "0.15"
+getrandom = "0.2"
+ratatui = { workspace = true }
+unicode-width = { workspace = true }
+arboard = { version = "3", default-features = false, features = ["wayland-data-control", "image-data"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[lints]
+workspace = true

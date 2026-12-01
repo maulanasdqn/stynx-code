@@ -59,10 +59,10 @@ jobs:
         run: cargo install cargo-packager --locked
 
       - name: Build
-        run: cargo build --release -p stynx-code-desktop --target ${{ matrix.target }}
+        run: cargo build --release -p stynx-desktop --target ${{ matrix.target }}
 
       - name: Package
-        run: cargo packager -p stynx-code-desktop --release --target ${{ matrix.target }} --formats ${{ matrix.formats }}
+        run: cargo packager -p stynx-desktop --release --target ${{ matrix.target }} --formats ${{ matrix.formats }}
 
       - uses: softprops/action-gh-release@v2
         with:

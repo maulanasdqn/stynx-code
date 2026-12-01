@@ -7677,106 +7677,68 @@ dependencies = [
 ]
 
 [[package]]
+name = "stynx-agent"
+version = "0.33.18"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "base64 0.22.1",
+ "crossterm",
+ "dirs 6.0.0",
+ "futures",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "stynx-core",
+ "stynx-providers",
+ "stynx-tools",
+ "tokio",
+ "toml 0.9.12+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
 name = "stynx-code"
 version = "0.33.18"
 dependencies = [
+ "arboard",
  "async-trait",
  "clap",
  "crossterm",
  "dotenvy",
  "getrandom 0.2.17",
+ "image",
+ "ratatui",
  "serde",
  "serde_json",
- "stynx-code-app",
- "stynx-code-auth",
- "stynx-code-commands",
- "stynx-code-compact",
- "stynx-code-config",
- "stynx-code-engine",
- "stynx-code-errors",
- "stynx-code-memory",
- "stynx-code-permission",
- "stynx-code-provider",
- "stynx-code-tools",
- "stynx-code-truncus",
- "stynx-code-tui",
- "stynx-code-types",
+ "stynx-agent",
+ "stynx-core",
+ "stynx-providers",
+ "stynx-tools",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "unicode-width 0.2.0",
 ]
 
 [[package]]
-name = "stynx-code-app"
+name = "stynx-core"
 version = "0.33.18"
 dependencies = [
+ "anyhow",
  "async-trait",
- "serde",
- "serde_json",
- "stynx-code-auth",
- "stynx-code-config",
- "stynx-code-engine",
- "stynx-code-errors",
- "stynx-code-memory",
- "stynx-code-permission",
- "stynx-code-provider",
- "stynx-code-tools",
- "stynx-code-truncus",
- "stynx-code-types",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "stynx-code-auth"
-version = "0.33.18"
-dependencies = [
- "base64 0.22.1",
- "getrandom 0.2.17",
- "reqwest",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "stynx-code-errors",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "stynx-code-commands"
-version = "0.33.18"
-dependencies = [
- "base64 0.22.1",
- "regex",
- "stynx-code-config",
- "stynx-code-errors",
- "stynx-code-types",
- "tokio",
-]
-
-[[package]]
-name = "stynx-code-compact"
-version = "0.33.18"
-dependencies = [
+ "axum",
  "futures",
- "regex",
+ "serde",
  "serde_json",
- "stynx-code-errors",
- "stynx-code-types",
+ "thiserror 2.0.18",
  "tokio",
  "tracing",
 ]
 
 [[package]]
-name = "stynx-code-config"
-version = "0.33.18"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "stynx-code-desktop"
+name = "stynx-desktop"
 version = "0.33.18"
 dependencies = [
  "alacritty_terminal",
@@ -7794,91 +7756,34 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "similar",
- "stynx-code-app",
- "stynx-code-commands",
- "stynx-code-engine",
- "stynx-code-memory",
- "stynx-code-permission",
- "stynx-code-provider",
- "stynx-code-tools",
- "stynx-code-truncus",
- "stynx-code-types",
+ "stynx-agent",
+ "stynx-core",
+ "stynx-providers",
+ "stynx-tools",
  "tempfile",
  "tokio",
  "tracing",
 ]
 
 [[package]]
-name = "stynx-code-engine"
+name = "stynx-providers"
 version = "0.33.18"
 dependencies = [
+ "async-trait",
+ "base64 0.22.1",
  "futures",
- "serde_json",
- "stynx-code-compact",
- "stynx-code-config",
- "stynx-code-errors",
- "stynx-code-tools",
- "stynx-code-types",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "stynx-code-errors"
-version = "0.33.18"
-dependencies = [
- "anyhow",
- "axum",
- "serde_json",
- "thiserror 2.0.18",
- "tracing",
-]
-
-[[package]]
-name = "stynx-code-memory"
-version = "0.33.18"
-dependencies = [
- "anyhow",
- "async-trait",
- "serde_json",
- "stynx-code-config",
- "stynx-code-errors",
- "stynx-code-types",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "stynx-code-permission"
-version = "0.33.18"
-dependencies = [
- "async-trait",
- "crossterm",
- "serde_json",
- "stynx-code-config",
- "stynx-code-errors",
- "stynx-code-types",
- "tokio",
-]
-
-[[package]]
-name = "stynx-code-provider"
-version = "0.33.18"
-dependencies = [
- "async-trait",
- "futures",
+ "getrandom 0.2.17",
  "reqwest",
  "serde",
  "serde_json",
- "stynx-code-auth",
- "stynx-code-errors",
- "stynx-code-types",
+ "sha2 0.10.9",
+ "stynx-core",
  "tokio",
  "tracing",
 ]
 
 [[package]]
-name = "stynx-code-tools"
+name = "stynx-tools"
 version = "0.33.18"
 dependencies = [
  "async-trait",
@@ -7887,53 +7792,9 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "stynx-code-config",
- "stynx-code-errors",
- "stynx-code-types",
+ "stynx-core",
  "tokio",
  "tracing",
-]
-
-[[package]]
-name = "stynx-code-truncus"
-version = "0.33.18"
-dependencies = [
- "async-trait",
- "dirs 6.0.0",
- "reqwest",
- "serde",
- "serde_json",
- "stynx-code-errors",
- "stynx-code-types",
- "toml 0.9.12+spec-1.1.0",
- "tracing",
-]
-
-[[package]]
-name = "stynx-code-tui"
-version = "0.33.18"
-dependencies = [
- "arboard",
- "crossterm",
- "image",
- "ratatui",
- "serde",
- "serde_json",
- "stynx-code-types",
- "tracing",
- "unicode-width 0.2.0",
-]
-
-[[package]]
-name = "stynx-code-types"
-version = "0.33.18"
-dependencies = [
- "async-trait",
- "futures",
- "serde",
- "serde_json",
- "stynx-code-errors",
- "tokio",
 ]
 
 [[package]]
