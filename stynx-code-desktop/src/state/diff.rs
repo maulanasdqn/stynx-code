@@ -11,8 +11,6 @@ pub struct DiffLine {
     pub text: String,
 }
 
-/// Line diff by longest common subsequence — the file edits it shows are a
-/// tool's `old_string`/`new_string`, so inputs stay small.
 pub fn compute(old: &[&str], new: &[&str]) -> Vec<DiffLine> {
     let (n, m) = (old.len(), new.len());
     let mut lcs = vec![vec![0u32; m + 1]; n + 1];
@@ -51,7 +49,6 @@ pub fn compute(old: &[&str], new: &[&str]) -> Vec<DiffLine> {
     lines
 }
 
-/// A fenced diff block quoting the selected lines into the composer.
 pub fn quote<'a>(file_path: &str, lines: impl IntoIterator<Item = &'a DiffLine>) -> String {
     let name = file_path.rsplit('/').next().unwrap_or(file_path);
     let body = lines
@@ -71,7 +68,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn marks_added_and_removed_lines() {
+    fn test_marks_added_and_removed_lines() {
         let lines = compute(&["a", "b", "c"], &["a", "x", "c"]);
         let kinds: Vec<_> = lines.iter().map(|line| line.kind).collect();
         assert_eq!(kinds, [LineKind::Context, LineKind::Removed, LineKind::Added, LineKind::Context]);
@@ -79,7 +76,7 @@ mod tests {
     }
 
     #[test]
-    fn quotes_with_signs() {
+    fn test_quotes_with_signs() {
         let lines = compute(&["a"], &["b"]);
         assert_eq!(quote("/x/y.rs", &lines), "[diff: y.rs]\n```diff\n-a\n+b\n```\n");
     }

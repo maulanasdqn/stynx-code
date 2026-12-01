@@ -1,0 +1,152 @@
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}};
+
+use stynx_code_errors::{AppError, AppResult};
+use stynx_code_types::{PermissionChecker, PermissionDecision};
+use serde_json::Value;
+
+use crate::application::{format_permission_prompt, permission_title};
+use crate::infrastructure::prompt_bridge::{OptionalBridge, PromptChoice, SharedBridge};
+
+mod terminal_menu;
+
+use terminal_menu::{SelectResult, prompt_select};
+
+fn input_signature(tool_name: &str, input: &Value) -> String {
+    match tool_name {
+        "bash" => {
+            let cmd = input.get("command").and_then(|v| v.as_str()).unwrap_or("");
+            let first = cmd.split_whitespace().next().unwrap_or("*");
+            format!("bash|{first}")
+        }
+        "file_edit" | "file_write" | "read" => {
+            let path = input.get("file_path").and_then(|v| v.as_str()).unwrap_or("*");
+            format!("{tool_name}|{path}")
+        }
+        other => format!("{other}|*"),
+    }
+}
+
+fn signature_label(tool_name: &str, input: &Value) -> String {
+    match tool_name {
+        "bash" => {
+            let cmd = input.get("command").and_then(|v| v.as_str()).unwrap_or("");
+            let first = cmd.split_whitespace().next().unwrap_or("");
+            if first.is_empty() {
+                format!("`bash` (any command)")
+            } else {
+                format!("`bash {first} ...` commands")
+            }
+        }
+        "file_edit" | "file_write" | "read" => {
+            let path = input.get("file_path").and_then(|v| v.as_str()).unwrap_or("");
+            if path.is_empty() {
+                format!("`{tool_name}` (any path)")
+            } else {
+                format!("`{tool_name}` on `{path}`")
+            }
+        }
+        other => format!("`{other}`"),
+    }
+}
+
+pub struct InteractivePermissionChecker {
+    paused: Arc<AtomicBool>,
+    session_allowed: Arc<Mutex<HashSet<String>>>,
+    prompt_lock: Arc<tokio::sync::Mutex<()>>,
+    bridge: SharedBridge,
+}
+
+impl InteractivePermissionChecker {
+    pub fn new() -> Self {
+        Self {
+            paused: Arc::new(AtomicBool::new(false)),
+            session_allowed: Arc::new(Mutex::new(HashSet::new())),
+            prompt_lock: Arc::new(tokio::sync::Mutex::new(())),
+            bridge: Arc::new(OptionalBridge::new()),
+        }
+    }
+
+    pub fn with_flag(paused: Arc<AtomicBool>) -> Self {
+        Self {
+            paused,
+            session_allowed: Arc::new(Mutex::new(HashSet::new())),
+            prompt_lock: Arc::new(tokio::sync::Mutex::new(())),
+            bridge: Arc::new(OptionalBridge::new()),
+        }
+    }
+
+    pub fn pause_flag(&self) -> Arc<AtomicBool> {
+        self.paused.clone()
+    }
+
+    pub fn bridge_handle(&self) -> SharedBridge {
+        self.bridge.clone()
+    }
+}
+
+impl Default for InteractivePermissionChecker {
+    fn default() -> Self { Self::new() }
+}
+
+#[async_trait::async_trait]
+impl PermissionChecker for InteractivePermissionChecker {
+    async fn check(&self, tool_name: &str, input: &Value) -> AppResult<PermissionDecision> {
+        let sig = input_signature(tool_name, input);
+        if self.session_allowed.lock().unwrap().contains(&sig) {
+            return Ok(PermissionDecision::Allow);
+        }
+
+        let detail = format_permission_prompt(tool_name, input);
+        let title = permission_title(tool_name);
+        let allow_scope = signature_label(tool_name, input);
+        let tool_name = tool_name.to_string();
+        let session_sig = sig;
+        let session_sig_blocking = session_sig.clone();
+        let tool_name_for_deny = tool_name.clone();
+
+        if let Some(bridge) = self.bridge.get() {
+            let _guard = self.prompt_lock.lock().await;
+            let scoped_detail = format!("{detail}\n\n(\"don't ask again\" only covers {allow_scope})");
+            let choice = bridge.request(title, scoped_detail).await;
+            return Ok(match choice {
+                Some(PromptChoice::AllowOnce) => PermissionDecision::Allow,
+                Some(PromptChoice::AllowAlways) => {
+                    self.session_allowed.lock().unwrap().insert(session_sig);
+                    PermissionDecision::Allow
+                }
+                Some(PromptChoice::Deny) | None => PermissionDecision::Deny(format!(
+                    "user denied permission for \"{tool_name_for_deny}\""
+                )),
+            });
+        }
+
+        let paused = self.paused.clone();
+        let session_allowed = self.session_allowed.clone();
+
+        let _guard = self.prompt_lock.lock().await;
+
+        let allow_scope_for_prompt = allow_scope.clone();
+        let decision = tokio::task::spawn_blocking(move || -> AppResult<SelectResult> {
+            paused.store(true, Ordering::Relaxed);
+            std::thread::sleep(std::time::Duration::from_millis(80));
+            let result = prompt_select(&title, &detail, &tool_name, &allow_scope_for_prompt);
+            paused.store(false, Ordering::Relaxed);
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            result
+        })
+        .await
+        .map_err(|e| AppError::Tool(format!("permission task failed: {e}")))??;
+
+        match decision {
+            SelectResult::AllowOnce => Ok(PermissionDecision::Allow),
+            SelectResult::AllowAlways => {
+                session_allowed.lock().unwrap().insert(session_sig_blocking);
+                Ok(PermissionDecision::Allow)
+            }
+            SelectResult::Deny => Ok(PermissionDecision::Deny(
+                format!("user denied permission for \"{tool_name_for_deny}\""),
+            )),
+        }
+    }
+}

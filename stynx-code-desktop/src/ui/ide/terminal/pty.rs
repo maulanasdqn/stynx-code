@@ -7,15 +7,12 @@ use futures::channel::mpsc::{self, UnboundedReceiver};
 use super::view::GridSize;
 use crate::application::terminal::manager::TerminalManager;
 
-/// One shell process in the panel's shared [`TerminalManager`].
 pub struct Pty {
     manager: Rc<RefCell<TerminalManager>>,
     id: u32,
 }
 
 impl Pty {
-    /// Starts the login shell in `cwd`. Its output arrives on the returned
-    /// channel, which closes when the shell exits.
     pub fn spawn(
         manager: &Rc<RefCell<TerminalManager>>,
         cwd: &Path,

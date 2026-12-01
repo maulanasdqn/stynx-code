@@ -13,7 +13,6 @@ use crate::ui::theme;
 
 const LIMIT: usize = 50;
 
-/// ⌘P: fuzzy file finder over the workspace index.
 pub struct QuickOpenPalette {
     ide: Entity<IdeState>,
     input: Entity<InputState>,

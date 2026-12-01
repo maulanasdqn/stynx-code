@@ -19,7 +19,6 @@ use crate::ui::theme;
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
 
-/// ⌘⇧F: search across files, with case and regex options.
 pub struct SearchPanel {
     ide: Entity<IdeState>,
     input: Entity<InputState>,
@@ -57,7 +56,6 @@ impl SearchPanel {
         self.input.update(cx, |input, cx| input.focus(window, cx));
     }
 
-    /// Debounced; a newer query replaces the pending task.
     fn run(&mut self, cx: &mut Context<Self>) {
         let query = self.input.read(cx).value().to_string();
         let Some(root) = self.ide.read(cx).root().cloned() else { return };

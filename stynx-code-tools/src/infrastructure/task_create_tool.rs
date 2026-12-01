@@ -51,7 +51,7 @@ impl Tool for TaskCreateTool {
         PermissionLevel::Dangerous
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let subject = input
             .get("subject")
             .and_then(|v| v.as_str())

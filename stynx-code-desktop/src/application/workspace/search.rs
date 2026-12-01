@@ -83,7 +83,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn finds_plain_and_regex_matches_respecting_gitignore() {
+    fn test_finds_plain_and_regex_matches_respecting_gitignore() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join(".git")).unwrap();
         std::fs::write(dir.path().join(".gitignore"), "dist/\n").unwrap();

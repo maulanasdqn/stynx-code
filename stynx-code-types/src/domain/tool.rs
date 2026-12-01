@@ -60,7 +60,7 @@ pub trait Tool: Send + Sync {
     fn description(&self) -> &str;
     fn input_schema(&self) -> Value;
     fn permission_level(&self) -> PermissionLevel;
-    async fn execute(&self, input: Value) -> AppResult<String>;
+    async fn run(&self, input: Value) -> AppResult<String>;
 
     fn aliases(&self) -> &[&str] { &[] }
     fn search_hint(&self) -> Option<&str> { None }

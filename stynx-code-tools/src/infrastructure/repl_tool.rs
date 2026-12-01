@@ -47,7 +47,7 @@ impl Tool for REPLTool {
         InterruptBehavior::Cancel
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let language = input
             .get("language")
             .and_then(|v| v.as_str())

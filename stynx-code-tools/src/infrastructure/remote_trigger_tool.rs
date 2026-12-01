@@ -40,7 +40,7 @@ impl Tool for RemoteTriggerTool {
         PermissionLevel::Dangerous
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let trigger_id = input
             .get("trigger_id")
             .and_then(|v| v.as_str())

@@ -33,7 +33,7 @@ impl Tool for McpDynamicTool {
         PermissionLevel::Dangerous
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let mut client = self.client.lock().await;
         client.call_tool(&self.raw_name, input).await
     }

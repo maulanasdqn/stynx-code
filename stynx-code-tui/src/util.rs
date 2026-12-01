@@ -80,19 +80,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn strips_csi() {
+    fn test_strips_csi() {
         assert_eq!(strip_ansi("\x1b[31mred\x1b[0m"), "red");
         assert_eq!(strip_ansi("\x1b[1;33mwarn\x1b[m hi"), "warn hi");
     }
 
     #[test]
-    fn strips_osc() {
+    fn test_strips_osc() {
         assert_eq!(strip_ansi("\x1b]0;title\x07after"), "after");
         assert_eq!(strip_ansi("\x1b]0;title\x1b\\after"), "after");
     }
 
     #[test]
-    fn keeps_unicode() {
+    fn test_keeps_unicode() {
         assert_eq!(strip_ansi("héllo 🦀"), "héllo 🦀");
     }
 }

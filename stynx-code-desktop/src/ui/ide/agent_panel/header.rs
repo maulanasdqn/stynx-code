@@ -1,0 +1,82 @@
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::spinner::Spinner;
+use gpui_kit::component::{Disableable as _, Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::{
+    Context, FontWeight, IntoElement, ParentElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+};
+
+use super::AgentPanel;
+use crate::state::app_state::ViewMode;
+use crate::ui::theme::Palette;
+
+impl AgentPanel {
+    pub(super) fn header(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let app = self.app.read(cx);
+        let streaming = self.chat.read(cx).is_streaming();
+        let model = app
+            .info()
+            .map(|info| info.model_id.trim_start_matches("claude-").replace("[1m]", " · 1M"))
+            .unwrap_or_else(|| "Starting…".into());
+        let status = if streaming { app.status().to_string() } else { "Ready".into() };
+        h_flex()
+            .gap_2()
+            .px_3()
+            .h(px(44.))
+            .flex_shrink_0()
+            .bg(palette.agent_header)
+            .border_b_1()
+            .border_color(palette.agent_edge)
+            .child(Icon::new(IconName::Sparkles).small().text_color(palette.accent))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Stynx Agent"))
+                    .child(div().text_xs().text_color(palette.secondary).truncate().child(model)),
+            )
+            .child(
+                h_flex()
+                    .gap_1()
+                    .max_w(px(140.))
+                    .text_xs()
+                    .text_color(palette.secondary)
+                    .map(|row| {
+                        if streaming {
+                            row.child(Spinner::new().xsmall())
+                        } else {
+                            row.child(div().size(px(6.)).rounded_full().bg(palette.green))
+                        }
+                    })
+                    .child(div().truncate().child(status)),
+            )
+            .child({
+                let chat = self.chat.clone();
+                Button::new("agent-new")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::SquarePen)
+                    .tooltip("New conversation")
+                    .disabled(streaming)
+                    .on_click(move |_, _, cx| chat.update(cx, |chat, cx| chat.start_new_session(cx)))
+            })
+            .child({
+                let app = self.app.clone();
+                Button::new("agent-expand")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Maximize2)
+                    .tooltip("Open in Chat mode")
+                    .on_click(move |_, _, cx| app.update(cx, |app, cx| app.set_view_mode(ViewMode::Chat, cx)))
+            })
+            .child({
+                let ide = self.ide.clone();
+                Button::new("agent-hide")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::X)
+                    .tooltip("Hide agent")
+                    .on_click(move |_, _, cx| ide.update(cx, |ide, cx| ide.set_agent_visible(false, cx)))
+            })
+    }
+}

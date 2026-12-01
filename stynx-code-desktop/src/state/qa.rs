@@ -28,8 +28,6 @@ struct Envelope {
     questions: Vec<QaQuestion>,
 }
 
-/// The ask-user tool wraps multiple-choice questions in a `@@QA@@` JSON
-/// envelope; plain questions come through as text.
 pub fn parse(raw: &str) -> Option<Vec<QaQuestion>> {
     let body = raw.strip_prefix(MARKER)?;
     let envelope: Envelope = serde_json::from_str(body).ok()?;
@@ -39,7 +37,7 @@ pub fn parse(raw: &str) -> Option<Vec<QaQuestion>> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn parses_envelope_and_rejects_plain_text() {
+    fn test_parses_envelope_and_rejects_plain_text() {
         let raw = r#"@@QA@@{"questions":[{"header":"Db","question":"Which?","multiSelect":true,"options":[{"label":"pg"}]}]}"#;
         let questions = super::parse(raw).unwrap();
         assert!(questions[0].multi_select);

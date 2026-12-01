@@ -42,7 +42,7 @@ impl Tool for ExitWorktreeTool {
         PermissionLevel::Dangerous
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let path = input
             .get("path")
             .and_then(|v| v.as_str())

@@ -10,7 +10,6 @@ use gpui_kit::{
 use crate::state::ide::{IdeState, name_of};
 use crate::ui::theme;
 
-/// Language-server diagnostics across open files.
 pub struct ProblemsPanel {
     ide: Entity<IdeState>,
     _subscription: Subscription,

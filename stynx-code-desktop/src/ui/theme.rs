@@ -1,9 +1,6 @@
 use gpui_kit::component::Theme;
 use gpui_kit::{App, Global, Hsla, Window, px, rgb, rgba};
 
-/// The Stynx palette: the macOS system colors the web build used as CSS
-/// variables. Component colors are derived from it in [`apply`]; the extra
-/// roles below have no gpui-component counterpart.
 #[derive(Clone, Copy, Debug)]
 pub struct Palette {
     pub dark: bool,
@@ -95,14 +92,11 @@ pub fn palette(cx: &App) -> &Palette {
     cx.global::<Palette>()
 }
 
-/// Follows the window's light/dark appearance and pushes the Stynx palette
-/// into the gpui-component theme.
 pub fn apply(window: &mut Window, cx: &mut App) {
     Theme::sync_system_appearance(Some(window), cx);
     push_palette(cx);
 }
 
-/// Forces light or dark regardless of the system (dev screenshots).
 #[cfg(feature = "dev-screenshot")]
 pub fn force(dark: bool, window: &mut Window, cx: &mut App) {
     use gpui_kit::component::ThemeMode;

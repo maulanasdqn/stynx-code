@@ -43,7 +43,7 @@ impl Tool for TaskStopTool {
         PermissionLevel::Dangerous
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let task_id = input
             .get("task_id")
             .and_then(|v| v.as_str())

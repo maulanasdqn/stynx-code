@@ -1,6 +1,3 @@
-/// Truncates at the largest char boundary ≤ `max_bytes`. Plain byte slicing
-/// (`&s[..n]`) panics when `n` lands inside a multi-byte character — tool
-/// output full of box-drawing chars or emoji hits that constantly.
 pub fn safe_truncate(s: &str, max_bytes: usize) -> &str {
     if s.len() <= max_bytes {
         return s;
@@ -17,10 +14,10 @@ mod tests {
     use super::safe_truncate;
 
     #[test]
-    fn boundary_safe_on_multibyte() {
-        let s = "ab⚡cd"; // '⚡' is 3 bytes starting at index 2
-        assert_eq!(safe_truncate(s, 3), "ab");
-        assert_eq!(safe_truncate(s, 5), "ab⚡");
-        assert_eq!(safe_truncate(s, 100), s);
+    fn test_boundary_safe_on_multibyte() {
+        let multibyte_text = "ab⚡cd";
+        assert_eq!(safe_truncate(multibyte_text, 3), "ab");
+        assert_eq!(safe_truncate(multibyte_text, 5), "ab⚡");
+        assert_eq!(safe_truncate(multibyte_text, 100), multibyte_text);
     }
 }

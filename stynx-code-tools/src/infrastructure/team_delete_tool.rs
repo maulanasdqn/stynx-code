@@ -37,7 +37,7 @@ impl Tool for TeamDeleteTool {
         PermissionLevel::Dangerous
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let team_id = input
             .get("team_id")
             .and_then(|v| v.as_str())

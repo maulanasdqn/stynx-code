@@ -34,7 +34,7 @@ impl Tool for TodoReadTool {
         SearchReadInfo { is_search: false, is_read: true, is_list: false }
     }
 
-    async fn execute(&self, _input: Value) -> AppResult<String> {
+    async fn run(&self, _input: Value) -> AppResult<String> {
         let todos = read_todos();
         if todos.is_empty() {
             return Ok("No todos.".into());

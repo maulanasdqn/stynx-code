@@ -1,4 +1,3 @@
-/// Up/Down recall of earlier prompts in the composer.
 #[derive(Default)]
 pub struct PromptHistory {
     entries: Vec<String>,
@@ -13,8 +12,6 @@ impl PromptHistory {
         self.cursor = None;
     }
 
-    /// The previous prompt, or `None` to leave the input alone. Recall only
-    /// starts from an empty input so a draft is never overwritten.
     pub fn up(&mut self, current: &str) -> Option<String> {
         if self.entries.is_empty() {
             return None;
@@ -44,7 +41,7 @@ mod tests {
     use super::PromptHistory;
 
     #[test]
-    fn walks_back_and_forth() {
+    fn test_walks_back_and_forth() {
         let mut history = PromptHistory::default();
         history.record("one");
         history.record("two");

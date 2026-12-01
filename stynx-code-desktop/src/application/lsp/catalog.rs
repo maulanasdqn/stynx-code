@@ -144,7 +144,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn maps_files_to_servers() {
+    fn test_maps_files_to_servers() {
         assert_eq!(spec_for("src/main.rs").map(|s| s.id), Some("rust"));
         assert_eq!(spec_for("web/App.TSX").map(|s| s.id), Some("typescript"));
         assert_eq!(spec_for("src/claim-cell.astro").map(|s| s.id), Some("astro"));

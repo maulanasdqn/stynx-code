@@ -2,13 +2,8 @@ use stynx_code_types::{ContentBlock, Conversation, Message};
 
 use crate::text::safe_truncate;
 
-/// Cheap, local, lossless-enough compaction: truncates large tool results in
-/// OLD messages while leaving the most recent exchanges untouched. Old tool
-/// output is rarely needed verbatim once the conversation has moved on, and
-/// this buys a lot of headroom before the expensive full summary is needed.
 pub struct MicroCompactor {
     pub max_tool_result_size: usize,
-    /// Messages at the tail of the conversation left untouched.
     pub keep_recent_messages: usize,
 }
 
@@ -91,7 +86,7 @@ mod tests {
     }
 
     #[test]
-    fn truncates_old_but_keeps_recent() {
+    fn test_truncates_old_but_keeps_recent() {
         let compactor = MicroCompactor::new(100, 2);
         let mut conv = Conversation::default();
         for _ in 0..4 {

@@ -14,8 +14,6 @@ use gpui_kit::{
 
 use ui::actions::*;
 
-/// `stynx-desktop [PATH] [--code]`: open PATH as the workspace, optionally
-/// starting in Code mode.
 #[derive(Clone, Default)]
 pub struct LaunchOptions {
     pub workspace: Option<String>,
@@ -93,7 +91,6 @@ fn bind_keys(cx: &mut App) {
         KeyBinding::new("f12", gpui_kit::component::input::GoToDefinition, Some("Input")),
         KeyBinding::new("enter", AllowOnce, Some("PermissionCard")),
         KeyBinding::new("escape", DenyPermission, Some("PermissionCard")),
-        // The integrated terminal hands these keys to the shell.
         KeyBinding::new("tab", NoAction, Some("Terminal")),
         KeyBinding::new("shift-tab", NoAction, Some("Terminal")),
         KeyBinding::new("ctrl-s", NoAction, Some("Terminal")),

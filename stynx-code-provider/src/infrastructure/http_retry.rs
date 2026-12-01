@@ -1,17 +1,12 @@
 use reqwest::{RequestBuilder, Response};
 use stynx_code_errors::{AppError, AppResult};
 
-/// Send a request, retrying transient transport failures (connect/timeout/send
-/// errors — e.g. flaky DNS or a dropped connection) with exponential backoff.
-///
-/// Only transport-level errors are retried; an HTTP error *status* (4xx/5xx) is
-/// returned to the caller as a successful `Response` to handle. Status codes are
-/// not retried here because that needs the response body (rate-limit headers).
+const BASE_BACKOFF_MS: u64 = 300;
+
 pub(crate) async fn send_with_retry(builder: RequestBuilder, label: &str) -> AppResult<Response> {
     const MAX_ATTEMPTS: u32 = 4;
 
     for attempt in 1..=MAX_ATTEMPTS {
-        // JSON bodies are always cloneable; if not, fall back to a single shot.
         let req = match builder.try_clone() {
             Some(r) => r,
             None => {
@@ -31,7 +26,7 @@ pub(crate) async fn send_with_retry(builder: RequestBuilder, label: &str) -> App
                         "{label} request failed after {attempt} attempt(s): {e}"
                     )));
                 }
-                let backoff_ms = 300u64 * (1u64 << (attempt - 1)); // 300, 600, 1200ms
+                let backoff_ms = BASE_BACKOFF_MS << (attempt - 1);
                 tracing::warn!(
                     label = %label,
                     attempt,
@@ -43,6 +38,5 @@ pub(crate) async fn send_with_retry(builder: RequestBuilder, label: &str) -> App
         }
     }
 
-    // Loop always returns; this is unreachable.
     Err(AppError::Provider(format!("{label} request failed")))
 }

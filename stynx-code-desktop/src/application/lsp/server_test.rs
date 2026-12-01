@@ -29,7 +29,7 @@ while True:
 "#;
 
 #[tokio::test]
-async fn talks_to_a_server_and_routes_notifications() {
+async fn test_talks_to_a_server_and_routes_notifications() {
     let Some(python) = super::super::catalog::find_in_path("python3", None) else { return };
     let dir = tempfile::tempdir().unwrap();
     let script = dir.path().join("fake.py");

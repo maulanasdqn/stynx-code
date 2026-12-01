@@ -55,7 +55,7 @@ impl Tool for ExploreAgentTool {
         SearchReadInfo { is_search: false, is_read: true, is_list: false }
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let task = input["task"].as_str().unwrap_or("").to_string();
         self.0.run_bounded("explore", EXPLORE_SYSTEM, &task, None).await
     }

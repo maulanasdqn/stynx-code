@@ -38,8 +38,6 @@ impl<'a> MessageList<'a> {
 
 impl<'a> Widget for MessageList<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        // Align the role accent bar (▌) flush to the left edge (main.x), matching
-        // the thinking panel's bar and the tools border. Keep a 1-col right margin.
         let area = Rect {
             x: area.x,
             width: area.width.saturating_sub(1),
@@ -132,7 +130,6 @@ impl<'a> Widget for MessageList<'a> {
     }
 }
 
-/// Hash of everything about a message's tool calls and footer that changes how it renders.
 fn tools_signature(msg: &DisplayMessage) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();

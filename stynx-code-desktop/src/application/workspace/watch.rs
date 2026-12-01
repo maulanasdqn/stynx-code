@@ -65,7 +65,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn skips_build_and_vcs_dirs() {
+    fn test_skips_build_and_vcs_dirs() {
         assert!(skipped("target/debug/app"));
         assert!(skipped(".git/HEAD"));
         assert!(skipped("web/node_modules/x/index.js"));

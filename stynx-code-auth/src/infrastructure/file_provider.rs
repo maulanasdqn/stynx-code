@@ -73,7 +73,6 @@ pub fn resolve_file_oauth() -> AppResult<Credential> {
                                 .to_string(),
                         ));
                     }
-                    // Not yet expired — fall through and use the existing token.
                 }
             }
         } else if state.is_expired() {
@@ -90,8 +89,6 @@ pub fn resolve_file_oauth() -> AppResult<Credential> {
     })
 }
 
-/// Persist refreshed tokens back to the credentials file they came from, keeping
-/// every other field intact. Falls back to Stynx's own cache on failure.
 fn persist_file(path: &std::path::Path, document: &serde_json::Value, fresh: &RefreshedTokens) {
     let updated = apply_to_document(document, fresh);
     match write_credentials_file(path, &updated) {

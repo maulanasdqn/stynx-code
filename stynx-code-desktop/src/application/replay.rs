@@ -81,7 +81,7 @@ mod tests {
     }
 
     #[test]
-    fn pairs_tool_results_and_hides_references() {
+    fn test_pairs_tool_results_and_hides_references() {
         let conversation = Conversation {
             system: None,
             messages: vec![

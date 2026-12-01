@@ -1,9 +1,6 @@
 use serde::Deserialize;
 use std::path::PathBuf;
 
-/// Truncus client config. Resolved from `TRUNCUS_URL` + `TRUNCUS_TOKEN` env vars,
-/// falling back to `~/.config/truncus/config.toml` — the same file the `truncus`
-/// CLI writes, so a single `truncus install` configures both tools.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Config {
     pub url: String,

@@ -5,7 +5,6 @@ use futures::StreamExt;
 use crate::prompt;
 use crate::text::safe_truncate;
 
-/// How many trailing messages survive a full compaction verbatim.
 const KEEP_SUFFIX: usize = 4;
 
 pub struct FullCompactor;
@@ -45,10 +44,6 @@ impl FullCompactor {
         let tools: Vec<serde_json::Value> = vec![];
         let mut summary_text = String::new();
 
-        // Guard every read with an idle timeout: full compaction fires precisely
-        // when the context is large, so a stalled summary stream here would
-        // otherwise hang the whole engine. On a stall, fall back to a cheap
-        // local compaction instead.
         let idle_timeout = std::time::Duration::from_secs(180);
         match provider.stream(&summary_conv, &tools).await {
             Ok(mut stream) => loop {
@@ -80,13 +75,10 @@ impl FullCompactor {
             "[Context from previous conversation]\n{summary_text}"
         )));
 
-        // Keep the freshest exchanges verbatim so the model doesn't lose the
-        // task currently in flight to a lossy summary.
         let suffix = clean_suffix(&conversation.messages, KEEP_SUFFIX);
         if let Some(first) = suffix.first()
             && first.role == Role::User
         {
-            // Preserve user/assistant alternation between summary and suffix.
             compacted.push(Message::assistant(vec![ContentBlock::Text {
                 text: "I understand. I have the context from our previous conversation and will continue from there.".into(),
             }]));
@@ -150,10 +142,6 @@ fn preview(s: &str) -> String {
     }
 }
 
-/// The last `max` messages, advanced past any leading user message carrying
-/// tool_results: a tool_result must be preceded by the assistant message with
-/// the matching tool_use, and a suffix that cuts that pair in half makes the
-/// provider reject the whole request.
 fn clean_suffix(messages: &[Message], max: usize) -> &[Message] {
     let mut start = messages.len().saturating_sub(max);
     while start < messages.len() && is_tool_result_user(&messages[start]) {
@@ -198,7 +186,7 @@ mod tests {
     }
 
     #[test]
-    fn suffix_never_starts_with_orphan_tool_result() {
+    fn test_suffix_never_starts_with_orphan_tool_result() {
         let msgs = vec![
             user_text(),
             assistant_tool_use(),
@@ -206,15 +194,13 @@ mod tests {
             assistant_tool_use(),
             user_tool_result(),
         ];
-        // A window of 3 starts at the orphaned tool_result (index 2);
-        // it must advance to the assistant tool_use at index 3.
         let suffix = clean_suffix(&msgs, 3);
         assert_eq!(suffix.len(), 2);
         assert!(matches!(suffix[0].content[0], ContentBlock::ToolUse { .. }));
     }
 
     #[test]
-    fn suffix_keeps_clean_window() {
+    fn test_suffix_keeps_clean_window() {
         let msgs = vec![user_text(), assistant_tool_use(), user_tool_result(), user_text()];
         let suffix = clean_suffix(&msgs, 3);
         assert_eq!(suffix.len(), 3);

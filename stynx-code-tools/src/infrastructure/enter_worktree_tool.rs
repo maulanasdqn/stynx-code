@@ -44,7 +44,7 @@ impl Tool for EnterWorktreeTool {
 
     fn is_destructive(&self, _input: &Value) -> bool { true }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let branch = input
             .get("branch")
             .and_then(|v| v.as_str())

@@ -9,8 +9,11 @@ use ratatui::{
 use crate::theme;
 use crate::widgets::spinner::FRAMES;
 
-/// Powerline separators (Nerd Font) — matches the user's tmux Rosé Pine bar.
-const SEP_RIGHT: &str = "\u{E0B0}"; //
+const SEP_RIGHT: &str = "\u{E0B0}";
+const AUTO_ACCEPT_ICON: &str = "\u{26A1}";
+const PLAN_ICON: &str = "\u{25C6}";
+const BYPASS_ICON: &str = "\u{26A0}";
+const OTHER_MODE_ICON: &str = "\u{25CF}";
 
 pub struct Footer<'a> {
     pub cwd: &'a str,
@@ -49,9 +52,6 @@ pub(super) fn shrink_path(cwd: &str, max: usize) -> String {
 }
 
 pub(super) fn pretty_model(model: &str) -> String {
-    // Drop any provider prefix ("anthropic/…"), a leading "claude-" vendor word,
-    // and a trailing date/build segment ("-20250514") so the bar stays compact:
-    // e.g. "anthropic/claude-sonnet-4-20250514" -> "sonnet·4".
     let s = model.rsplit('/').next().unwrap_or(model);
     let s = s.trim_start_matches("claude-");
     s.split('-')
@@ -68,7 +68,6 @@ pub(super) fn fmt_elapsed_short(secs: u64) -> String {
     }
 }
 
-/// A single lualine/tmux-style segment: padded text on a solid color block.
 struct Seg {
     text: String,
     fg: Color,
@@ -101,8 +100,6 @@ impl Seg {
     }
 }
 
-/// Left-aligned bar: blocks grow rightward, joined with `` separators
-/// that fade each block's bg into the next.
 fn build_left(segs: &[Seg], bar_bg: Color) -> Line<'static> {
     let mut spans: Vec<Span<'static>> = Vec::new();
     for (i, seg) in segs.iter().enumerate() {
@@ -118,32 +115,27 @@ fn build_left(segs: &[Seg], bar_bg: Color) -> Line<'static> {
 
 impl<'a> Widget for Footer<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        // Match tmux `status-style 'bg=#191724 fg=#e0def4'` (base / text).
         let bar_bg = theme::BASE();
-        let block_bg = theme::OVERLAY(); // #26233a — inactive / section blocks
-        let accent = theme::IRIS(); // #c4a7e7 — active tab + section_z
+        let block_bg = theme::OVERLAY();
+        let accent = theme::IRIS();
         let base = theme::BASE();
 
         for x in area.x..area.x + area.width {
             buf[(x, area.y)].set_style(Style::default().bg(bar_bg));
         }
 
-        // ---- left: [ mode? ]  [ path ]  [ branch ] ----
         let mut left_segs: Vec<Seg> = Vec::new();
 
-        // Mode block — only for non-default modes (hidden in Normal so the bar
-        // stays clean), colored like its shift+tab cycle.
         if self.mode != "Normal" {
             let (icon, color) = match self.mode {
-                "Auto-accept" => ("\u{26A1}", theme::GOLD()), // ⚡
-                "Plan" => ("\u{25C6}", theme::IRIS()),        // ◆
-                "Bypass" => ("\u{26A0}", theme::LOVE()),      // ⚠
-                _ => ("\u{25CF}", theme::FOAM()),             // ●
+                "Auto-accept" => (AUTO_ACCEPT_ICON, theme::GOLD()),
+                "Plan" => (PLAN_ICON, theme::IRIS()),
+                "Bypass" => (BYPASS_ICON, theme::LOVE()),
+                _ => (OTHER_MODE_ICON, theme::FOAM()),
             };
             left_segs.push(Seg::new(format!("{icon} {}", self.mode), base, color).bold());
         }
 
-        // Path is the "active window" block (iris bg, base fg, bold).
         let max_path = (area.width as usize).saturating_sub(46).max(10);
         left_segs.push(
             Seg::new(
@@ -162,7 +154,6 @@ impl<'a> Widget for Footer<'a> {
             ));
         }
 
-        // ---- right: [ status ]  [ model ]  [ cost ] ----
         let mut right_segs: Vec<Seg> = Vec::new();
 
         if self.is_paused {
@@ -198,11 +189,8 @@ impl<'a> Widget for Footer<'a> {
             .bold(),
         );
 
-        // Cost is the section_z block — iris, mirroring the path block.
         right_segs.push(Seg::new(format!("${:.4}", self.cost), base, accent).bold());
 
-        // One contiguous left-aligned powerline strip at the bottom-left: mode,
-        // path, branch, then status, model, cost — each in its own segment.
         left_segs.extend(right_segs);
         let bar = build_left(&left_segs, bar_bg);
         let bar_width = bar.width() as u16;

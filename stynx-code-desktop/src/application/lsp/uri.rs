@@ -43,7 +43,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn round_trips_spaces_and_unicode() {
+    fn test_round_trips_spaces_and_unicode() {
         let path = Path::new("/Users/ms/My Project/日本/a#b.rs");
         let uri = to_uri(path);
         assert_eq!(uri, "file:///Users/ms/My%20Project/%E6%97%A5%E6%9C%AC/a%23b.rs");

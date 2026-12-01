@@ -1,0 +1,171 @@
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::Input;
+use gpui_kit::component::select::Select;
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::{
+    Context, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px,
+};
+
+use crate::ui::dialogs::TextPrompt;
+use crate::ui::theme::Palette;
+
+use super::{Choices, SidebarView, empty_note, field, section, stat_row};
+
+impl SidebarView {
+    pub(super) fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let app = self.app.read(cx);
+        let mode_label: SharedString = app.mode().label().into();
+        let Some(info) = app.info().cloned() else { return };
+        let key = (info.current_provider.clone(), info.model_id.clone(), info.workspace_path.clone());
+        self.mode.update(cx, |select, cx| select.set_selected_value(&mode_label, window, cx));
+        if self.synced_info.as_ref() == Some(&key) {
+            return;
+        }
+        self.synced_info = Some(key);
+
+        let providers: Choices = info.main_providers.iter().map(|p| p.clone().into()).collect();
+        let current: SharedString = info.current_provider.clone().into();
+        self.provider.update(cx, |select, cx| {
+            select.set_items(providers, window, cx);
+            select.set_selected_value(&current, window, cx);
+        });
+
+        let presets = model_presets(&info.current_provider, &info.claude_models, &info.deepseek_models, &info.model_id);
+        let model_id: SharedString = info.model_id.clone().into();
+        self.model.update(cx, |select, cx| {
+            select.set_items(presets, window, cx);
+            select.set_selected_value(&model_id, window, cx);
+        });
+        self.model_input.update(cx, |input, cx| input.set_value(info.model_id.clone(), window, cx));
+    }
+
+    pub(super) fn model_section(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let app = self.app.read(cx);
+        let streaming = self.chat.read(cx).is_streaming();
+        let (input_tokens, output_tokens) = self.chat.read(cx).tokens();
+        let has_presets = app
+            .info()
+            .is_some_and(|info| matches!(info.current_provider.as_str(), "claude" | "deepseek"));
+        section("Model", palette)
+            .when(app.info().is_some(), |section| {
+                section
+                    .child(field(
+                        "Main agent",
+                        Select::new(&self.provider).small().disabled(streaming).into_any_element(),
+                        palette,
+                    ))
+                    .child(field(
+                        "Model",
+                        if has_presets {
+                            Select::new(&self.model).small().into_any_element()
+                        } else {
+                            Input::new(&self.model_input).small().into_any_element()
+                        },
+                        palette,
+                    ))
+            })
+            .child(stat_row("Status", app.status().to_string(), palette))
+            .child(stat_row("Tokens", format!("in {input_tokens} · out {output_tokens}"), palette))
+    }
+
+    pub(super) fn permission_section(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let thinking = self.app.read(cx).thinking();
+        let app = self.app.clone();
+        section("Permission", palette)
+            .child(field("Mode", Select::new(&self.mode).small().into_any_element(), palette))
+            .child(
+                div().px_2().py_1().child(
+                    Switch::new("thinking")
+                        .small()
+                        .label("Thinking")
+                        .checked(thinking)
+                        .on_change(move |checked, _, cx| {
+                            let checked = *checked;
+                            app.update(cx, |app, cx| app.set_thinking(checked, cx))
+                        }),
+                ),
+            )
+    }
+
+    pub(super) fn interns_section(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let interns = self.app.read(cx).interns().to_vec();
+        let rows = interns.iter().map(|intern| {
+            let key_button = (!intern.available).then(|| {
+                let app = self.app.clone();
+                let provider = intern.provider.clone();
+                let key_env = intern.key_env.clone();
+                Button::new(SharedString::from(format!("intern-key-{}", intern.name)))
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Key)
+                    .tooltip(format!("Set {}", intern.key_env))
+                    .on_click(move |_, window, cx| {
+                        let app = app.clone();
+                        let env = key_env.clone();
+                        TextPrompt::new(format!("API key · {provider}"))
+                            .hint(format!("Stored to ~/.stynx/keys.json and exported as {key_env}"))
+                            .placeholder("Paste API key…")
+                            .masked()
+                            .open(window, cx, move |value, _, cx| {
+                                let env = env.clone();
+                                app.update(cx, |app, cx| app.save_intern_key(env, value, cx))
+                            });
+                    })
+            });
+            h_flex()
+                .items_start()
+                .gap_2()
+                .px_2()
+                .py_1()
+                .child(
+                    Icon::new(if intern.available { IconName::UserCheck } else { IconName::UserX })
+                        .small()
+                        .mt(px(2.))
+                        .text_color(if intern.available { palette.green } else { palette.secondary }),
+                )
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            h_flex()
+                                .gap_2()
+                                .child(div().font_family(cx.theme().mono_font_family.clone()).text_sm().child(intern.name.clone()))
+                                .when(intern.available, |head| {
+                                    head.child(div().text_xs().text_color(palette.green).child("ready"))
+                                })
+                                .children(key_button),
+                        )
+                        .when(!intern.description.is_empty(), |column| {
+                            column.child(div().text_xs().text_color(palette.secondary).child(intern.description.clone()))
+                        })
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(palette.tertiary)
+                                .child(format!("{} · {}", intern.provider, intern.model)),
+                        ),
+                )
+                .into_any_element()
+        });
+        section("Interns", palette)
+            .children(rows)
+            .when(interns.is_empty(), |section| section.child(empty_note("No interns configured", palette)))
+    }
+}
+
+fn model_presets(provider: &str, claude: &[String], deepseek: &[String], current: &str) -> Choices {
+    let base = match provider {
+        "claude" => claude,
+        "deepseek" => deepseek,
+        _ => &[],
+    };
+    let mut presets: Choices = base.iter().map(|id| id.clone().into()).collect();
+    if !current.is_empty() && !base.iter().any(|id| id == current) {
+        presets.insert(0, current.to_string().into());
+    }
+    presets
+}

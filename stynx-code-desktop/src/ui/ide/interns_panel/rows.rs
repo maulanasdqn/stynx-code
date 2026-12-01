@@ -1,8 +1,6 @@
 use crate::application::interns::InternEntry;
 use crate::domain::models::InternInfo;
 
-/// One intern as shown: its live status merged with its settings.json
-/// entry, when it has one.
 pub struct InternRow {
     pub name: String,
     pub provider: String,
@@ -24,7 +22,6 @@ impl InternRow {
         }
     }
 
-    /// The form's starting entry and the name it replaces on save.
     pub fn draft(&self) -> (InternEntry, Option<String>) {
         match &self.config {
             Some(config) => (config.clone(), Some(config.name.clone())),
@@ -87,7 +84,7 @@ mod tests {
     }
 
     #[test]
-    fn rows_merge_status_with_settings() {
+    fn test_rows_merge_status_with_settings() {
         let merged = rows(&[info("netra", true), info("legacy", false)], &[config("netra"), config("draft")]);
         let names: Vec<_> = merged.iter().map(|row| row.name.as_str()).collect();
         assert_eq!(names, ["netra", "legacy", "draft"]);
@@ -100,7 +97,7 @@ mod tests {
     }
 
     #[test]
-    fn drafts_edit_the_saved_entry_or_adopt_a_listed_one() {
+    fn test_drafts_edit_the_saved_entry_or_adopt_a_listed_one() {
         let saved = rows(&[], &[config("draft")]).remove(0).draft();
         assert_eq!(saved, (config("draft"), Some("draft".to_string())));
         let (adopted, previous) = rows(&[info("legacy", false)], &[]).remove(0).draft();

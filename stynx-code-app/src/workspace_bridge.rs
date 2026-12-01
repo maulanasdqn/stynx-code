@@ -91,7 +91,7 @@ impl Tool for MessageWorkspaceTool {
         false
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let target = input.get("target").and_then(|v| v.as_str()).unwrap_or_default().to_string();
         let task = input.get("task").and_then(|v| v.as_str()).unwrap_or_default().to_string();
         match self.bridge.get() {

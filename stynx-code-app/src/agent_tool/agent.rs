@@ -54,7 +54,7 @@ impl Tool for AgentTool {
 
     fn interrupt_behavior(&self) -> InterruptBehavior { InterruptBehavior::Cancel }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let task = input["task"].as_str().unwrap_or("").to_string();
         let system = input["system_prompt"].as_str().unwrap_or(AGENT_SYSTEM);
         self.0.run_bounded("agent", system, &task, None).await

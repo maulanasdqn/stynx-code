@@ -104,7 +104,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn upsert_rename_and_delete_keep_other_settings() {
+    fn test_upsert_rename_and_delete_keep_other_settings() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
         std::fs::write(&path, r#"{"main_provider": "claude", "interns": [{"name": "netra", "provider": "custom", "model": "m", "base_url": "https://x"}]}"#).unwrap();

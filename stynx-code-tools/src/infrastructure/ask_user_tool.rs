@@ -74,7 +74,7 @@ impl Tool for AskUserTool {
     fn is_read_only(&self, _input: &Value) -> bool { true }
     fn requires_user_interaction(&self) -> bool { true }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let question = if let Some(questions) = input.get("questions").filter(|q| q.is_array()) {
             let envelope = json!({ "questions": questions });
             format!("@@QA@@{}", serde_json::to_string(&envelope).unwrap_or_default())

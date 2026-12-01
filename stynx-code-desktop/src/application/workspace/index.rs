@@ -31,7 +31,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn respects_gitignore() {
+    fn test_respects_gitignore() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join(".git")).unwrap();
         std::fs::create_dir_all(dir.path().join("target")).unwrap();

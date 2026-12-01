@@ -2,7 +2,7 @@ use super::*;
 use serde_json::json;
 
 #[test]
-fn npm_package_with_env_and_positional_args() {
+fn test_npm_package_with_env_and_positional_args() {
     let server = json!({
         "name": "io.github.acme/githits", "version": "0.28.0", "description": "Search",
         "packages": [{ "registryType": "npm", "identifier": "githits", "version": "0.28.0",
@@ -20,7 +20,7 @@ fn npm_package_with_env_and_positional_args() {
 }
 
 #[test]
-fn remote_server_uses_mcp_remote_with_header_inputs() {
+fn test_remote_server_uses_mcp_remote_with_header_inputs() {
     let server = json!({
         "name": "ai.smithery/obsidian", "version": "0.4.0",
         "remotes": [{ "type": "streamable-http", "url": "https://x.example/mcp",
@@ -33,13 +33,13 @@ fn remote_server_uses_mcp_remote_with_header_inputs() {
 }
 
 #[test]
-fn short_names_are_config_safe() {
+fn test_short_names_are_config_safe() {
     assert_eq!(short_name("io.github.foo/Bar MCP"), "bar-mcp");
 }
 
 #[tokio::test]
 #[ignore = "hits the live MCP registry"]
-async fn live_search_returns_installable_servers() {
+async fn test_live_search_returns_installable_servers() {
     let page = search("github", None).await.unwrap();
     assert!(!page.servers.is_empty());
     let installable = page.servers.iter().filter(|s| s.plan.is_some()).count();

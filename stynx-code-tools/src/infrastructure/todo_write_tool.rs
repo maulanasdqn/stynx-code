@@ -61,7 +61,7 @@ impl Tool for TodoWriteTool {
         PermissionLevel::ReadOnly
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let arr = input
             .get("todos")
             .and_then(|v| v.as_array())

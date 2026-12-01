@@ -8,9 +8,6 @@ use crate::dto::{
     SessionMeta,
 };
 
-/// Minimal async client for the Truncus Worker HTTP API. Every call is bounded
-/// by a short timeout so a slow/unreachable memory service never blocks a Stynx
-/// session start or turn.
 pub struct ApiClient {
     base: String,
     token: String,

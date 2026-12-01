@@ -1,7 +1,5 @@
 const MAX_SUGGESTIONS: usize = 8;
 
-/// The partial path after the last `@` at a word start, if the caret is
-/// still inside that mention.
 pub fn current(text: &str) -> Option<&str> {
     let at = text.rfind('@')?;
     let after = &text[at + 1..];
@@ -35,7 +33,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn finds_mentions_only_at_word_starts() {
+    fn test_finds_mentions_only_at_word_starts() {
         assert_eq!(current("look at @src/ma"), Some("src/ma"));
         assert_eq!(current("@"), Some(""));
         assert_eq!(current("mail me@host"), None);

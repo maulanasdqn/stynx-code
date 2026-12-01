@@ -44,7 +44,7 @@ impl Tool for TaskListTool {
         SearchReadInfo { is_search: false, is_read: false, is_list: true }
     }
 
-    async fn execute(&self, _input: Value) -> AppResult<String> {
+    async fn run(&self, _input: Value) -> AppResult<String> {
         let tasks = self.manager.list().await?;
 
         serde_json::to_string_pretty(&tasks)

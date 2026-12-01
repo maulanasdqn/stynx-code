@@ -94,7 +94,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_branch_changes_renames_conflicts_and_untracked() {
+    fn test_parses_branch_changes_renames_conflicts_and_untracked() {
         let raw = [
             "# branch.oid abc",
             "# branch.head develop",
@@ -121,7 +121,7 @@ mod tests {
     }
 
     #[test]
-    fn detached_head_without_upstream() {
+    fn test_detached_head_without_upstream() {
         let status = parse(b"# branch.oid abc\0# branch.head (detached)\0");
         assert!(status.detached);
         assert_eq!((status.branch, status.ahead), (None, None));

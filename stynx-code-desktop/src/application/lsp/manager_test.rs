@@ -3,7 +3,7 @@ use std::time::Duration;
 
 #[tokio::test]
 #[ignore = "needs rust-analyzer; run with --ignored"]
-async fn rust_analyzer_end_to_end() {
+async fn test_rust_analyzer_end_to_end() {
     let dir = tempfile::tempdir().unwrap();
     let root = std::fs::canonicalize(dir.path()).unwrap();
     std::fs::create_dir_all(root.join("src")).unwrap();

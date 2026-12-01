@@ -46,7 +46,7 @@ impl Tool for TaskGetTool {
     fn is_read_only(&self, _input: &Value) -> bool { true }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let task_id = input
             .get("task_id")
             .and_then(|v| v.as_str())

@@ -76,27 +76,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn wraps_at_word_boundaries() {
+    fn test_wraps_at_word_boundaries() {
         let w = wrap("hello world again", 17, 12);
         assert_eq!(w.rows, ["hello world ", "again"]);
         assert_eq!((w.cursor_row, w.cursor_col), (1, 5));
     }
 
     #[test]
-    fn breaks_long_words_and_keeps_newlines() {
+    fn test_breaks_long_words_and_keeps_newlines() {
         let w = wrap("abcdefgh\nxy", 0, 3);
         assert_eq!(w.rows, ["abc", "def", "gh", "xy"]);
         assert_eq!((w.cursor_row, w.cursor_col), (0, 0));
     }
 
     #[test]
-    fn cursor_on_wrap_boundary_moves_to_next_row() {
+    fn test_cursor_on_wrap_boundary_moves_to_next_row() {
         let w = wrap("abcdef", 3, 3);
         assert_eq!((w.cursor_row, w.cursor_col), (1, 0));
     }
 
     #[test]
-    fn full_last_row_gets_a_fresh_row_for_the_cursor() {
+    fn test_full_last_row_gets_a_fresh_row_for_the_cursor() {
         let w = wrap("abc", 3, 3);
         assert_eq!(w.rows.len(), 2);
         assert_eq!((w.cursor_row, w.cursor_col), (1, 0));

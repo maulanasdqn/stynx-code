@@ -66,7 +66,7 @@ mod tests {
     }
 
     #[test]
-    fn stage_unstage_commit_and_discard_round_trip() {
+    fn test_stage_unstage_commit_and_discard_round_trip() {
         let dir = repo_dir();
         let path = std::fs::canonicalize(dir.path()).unwrap();
         std::fs::write(path.join("a.txt"), "one\n").unwrap();

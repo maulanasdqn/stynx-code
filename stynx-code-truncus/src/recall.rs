@@ -4,10 +4,6 @@ use crate::dto::ContextBundle;
 use crate::project::project_from_cwd;
 use crate::util::fmt_date;
 
-/// Build the session-start recall section for the given working directory, or
-/// `None` when Truncus is unconfigured, unreachable, or has nothing to recall.
-/// Best-effort: any error is logged at debug and swallowed so a memory outage
-/// never blocks or slows down starting a Stynx session in a meaningful way.
 pub async fn recall_section(cwd: &str) -> Option<String> {
     let cfg = Config::load()?;
     let project = project_from_cwd(cwd);

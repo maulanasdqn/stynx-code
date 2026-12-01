@@ -14,7 +14,6 @@ pub struct Reference {
 
 const INTRO: &str = "The user attached the following reference document(s). Treat their content as authoritative context for this and following requests.";
 
-/// Prepends the attached reference documents to `text`.
 pub fn inject(references: &[Reference], text: &str) -> String {
     let blocks = references
         .iter()
@@ -72,13 +71,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn strips_markup_and_scripts() {
+    fn test_strips_markup_and_scripts() {
         let html = "<html><script>x()</script><p>Hello &amp; <b>bye</b></p></html>";
         assert_eq!(strip_html(html), "Hello & bye");
     }
 
     #[test]
-    fn injects_documents_before_the_prompt() {
+    fn test_injects_documents_before_the_prompt() {
         let docs = [Reference { id: 1, name: "a.md".into(), path: "/a.md".into(), text: "body".into() }];
         let out = inject(&docs, "question");
         assert!(out.contains("## a.md\nbody"));

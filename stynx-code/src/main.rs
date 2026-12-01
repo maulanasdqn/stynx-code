@@ -1,6 +1,8 @@
 mod infrastructure;
+mod logging;
+mod provider_choice;
+mod session_start;
 
-use std::io;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU8;
 
@@ -8,18 +10,15 @@ use clap::Parser;
 
 use stynx_code_config::load_config;
 use stynx_code_engine::{QueryEngine, run_session_start_hooks};
-use stynx_code_memory::FileSessionRepository;
 use stynx_code_permission::ConfigAwarePermissionChecker;
-use stynx_code_provider::{AnthropicProvider, OpenAiProvider};
 use stynx_code_tools::{
     AskUserTool, BashTool, ExitPlanModeTool, FileEditTool, FileWriteTool,
     GlobTool, GrepTool, ReadTool, TodoReadTool, TodoWriteTool, ToolRegistry, WebFetchTool,
     WebSearchTool,
 };
-use stynx_code_types::{Conversation, PermissionMode};
+use stynx_code_types::PermissionMode;
 
 use infrastructure::agent_tool::{AgentTool, AllInternsTool, ExploreAgentTool, InternTool};
-use infrastructure::app_display::print_session_history;
 use infrastructure::app_loop::run_loop;
 use infrastructure::cli::Cli;
 use infrastructure::conductor::AgentManager;
@@ -29,7 +28,10 @@ use infrastructure::interns::build_intern_tools;
 use infrastructure::oneshot::run_oneshot;
 use infrastructure::pipe::run_pipe;
 use infrastructure::skills::load_skills;
-use infrastructure::terminal::{DIM, RESET, build_env_info, make_system_prompt, print_banner, prompt_resume};
+use infrastructure::terminal::{DIM, RESET, build_env_info, make_system_prompt, print_banner};
+use logging::{build_session_id, start_tracing};
+use provider_choice::{MainProvider, build_main_provider, resolve_main_provider};
+use session_start::{load_startup_conversation, open_session_repo};
 
 #[tokio::main]
 async fn main() {
@@ -38,44 +40,9 @@ async fn main() {
 
     let cli = Cli::parse();
 
-    let default_level = if cli.verbose { "debug" } else { "warn" };
-    let env_filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| default_level.into());
-    let is_tui = !Cli::is_piped() && cli.prompt.is_none();
-    if is_tui {
+    start_tracing(&cli);
 
-        let log_dir = stynx_code_config::home_dir()
-            .map(|h| h.join(".stynx").join("logs"))
-            .unwrap_or_else(|| std::path::PathBuf::from(".stynx/logs"));
-        let _ = std::fs::create_dir_all(&log_dir);
-        match std::fs::OpenOptions::new()
-            .create(true).append(true).open(log_dir.join("stynx.log"))
-        {
-            Ok(file) => {
-                tracing_subscriber::fmt()
-                    .with_env_filter(env_filter)
-                    .with_writer(std::sync::Mutex::new(file))
-                    .with_ansi(false)
-                    .init();
-            }
-            Err(_) => {
-
-            }
-        }
-    } else {
-        tracing_subscriber::fmt()
-            .with_env_filter(env_filter)
-            .with_writer(io::stderr).init();
-    }
-
-    let session_id: String = {
-        let mut bytes = [0u8; 8];
-        if getrandom::getrandom(&mut bytes).is_err() {
-            "unknown".to_string()
-        } else {
-            bytes.iter().map(|b| format!("{b:02x}")).collect()
-        }
-    };
+    let session_id: String = build_session_id();
     let _entered = tracing::info_span!("stynx", session_id = %session_id).entered();
     tracing::info!(version = %env!("CARGO_PKG_VERSION"), "stynx starting");
 
@@ -85,88 +52,11 @@ async fn main() {
 
     let mode_flag = Arc::new(AtomicU8::new(PermissionMode::Normal as u8));
 
-    let candidates = infrastructure::main_provider_picker::list_candidates(&config, credential.is_some());
-    if candidates.is_empty() {
-        render_error_box(
-            "No credentials found. Configure Claude (ANTHROPIC_API_KEY / OAuth login) or an intern provider (e.g. MIMO_API_KEY, DEEPSEEK_API_KEY, QWEN_API_KEY, OPENROUTER_API_KEY).",
-        );
-        std::process::exit(1);
-    }
-    let resolved_idx = infrastructure::main_provider_picker::resolve_choice(
-        cli.provider.as_deref(),
-        &config,
-        &candidates,
-    );
-    let pick_idx = match resolved_idx {
-        Some(i) => i,
-        None => {
-            let idx = infrastructure::main_provider_picker::prompt_pick(&candidates).unwrap_or(0);
-            let label = &candidates[idx].label;
-            if let Err(e) = infrastructure::main_provider_picker::persist_choice(label) {
-                tracing::warn!("could not persist main_provider choice: {e}");
-            }
-            idx
-        }
-    };
-    let picked = &candidates[pick_idx];
-
-    use infrastructure::main_provider_picker::MainProviderKind;
-    let mut anthropic_handle: Option<Arc<AnthropicProvider>> = None;
-    let provider: Arc<dyn stynx_code_types::Provider> = match &picked.kind {
-        MainProviderKind::Claude => {
-            let cred = credential.clone().expect("claude picked but credential missing");
-            let a = Arc::new(AnthropicProvider::new(cred, mode_flag.clone()));
-            anthropic_handle = Some(a.clone());
-            a
-        }
-        MainProviderKind::Intern(cfg) => {
-            let (default_base, default_key_env, provider_label) = match cfg.provider.trim().to_lowercase().as_str() {
-                "deepseek" => ("https://api.deepseek.com/v1", "DEEPSEEK_API_KEY", "deepseek"),
-                "openrouter" => ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "openrouter"),
-                "openai" => ("https://api.openai.com/v1", "OPENAI_API_KEY", "openai"),
-                "qwen" => ("https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "QWEN_API_KEY", "qwen"),
-                "mimo" | "custom" => ("https://api.xiaomimimo.com/v1", "MIMO_API_KEY", "custom"),
-                _ => ("", "", "custom"),
-            };
-            let base_url = cfg.base_url.clone().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| default_base.into());
-            let key_env = cfg.api_key_env.clone().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| default_key_env.into());
-            let api_key = match std::env::var(&key_env).ok().filter(|s| !s.trim().is_empty()) {
-                Some(k) => k,
-                None => {
-                    render_error_box(&format!("Main provider '{}' selected but {} is not set in env.", picked.label, key_env));
-                    std::process::exit(1);
-                }
-            };
-            Arc::new(OpenAiProvider::new(provider_label, base_url, api_key, &cfg.model))
-        }
-    };
-
-    if let Some(ref model) = cli.model { provider.set_model(model); }
-    else if let Some(ref model) = config.model
-        && stynx_code_app::configured_model_applies(&config, &picked.label, model)
-    {
-        provider.set_model(model);
-    }
-    if let Ok(model) = std::env::var("MODEL") { provider.set_model(&model); }
-    if let Some(mt) = config.max_tokens { provider.set_max_tokens(mt); }
-    if let Some(total) = cli.thinking_budget {
-        provider.set_max_tokens(total);
-        let budget = total.saturating_sub(16384);
-        provider.set_thinking_budget(budget);
-    }
-
-    let effort_value = std::env::var("CLAUDE_CODE_EFFORT_LEVEL").ok()
-        .or_else(|| cli.effort.clone())
-        .or_else(|| config.effort.clone());
-    if let Some(ref effort) = effort_value {
-        let level = effort.to_lowercase();
-        if ["low", "medium", "high", "max"].contains(&level.as_str()) {
-            provider.set_effort(&level);
-            if level == "max" && cli.thinking_budget.is_none() {
-                provider.set_max_tokens(64000);
-            }
-        }
-    }
+    let picked = resolve_main_provider(&cli, &config, credential.is_some());
+    let main_provider = build_main_provider(picked, &credential, &mode_flag);
+    main_provider.apply_model_settings(&cli, &config);
+    main_provider.apply_effort(&cli, &config);
+    let MainProvider { provider, anthropic: anthropic_handle, .. } = main_provider;
 
     let pause_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
@@ -276,14 +166,7 @@ async fn main() {
         return;
     }
 
-    let session_repo: Arc<dyn stynx_code_memory::SessionRepository> =
-        match FileSessionRepository::new(&cwd) {
-            Ok(repo) => Arc::new(repo),
-            Err(e) => {
-                tracing::warn!("failed to init session repository: {e}");
-                Arc::new(FileSessionRepository::with_dir(std::path::PathBuf::from(".stynx-code/projects/fallback")))
-            }
-        };
+    let session_repo = open_session_repo(&cwd);
 
     let session_start_out = run_session_start_hooks(&config.hooks).await;
     let model_id = provider.model_name();
@@ -292,37 +175,7 @@ async fn main() {
 
     tracing::debug!("system prompt: {} chars", system_prompt.len());
 
-    let conversation = match stynx_code_memory::load_session(&session_repo).await {
-        Ok(Some(prev)) if !prev.messages.is_empty() => {
-            if prompt_resume() {
-                let mut c = prev;
-                if c.system.is_none() { c.system = Some(system_prompt.clone()); }
-                println!("  {DIM}↻ Session resumed ({} messages){RESET}\n", c.messages.len());
-                print_session_history(&c.messages);
-                c
-            } else {
-                start_fresh_session(&session_repo).await;
-                Conversation { system: Some(system_prompt.clone()), ..Default::default() }
-            }
-        }
-        Err(e) => {
-            tracing::warn!("previous session could not be loaded, starting a new one: {e}");
-            start_fresh_session(&session_repo).await;
-            Conversation { system: Some(system_prompt.clone()), ..Default::default() }
-        }
-        _ => Conversation { system: Some(system_prompt.clone()), ..Default::default() },
-    };
+    let conversation = load_startup_conversation(&session_repo, &system_prompt).await;
 
     run_loop(engine, conductor_engine, reflect_engine, session_repo, provider, anthropic_handle, config, mode_flag, cwd, system_prompt, conversation, loaded_skills, pause_flag, permission, intern_tools, ask_user_bridge_handle).await;
-}
-
-async fn start_fresh_session(session_repo: &Arc<dyn stynx_code_memory::SessionRepository>) {
-    match session_repo.new_session_id().await {
-        Ok(id) => {
-            if let Err(e) = session_repo.set_current(&id).await {
-                tracing::warn!("failed to start a new session: {e}");
-            }
-        }
-        Err(e) => tracing::warn!("failed to start a new session: {e}"),
-    }
 }

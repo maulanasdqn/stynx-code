@@ -38,7 +38,7 @@ impl Tool for WebFetchTool {
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
     fn is_open_world(&self, _input: &Value) -> bool { true }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let url = input
             .get("url")
             .and_then(|u| u.as_str())

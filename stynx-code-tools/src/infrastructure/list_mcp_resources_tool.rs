@@ -44,7 +44,7 @@ impl Tool for ListMcpResourcesTool {
         SearchReadInfo { is_search: false, is_read: false, is_list: true }
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let server_name = input.get("server_name").and_then(|v| v.as_str());
 
         tracing::info!(?server_name, "listing MCP resources (stub)");

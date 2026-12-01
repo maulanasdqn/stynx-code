@@ -65,7 +65,6 @@ pub fn resolve_keychain_oauth() -> AppResult<Credential> {
                                 .to_string(),
                         ));
                     }
-                    // Not yet expired — fall through and use the existing token.
                 }
             }
         } else if state.is_expired() {
@@ -82,9 +81,6 @@ pub fn resolve_keychain_oauth() -> AppResult<Credential> {
     })
 }
 
-/// Write the refreshed tokens back to the Keychain so Stynx and the real
-/// `claude` CLI keep sharing the same rotated credentials. Falls back to
-/// Stynx's own credentials cache if the Keychain update fails.
 fn persist_keychain(document: &serde_json::Value, fresh: &RefreshedTokens) {
     let updated = apply_to_document(document, fresh);
     let serialized = match serde_json::to_string(&updated) {
@@ -127,8 +123,6 @@ fn persist_keychain(document: &serde_json::Value, fresh: &RefreshedTokens) {
     }
 }
 
-/// Read the account (`acct`) attribute of the existing Keychain item so the
-/// update targets the same entry instead of creating a duplicate.
 fn keychain_account() -> Option<String> {
     let output = std::process::Command::new("security")
         .args(["find-generic-password", "-s", KEYCHAIN_SERVICE])

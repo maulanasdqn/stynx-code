@@ -1,0 +1,120 @@
+use crate::prompt_sections::{
+    EnvInfo, actions_section, caveman_section, doing_tasks_section, efficiency_section,
+    engineering_section, environment_section, intro_section, system_section, tone_section,
+    using_tools_section,
+};
+
+mod environment;
+mod intern_guidance;
+
+pub use environment::build_env_info;
+
+use environment::{is_rust_project, load_claude_md};
+use intern_guidance::{build_intercept_section, build_mentor_section, build_session_section};
+
+fn today_date() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let mut days = secs / 86400;
+    let mut year = 1970u32;
+    loop {
+        let in_year: u64 = if is_leap(year) { 366 } else { 365 };
+        if days < in_year { break; }
+        days -= in_year;
+        year += 1;
+    }
+    let leap = is_leap(year);
+    let months: [u64; 12] = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let mut month = 1u32;
+    for m in months {
+        if days < m { break; }
+        days -= m;
+        month += 1;
+    }
+    format!("{year}-{month:02}-{:02}", days + 1)
+}
+
+fn is_leap(y: u32) -> bool {
+    (y.is_multiple_of(4) && !y.is_multiple_of(100)) || y.is_multiple_of(400)
+}
+
+pub fn make_system_prompt(
+    env: &EnvInfo,
+    tool_names: &[String],
+    skills: &[(String, String, Option<String>)],
+    commit_attribution: bool,
+) -> String {
+    let today = today_date();
+
+    let mut sections = vec![
+        intro_section(),
+        system_section(),
+        doing_tasks_section(),
+        engineering_section(),
+        actions_section(),
+        using_tools_section(tool_names),
+        tone_section(),
+        efficiency_section(),
+        caveman_section(),
+    ];
+
+    if is_rust_project(&env.cwd) {
+        sections.push(rust_section());
+    }
+
+    sections.push(build_session_section());
+
+    sections.push(build_intercept_section());
+
+    sections.push(build_mentor_section());
+
+    if !skills.is_empty() {
+        let mut skill_section = "# User-defined Skills\nThe following custom skills are available as slash commands:\n".to_string();
+        for (name, desc, when_to_use) in skills {
+            skill_section.push_str(&format!(" - /{name}: {desc}\n"));
+            if let Some(wtu) = when_to_use {
+                skill_section.push_str(&format!("   When to use: {wtu}\n"));
+            }
+        }
+        skill_section.push_str("\nWhen a task matches a skill's purpose, suggest the user invoke it with the slash command.");
+        sections.push(skill_section);
+    }
+
+    let commit_line = if commit_attribution {
+        "  - Commit attribution is allowed (Co-Authored-By trailers, etc.)."
+    } else {
+        "  - No AI/assistant attribution in commits (no Co-Authored-By, no \"Generated with\")."
+    };
+    sections.push(format!(
+        "# Project-specific rules\n \
+ - No code comments of any kind.\n\
+{commit_line}\n \
+ - Max 200 lines per source file — split before reaching the limit.\n \
+ - Single-responsibility files. Low coupling, high cohesion."
+    ));
+
+    sections.push(environment_section(env));
+
+    if let Some(ref gs) = env.git_status {
+        sections.push(format!("gitStatus: {gs}"));
+    }
+
+    let claude_md = load_claude_md(&env.cwd);
+    if !claude_md.is_empty() {
+        sections.push(format!("# Project Instructions (CLAUDE.md)\n\n{claude_md}"));
+    }
+
+    sections.push(format!("# Current Date\nToday's date is {today}."));
+
+    sections.join("\n\n")
+}
+
+fn rust_section() -> String {
+    "# Rust Project Context
+ - Use `cargo check` (not build) for fast feedback. `cargo clippy -- -D warnings` for lints. `cargo fmt` for formatting.
+ - Respect the borrow checker. Prefer `?` over `unwrap`. Use `-p <crate>` for workspace targets.
+ - Prefer iterators and combinators. Avoid blocking in async contexts.
+ - Run `cargo check` after edits to confirm correctness.".to_string()
+}

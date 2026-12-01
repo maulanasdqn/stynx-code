@@ -53,7 +53,7 @@ impl Tool for AllInternsTool {
     fn interrupt_behavior(&self) -> InterruptBehavior { InterruptBehavior::Cancel }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let task = input["task"].as_str().unwrap_or("").trim().to_string();
         if task.is_empty() {
             return Ok("[interns] no task provided".into());

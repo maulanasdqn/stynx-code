@@ -46,7 +46,7 @@ impl Tool for ConfigTool {
         PermissionLevel::Dangerous
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let operation = input
             .get("operation")
             .and_then(|v| v.as_str())

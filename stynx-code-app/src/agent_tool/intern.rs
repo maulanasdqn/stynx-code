@@ -110,7 +110,7 @@ impl Tool for InternTool {
 
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let task = input["task"].as_str().unwrap_or("").to_string();
         if task.trim().is_empty() {
             return Ok("[intern] no task provided".into());
@@ -128,8 +128,6 @@ impl Tool for InternTool {
             let parent_sink = stynx_code_engine::sub_agent_sink::SUB_AGENT_SINK
                 .try_with(|s| s.clone())
                 .ok();
-            // Report each tool action to the manager so intern_status shows live
-            // progress instead of a permanent `last_action: null`.
             let reporter_mgr = manager.clone();
             let reporter_id = id.clone();
             let reporter: super::sub_engine::ActionReporter =

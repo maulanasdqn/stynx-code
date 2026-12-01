@@ -54,7 +54,7 @@ impl Tool for LSPTool {
     fn is_read_only(&self, _input: &Value) -> bool { true }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let operation = input
             .get("operation")
             .and_then(|v| v.as_str())

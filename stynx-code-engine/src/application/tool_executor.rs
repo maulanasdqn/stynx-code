@@ -34,5 +34,5 @@ pub async fn execute_tool(
         push_file_state(undo_stack, &path).await;
     }
 
-    tool.execute(input.clone()).await
+    tool.run(input.clone()).await
 }

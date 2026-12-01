@@ -61,7 +61,7 @@ impl Tool for NotebookEditTool {
         input.get("notebook_path").and_then(|v| v.as_str()).map(|s| s.to_string())
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let notebook_path = input
             .get("notebook_path")
             .and_then(|v| v.as_str())

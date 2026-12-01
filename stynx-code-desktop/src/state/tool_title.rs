@@ -1,6 +1,5 @@
 const TOOL_TITLE_CHARS: usize = 80;
 
-/// The short label shown on a tool card while its JSON input streams in.
 pub fn title_for(name: &str, input: &str) -> Option<String> {
     match name {
         "bash" => truncate(input_field(input, &["command"])),
@@ -13,8 +12,6 @@ pub fn title_for(name: &str, input: &str) -> Option<String> {
     }
 }
 
-/// Reads the first string value for any of `keys` out of possibly-partial
-/// JSON. Tool input arrives in chunks, so a full parse fails until the end.
 pub fn input_field(json: &str, keys: &[&str]) -> Option<String> {
     for key in keys {
         let marker = format!("\"{key}\"");
@@ -43,14 +40,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_fields_from_partial_json() {
+    fn test_reads_fields_from_partial_json() {
         assert_eq!(input_field(r#"{"command": "ls -la", "#, &["command"]).as_deref(), Some("ls -la"));
         assert_eq!(input_field(r#"{"command": "ls"#, &["command"]), None);
         assert_eq!(input_field(r#"{"file_path":"/a/b.rs"}"#, &["path", "file_path"]).as_deref(), Some("/a/b.rs"));
     }
 
     #[test]
-    fn titles_use_file_names_and_truncate_commands() {
+    fn test_titles_use_file_names_and_truncate_commands() {
         assert_eq!(title_for("read", r#"{"path":"/a/b.rs"}"#).as_deref(), Some("b.rs"));
         let long = format!(r#"{{"command":"{}"}}"#, "x".repeat(100));
         assert_eq!(title_for("bash", &long).map(|t| t.len()), Some(80));

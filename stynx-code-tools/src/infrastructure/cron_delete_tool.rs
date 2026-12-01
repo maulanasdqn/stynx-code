@@ -37,7 +37,7 @@ impl Tool for CronDeleteTool {
         PermissionLevel::Dangerous
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let cron_id = input
             .get("cron_id")
             .and_then(|v| v.as_str())

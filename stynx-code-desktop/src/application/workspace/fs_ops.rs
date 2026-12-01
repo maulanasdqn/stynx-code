@@ -149,7 +149,7 @@ mod tests {
     }
 
     #[test]
-    fn save_writes_and_refreshes_fingerprint() {
+    fn test_save_writes_and_refreshes_fingerprint() {
         let (dir, root) = setup();
         let read = read(&root, "a.txt").unwrap();
         let result = save(&root, "a.txt", "updated", &read.fingerprint).unwrap();
@@ -159,7 +159,7 @@ mod tests {
     }
 
     #[test]
-    fn create_rename_delete_and_list() {
+    fn test_create_rename_delete_and_list() {
         let (_dir, root) = setup();
         create(&root, "src/lib.rs", false).unwrap();
         create(&root, "docs", true).unwrap();
@@ -171,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn binary_files_are_flagged() {
+    fn test_binary_files_are_flagged() {
         let (dir, root) = setup();
         std::fs::write(dir.path().join("blob.bin"), [0u8, 1, 2]).unwrap();
         assert!(read(&root, "blob.bin").unwrap().binary);

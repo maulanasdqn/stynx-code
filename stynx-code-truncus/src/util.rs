@@ -1,4 +1,3 @@
-/// Current unix time in milliseconds.
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -6,7 +5,6 @@ pub fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-/// Best-effort machine hostname, without pulling an extra dependency.
 pub fn machine() -> String {
     std::env::var("HOSTNAME")
         .or_else(|_| std::env::var("COMPUTERNAME"))
@@ -23,8 +21,6 @@ pub fn machine() -> String {
         .unwrap_or_else(|| "unknown".to_string())
 }
 
-/// Format an epoch timestamp (seconds or milliseconds) as `YYYY-MM-DD` (UTC),
-/// used only for human-readable recall/search output.
 pub fn fmt_date(ts: i64) -> String {
     let secs = if ts > 1_000_000_000_000 { ts / 1000 } else { ts };
     let days = secs.div_euclid(86_400);
@@ -32,7 +28,6 @@ pub fn fmt_date(ts: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-// Howard Hinnant's days-from-civil inverse — pure integer arithmetic, no deps.
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -46,7 +41,6 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// Truncate a string to `max` chars, appending an ellipsis when cut.
 pub fn truncate(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
         return s.to_string();
@@ -61,8 +55,7 @@ mod tests {
     use super::{fmt_date, truncate};
 
     #[test]
-    fn fmt_date_accepts_seconds_and_millis() {
-        // 1_700_000_000s = 2023-11-14T22:13:20Z
+    fn test_fmt_date_accepts_seconds_and_millis() {
         assert_eq!(fmt_date(1_700_000_000), "2023-11-14");
         assert_eq!(fmt_date(1_700_000_000_000), "2023-11-14");
     }

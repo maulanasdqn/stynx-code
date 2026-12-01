@@ -9,6 +9,19 @@ use ratatui::{
 use crate::state::{ToastKind, ToastState};
 use crate::theme;
 
+const NOTICE_ICON: &str = "\u{24D8}";
+const SUCCESS_ICON: &str = "\u{2713}";
+const WARNING_ICON: &str = "\u{25B3}";
+const ERROR_ICON: &str = "\u{2717}";
+const CARD_CHROME_COLUMNS: usize = 6;
+const CARD_PADDING_ROWS: u16 = 2;
+const CARD_GAP_ROWS: u16 = 1;
+
+struct ToastLine {
+    text: String,
+    is_title: bool,
+}
+
 pub struct ToastStack<'a> {
     pub state: &'a ToastState,
 }
@@ -25,7 +38,6 @@ impl<'a> Widget for ToastStack<'a> {
             return;
         }
 
-        // Solid notify cards with a level-colored left bar, stacked top-right.
         let max_box_w = 48u16.min(area.width.saturating_sub(2));
         if max_box_w < 14 {
             return;
@@ -36,33 +48,31 @@ impl<'a> Widget for ToastStack<'a> {
 
         for toast in &self.state.items {
             let (icon, color) = match toast.kind {
-                ToastKind::Info => ("\u{24D8}", theme::ACCENT()),    // ⓘ
-                ToastKind::Success => ("\u{2713}", theme::SUCCESS()), // ✓
-                ToastKind::Warning => ("\u{25B3}", theme::WARNING()), // △
-                ToastKind::Error => ("\u{2717}", theme::ERROR()),     // ✗
+                ToastKind::Info => (NOTICE_ICON, theme::ACCENT()),
+                ToastKind::Success => (SUCCESS_ICON, theme::SUCCESS()),
+                ToastKind::Warning => (WARNING_ICON, theme::WARNING()),
+                ToastKind::Error => (ERROR_ICON, theme::ERROR()),
             };
 
-            // A "title\nbody" message renders the first line bold as a heading.
             let (title, body) = match toast.message.split_once('\n') {
                 Some((t, b)) => (t.trim(), b.trim()),
                 None => (toast.message.as_str(), ""),
             };
 
-            // Around the text we reserve: bar + " " + 2-col icon gutter + "  ".
-            let text_w = (max_box_w as usize).saturating_sub(6).max(1);
-            let mut wrapped: Vec<(String, bool)> = Vec::new(); // (text, is_title)
-            for line in wrap_plain(title, text_w) {
-                wrapped.push((line, true));
+            let text_w = (max_box_w as usize).saturating_sub(CARD_CHROME_COLUMNS).max(1);
+            let mut wrapped: Vec<ToastLine> = Vec::new();
+            for text in wrap_plain(title, text_w) {
+                wrapped.push(ToastLine { text, is_title: true });
             }
             if !body.is_empty() {
-                for line in wrap_plain(body, text_w) {
-                    wrapped.push((line, false));
+                for text in wrap_plain(body, text_w) {
+                    wrapped.push(ToastLine { text, is_title: false });
                 }
             }
 
-            let longest = wrapped.iter().map(|(l, _)| l.chars().count()).max().unwrap_or(0);
-            let box_w = (longest + 6) as u16; // bar + " " + 2-col icon gutter + text + "  "
-            let box_h = wrapped.len() as u16 + 2; // padding row above and below
+            let longest = wrapped.iter().map(|line| line.text.chars().count()).max().unwrap_or(0);
+            let box_w = (longest + CARD_CHROME_COLUMNS) as u16;
+            let box_h = wrapped.len() as u16 + CARD_PADDING_ROWS;
 
             if y + box_h > area.y + area.height {
                 break;
@@ -77,30 +87,28 @@ impl<'a> Widget for ToastStack<'a> {
                 Clear.render(row, buf);
                 let mut spans = vec![bar.clone(), Span::styled(" ".to_string(), fill)];
                 let content = row_i.checked_sub(1).and_then(|i| wrapped.get(i as usize));
-                if let Some((text, is_title)) = content {
+                if let Some(line) = content {
                     let gutter = if row_i == 1 {
                         Span::styled(format!("{icon} "), Style::default().fg(color).bg(bg).add_modifier(Modifier::BOLD))
                     } else {
                         Span::styled("  ".to_string(), fill)
                     };
-                    let text_style = if *is_title {
+                    let text_style = if line.is_title {
                         Style::default().fg(theme::TEXT()).bg(bg).add_modifier(Modifier::BOLD)
                     } else {
                         Style::default().fg(theme::SUBTLE()).bg(bg)
                     };
                     spans.push(gutter);
-                    spans.push(Span::styled(text.clone(), text_style));
+                    spans.push(Span::styled(line.text.clone(), text_style));
                 }
                 Paragraph::new(Line::from(spans)).style(fill).render(row, buf);
             }
 
-            y += box_h + 1; // one-row gap between cards
+            y += box_h + CARD_GAP_ROWS;
         }
     }
 }
 
-/// Greedy word-wrap a plain string to `width` columns, hard-splitting any word
-/// longer than the line.
 pub(crate) fn wrap_plain(s: &str, width: usize) -> Vec<String> {
     let width = width.max(1);
     let mut lines: Vec<String> = Vec::new();

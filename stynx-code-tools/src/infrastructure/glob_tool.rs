@@ -42,7 +42,7 @@ impl Tool for GlobTool {
         SearchReadInfo { is_search: true, is_read: false, is_list: false }
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let pattern = input
             .get("pattern")
             .and_then(|v| v.as_str())

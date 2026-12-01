@@ -58,8 +58,6 @@ impl TextPrompt {
         self
     }
 
-    /// Opens a modal with one text field. `on_submit` runs with the trimmed,
-    /// non-empty value on Enter or the confirm button.
     pub fn open(
         self,
         window: &mut Window,
@@ -88,8 +86,6 @@ impl TextPrompt {
         };
         {
             let submit = submit.clone();
-            // Detached: the subscription ends when the field is released with
-            // the dialog.
             window
                 .subscribe(&input, cx, move |_, event, window, cx| {
                     if let InputEvent::PressEnter { .. } = event {
@@ -149,8 +145,6 @@ impl HintExt for gpui_kit::Div {
     }
 }
 
-/// A native warning dialog; `on_confirm` runs when the destructive button is
-/// chosen.
 pub fn confirm_destructive(
     window: &mut Window,
     cx: &mut App,

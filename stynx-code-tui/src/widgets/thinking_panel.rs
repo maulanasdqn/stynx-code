@@ -56,7 +56,6 @@ impl<'a> Widget for ThinkingPanel<'a> {
                 .set_style(Style::default().fg(accent).bg(theme::BACKGROUND()));
         }
 
-        // Content sits at `bar + space` (col 2), aligning with chat message bodies.
         let pad: u16 = 2;
         let inner_x = area.x + pad;
         let inner_width = area.width.saturating_sub(pad + 1) as usize;
@@ -93,9 +92,6 @@ impl<'a> Widget for ThinkingPanel<'a> {
     }
 }
 
-/// Word-wrap a thinking body line to `width` columns with a hanging indent, so
-/// continuation lines align under the first line's text instead of overflowing
-/// to the left edge.
 fn wrap_thinking_line(raw: &str, width: usize) -> Vec<Line<'static>> {
     let width = width.max(1);
     let trimmed = raw.trim_start();
@@ -116,11 +112,9 @@ fn wrap_thinking_line(raw: &str, width: usize) -> Vec<Line<'static>> {
         (String::new(), trimmed, Style::default())
     };
 
-    // Continuation lines indent to the first line's text column (hanging indent).
     let hang = base_indent + prefix.chars().count();
     let avail = width.saturating_sub(hang).max(1);
 
-    // Tokenize the styled body into words, collapsing runs of whitespace.
     let mut words: Vec<(String, Style)> = Vec::new();
     for span in parse_thinking_inline(body) {
         let style = span.style;
@@ -145,22 +139,22 @@ fn wrap_thinking_line(raw: &str, width: usize) -> Vec<Line<'static>> {
 
     let mut out: Vec<Line<'static>> = Vec::new();
     let mut spans = new_line(true);
-    let mut text_w = 0usize; // columns of wrappable text on the current line
+    let mut line_columns = 0usize;
 
     for (word, style) in words {
         let wlen = word.chars().count();
-        let need = if text_w == 0 { wlen } else { wlen + 1 };
-        if text_w > 0 && text_w + need > avail {
+        let need = if line_columns == 0 { wlen } else { wlen + 1 };
+        if line_columns > 0 && line_columns + need > avail {
             out.push(Line::from(std::mem::take(&mut spans)));
             spans = new_line(false);
-            text_w = 0;
+            line_columns = 0;
         }
-        if text_w > 0 {
+        if line_columns > 0 {
             spans.push(Span::styled(" ".to_string(), Style::default()));
-            text_w += 1;
+            line_columns += 1;
         }
         spans.push(Span::styled(word, style));
-        text_w += wlen;
+        line_columns += wlen;
     }
     out.push(Line::from(spans));
     out

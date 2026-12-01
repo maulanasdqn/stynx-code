@@ -10,7 +10,6 @@ use crate::state::ide::{IdeState, SidePanel};
 use crate::ui::TooltipText as _;
 use crate::ui::theme;
 
-/// Error/warning counts, the latest IDE message, and language-server states.
 pub fn render(ide: &Entity<IdeState>, cx: &mut App) -> impl IntoElement {
     let palette = *theme::palette(cx);
     let state = ide.read(cx);

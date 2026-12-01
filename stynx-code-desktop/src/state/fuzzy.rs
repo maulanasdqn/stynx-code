@@ -1,5 +1,3 @@
-/// Scores `candidate` (a path) against `query`; 0 means no match. File-name
-/// prefix and substring hits rank above scattered subsequence matches.
 pub fn score(query: &str, candidate: &str) -> f32 {
     if query.is_empty() {
         return 1.0;
@@ -46,7 +44,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn prefers_file_name_matches() {
+    fn test_prefers_file_name_matches() {
         let files = vec!["src/ui/root.rs".to_string(), "src/router.rs".to_string(), "README.md".to_string()];
         let hits = filter("rou", &files, 10);
         assert_eq!(hits[0], "src/router.rs");

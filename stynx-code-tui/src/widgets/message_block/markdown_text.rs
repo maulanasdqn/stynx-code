@@ -1,0 +1,65 @@
+use ratatui::{
+    style::{Modifier, Style},
+    text::{Line, Span},
+};
+
+use crate::theme;
+use crate::widgets::markdown::{render_md_line_wrapped, is_table_line, render_table_block};
+
+pub(super) fn markdown_lines(text: &str, width: usize) -> Vec<Line<'static>> {
+    let mut lines: Vec<Line<'static>> = Vec::new();
+    let content_lines: Vec<&str> = text.lines().collect();
+    let width = width.saturating_sub(1);
+    let mut in_code = false;
+    let mut in_mermaid = false;
+    let mut prev_blank = true;
+    let mut i = 0;
+    while i < content_lines.len() {
+        let raw = content_lines[i];
+        let trimmed_start = raw.trim_start();
+        if raw.trim().is_empty() {
+            if !prev_blank { lines.push(Line::from("")); }
+            prev_blank = true;
+            i += 1;
+            continue;
+        }
+        prev_blank = false;
+
+        if trimmed_start.starts_with("```mermaid") {
+            in_mermaid = true; in_code = true;
+            lines.push(Line::from(Span::styled("  ╭─ mermaid ", Style::default().fg(theme::IRIS()).add_modifier(Modifier::BOLD))));
+        } else if in_mermaid && trimmed_start.starts_with("```") {
+            in_mermaid = false; in_code = false;
+            lines.push(Line::from(Span::styled("  ╰────────── ", Style::default().fg(theme::IRIS()))));
+        } else if in_mermaid {
+            lines.push(Line::from(vec![
+                Span::styled("  │ ", Style::default().fg(theme::IRIS())),
+                Span::styled(raw.trim_end().to_string(), Style::default().fg(theme::GOLD())),
+            ]));
+        } else if trimmed_start.starts_with("```") {
+            if in_code {
+                in_code = false;
+                lines.push(Line::from(Span::styled("  ╰──", Style::default().fg(theme::OVERLAY()))));
+            } else {
+                in_code = true;
+                let lang = trimmed_start.trim_start_matches('`').trim();
+                let label = if lang.is_empty() { "  ╭─ code".to_string() } else { format!("  ╭─ {lang}") };
+                lines.push(Line::from(Span::styled(label, Style::default().fg(theme::OVERLAY()).add_modifier(Modifier::DIM))));
+            }
+        } else if !in_code && is_table_line(raw) {
+            let start = i;
+            while i < content_lines.len() && is_table_line(content_lines[i]) {
+                i += 1;
+            }
+            lines.extend(render_table_block(&content_lines[start..i], width));
+            continue;
+        } else {
+            lines.extend(render_md_line_wrapped(raw, in_code, width));
+        }
+        i += 1;
+    }
+    for line in &mut lines {
+        line.spans.insert(0, Span::raw(" "));
+    }
+    lines
+}

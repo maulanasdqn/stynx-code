@@ -44,7 +44,7 @@ mod tests {
     use tokio::io::BufReader;
 
     #[tokio::test]
-    async fn reads_back_to_back_messages_and_extra_headers() {
+    async fn test_reads_back_to_back_messages_and_extra_headers() {
         let a = json!({"jsonrpc": "2.0", "id": 1, "result": "héllo"});
         let b = json!({"jsonrpc": "2.0", "method": "x"});
         let mut raw = Vec::new();

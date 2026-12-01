@@ -45,7 +45,7 @@ impl Tool for ReadMcpResourceTool {
         SearchReadInfo { is_search: false, is_read: true, is_list: false }
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let uri = input
             .get("uri")
             .and_then(|v| v.as_str())

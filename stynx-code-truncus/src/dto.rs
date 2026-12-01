@@ -1,10 +1,7 @@
-//! Data transfer objects mirroring the Truncus Worker API. Some fields are
-//! deserialized to stay faithful to the contract without being rendered yet.
 #![allow(dead_code)]
 
 use serde::{Deserialize, Serialize};
 
-/// One flattened conversation message, as the Truncus ingest API expects.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Msg {
     pub role: String,

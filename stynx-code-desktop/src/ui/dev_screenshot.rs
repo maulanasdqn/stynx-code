@@ -1,7 +1,3 @@
-//! Development aid behind the `dev-screenshot` feature: walks the window
-//! through a few states and saves each rendered frame to
-//! `$STYNX_SCREENSHOT_DIR/<step>.png`, then quits.
-
 use std::time::Duration;
 
 use gpui_kit::{AsyncWindowContext, WeakEntity};

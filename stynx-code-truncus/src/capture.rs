@@ -8,11 +8,6 @@ use crate::util::{machine, now_ms, truncate};
 
 const DEFAULT_INTERVAL_SECS: u64 = 300;
 
-/// Capture the current conversation into Truncus memory. Best-effort and
-/// non-blocking to the caller's outcome: unconfigured / empty / failed captures
-/// are silently skipped or logged. Throttled per session (default 5 min, override
-/// with `TRUNCUS_CAPTURE_INTERVAL_SECS`) unless `force` is set — pass `force` at
-/// true end-of-session so the final state is always persisted.
 pub async fn capture(session_id: Option<&str>, cwd: &str, conversation: &Conversation, force: bool) {
     let Some(cfg) = Config::load() else {
         return;
@@ -50,9 +45,6 @@ pub async fn capture(session_id: Option<&str>, cwd: &str, conversation: &Convers
     }
 }
 
-/// Flatten a `Conversation` into role/text messages for ingestion. Internal
-/// reasoning (Thinking) is dropped; tool calls/results are compacted so the
-/// payload stays reasonable while preserving what the work actually did.
 fn conversation_to_msgs(conversation: &Conversation) -> Vec<Msg> {
     conversation
         .messages
@@ -124,7 +116,7 @@ mod tests {
     use stynx_code_types::{ContentBlock, Conversation, Message, Role};
 
     #[test]
-    fn flattens_roles_tools_and_drops_thinking() {
+    fn test_flattens_roles_tools_and_drops_thinking() {
         let conv = Conversation {
             system: Some("sys".into()),
             messages: vec![
@@ -156,7 +148,6 @@ mod tests {
         assert_eq!(msgs.len(), 3);
         assert_eq!(msgs[0].role, "user");
         assert_eq!(msgs[0].text, "fix the bug");
-        // Thinking dropped; text + tool call kept.
         assert!(!msgs[1].text.contains("secret reasoning"));
         assert!(msgs[1].text.contains("on it"));
         assert!(msgs[1].text.contains("[tool: bash]"));
@@ -164,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_messages_are_skipped() {
+    fn test_empty_messages_are_skipped() {
         let conv = Conversation {
             system: None,
             messages: vec![Message {

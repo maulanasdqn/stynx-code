@@ -87,8 +87,6 @@ impl Renderer {
 
         match &state.modal.active {
             Some(ModalKind::Permission { tool_name, description, choice }) => {
-                // Constrain to the chat column width (matching the messages
-                // area) so the dialog doesn't span the whole terminal.
                 let chat = layout.messages;
                 let dialog_area = ratatui::layout::Rect {
                     x: chat.x,

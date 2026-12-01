@@ -41,7 +41,7 @@ impl Tool for SendMessageTool {
         PermissionLevel::Dangerous
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let to = input
             .get("to")
             .and_then(|v| v.as_str())

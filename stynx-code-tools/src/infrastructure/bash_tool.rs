@@ -90,7 +90,7 @@ prefer `background: true` for anything that legitimately runs longer."
 
     fn interrupt_behavior(&self) -> InterruptBehavior { InterruptBehavior::Cancel }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         if input.get("list").and_then(|v| v.as_bool()).unwrap_or(false) {
             return Ok(self.shells.list_background().await);
         }

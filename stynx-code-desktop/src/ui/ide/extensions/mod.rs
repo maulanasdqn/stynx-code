@@ -1,5 +1,3 @@
-//! Extensions panel: language servers and the MCP marketplace.
-
 mod install_dialog;
 mod mcp;
 mod servers;
@@ -20,7 +18,6 @@ use mcp::McpTab;
 use servers::{ServersEvent, ServersTab};
 
 pub enum ExtensionsEvent {
-    /// A language server was installed or removed; restart it.
     LanguageServerChanged { id: String },
 }
 

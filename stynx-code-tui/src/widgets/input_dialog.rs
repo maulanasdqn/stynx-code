@@ -58,7 +58,6 @@ impl<'a> InputDialog<'a> {
         ];
         let style = Style::default().fg(theme::TEXT()).bg(theme::BACKGROUND_PANEL());
         for line in self.prompt.lines() {
-            // Wrap here so that wrapped rows keep the indent; bullet rows hang under their text.
             let body = line.trim_start();
             let lead = 2 + line.len() - body.len();
             let hang = if body.starts_with("• ") { 2 } else { 0 };

@@ -4,8 +4,6 @@ use serde::{Deserialize, Serialize};
 
 const MAX_RECENTS: usize = 12;
 
-/// Window-level preferences that the web build kept in `localStorage`.
-/// Stored next to the other stynx settings in `~/.stynx/desktop.json`.
 #[derive(Serialize, Deserialize, Default, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Prefs {

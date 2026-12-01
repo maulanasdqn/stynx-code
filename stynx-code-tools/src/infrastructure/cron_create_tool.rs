@@ -45,7 +45,7 @@ impl Tool for CronCreateTool {
         PermissionLevel::Dangerous
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let schedule = input
             .get("schedule")
             .and_then(|v| v.as_str())

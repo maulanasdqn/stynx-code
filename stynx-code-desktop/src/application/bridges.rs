@@ -8,7 +8,6 @@ use stynx_code_tools::{QuestionBridge, QuestionRequest};
 use crate::application::session::{PromptResponders, QuestionResponders, WorkspaceResponders};
 use crate::domain::ui_event::UiEvent;
 
-/// Delivers an event to the UI; returns false once the UI has gone away.
 pub type EventSink = Arc<dyn Fn(UiEvent) -> bool + Send + Sync>;
 
 pub struct BridgeResponders {
@@ -17,9 +16,6 @@ pub struct BridgeResponders {
     pub workspace: WorkspaceResponders,
 }
 
-/// Routes the engine's permission, ask-user and workspace-message requests to
-/// the UI. Each request is parked under an id until the UI answers it; when
-/// the UI is gone the request is answered with a safe default at once.
 pub fn install(handles: &AppHandles, sink: EventSink) -> BridgeResponders {
     let responders = BridgeResponders {
         prompt: PromptResponders::default(),

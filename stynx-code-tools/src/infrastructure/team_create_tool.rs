@@ -41,7 +41,7 @@ impl Tool for TeamCreateTool {
         PermissionLevel::Dangerous
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let name = input
             .get("name")
             .and_then(|v| v.as_str())

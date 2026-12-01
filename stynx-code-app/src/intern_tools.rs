@@ -37,7 +37,7 @@ impl Tool for InternStatusTool {
         SearchReadInfo { is_search: false, is_read: false, is_list: true }
     }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         if let Some(handle) = input.get("handle").and_then(|v| v.as_str()) {
             let snap = self.manager.status_snapshot(handle)
                 .ok_or_else(|| AppError::Tool(format!("intern '{handle}' not found")))?;
@@ -85,7 +85,7 @@ impl Tool for InternKillTool {
     }
     fn permission_level(&self) -> PermissionLevel { PermissionLevel::Dangerous }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let handle = input.get("handle").and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Tool("intern_kill: 'handle' is required".into()))?;
         let killed = self.manager.kill(handle);
@@ -124,7 +124,7 @@ impl Tool for InternWaitTool {
     fn permission_level(&self) -> PermissionLevel { PermissionLevel::ReadOnly }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let handle = input.get("handle").and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Tool("intern_wait: 'handle' is required".into()))?
             .to_string();

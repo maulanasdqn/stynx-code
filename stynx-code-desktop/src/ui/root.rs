@@ -15,8 +15,6 @@ use crate::ui::ide::IdeWorkspace;
 use crate::ui::sidebar::SidebarView;
 use crate::ui::{theme, toolbar};
 
-/// The single Stynx window: toolbar, sidebar, and either the Chat layout
-/// (transcript plus the files-changed panel) or the Code-mode IDE.
 pub struct StynxWindow {
     app: Entity<AppState>,
     chat: Entity<ChatState>,
@@ -71,7 +69,6 @@ impl StynxWindow {
         this
     }
 
-    /// One scripted step of the `dev-screenshot` walkthrough.
     #[cfg(feature = "dev-screenshot")]
     pub fn dev_step(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(mode) = crate::ui::dev_screenshot::view_mode_for(step) {
@@ -100,7 +97,6 @@ impl StynxWindow {
         }
     }
 
-    /// The IDE is built the first time Code mode opens, so Chat stays light.
     fn ensure_ide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.ide.is_some() {
             return;

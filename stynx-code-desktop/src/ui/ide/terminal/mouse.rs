@@ -1,6 +1,3 @@
-//! Mouse reports for programs that enable xterm mouse tracking (vim, htop,
-//! tmux), in SGR or the legacy X10/UTF-8 encodings.
-
 use alacritty_terminal::term::TermMode;
 use gpui_kit::{Modifiers, MouseButton};
 
@@ -14,9 +11,6 @@ pub enum MouseReport {
     WheelDown,
 }
 
-/// The escape sequence for `report` at a zero-based viewport cell, or `None`
-/// when the program has not asked for this kind of event or the position
-/// cannot be encoded.
 pub fn mouse_report(
     report: MouseReport,
     column: usize,
@@ -83,13 +77,13 @@ mod tests {
     }
 
     #[test]
-    fn ignored_without_mouse_tracking() {
+    fn test_ignored_without_mouse_tracking() {
         assert_eq!(report(MouseReport::Press(MouseButton::Left), 0, 0, TermMode::default()), None);
         assert_eq!(report(MouseReport::WheelUp, 0, 0, TermMode::default()), None);
     }
 
     #[test]
-    fn sgr_encoding() {
+    fn test_sgr_encoding() {
         let mode = TermMode::MOUSE_REPORT_CLICK | TermMode::SGR_MOUSE;
         assert_eq!(report(MouseReport::Press(MouseButton::Left), 0, 0, mode).unwrap(), b"\x1b[<0;1;1M");
         assert_eq!(report(MouseReport::Release(MouseButton::Right), 4, 2, mode).unwrap(), b"\x1b[<2;5;3m");
@@ -99,7 +93,7 @@ mod tests {
     }
 
     #[test]
-    fn legacy_encoding() {
+    fn test_legacy_encoding() {
         let mode = TermMode::MOUSE_REPORT_CLICK;
         assert_eq!(report(MouseReport::Press(MouseButton::Left), 1, 2, mode).unwrap(), b"\x1b[M\x20\x22\x23");
         assert_eq!(report(MouseReport::Release(MouseButton::Left), 1, 2, mode).unwrap(), b"\x1b[M\x23\x22\x23");
@@ -110,7 +104,7 @@ mod tests {
     }
 
     #[test]
-    fn motion_needs_the_matching_mode() {
+    fn test_motion_needs_the_matching_mode() {
         let click = TermMode::MOUSE_REPORT_CLICK | TermMode::SGR_MOUSE;
         assert_eq!(report(MouseReport::Drag(MouseButton::Left), 0, 0, click), None);
         let drag = TermMode::MOUSE_DRAG | TermMode::SGR_MOUSE;

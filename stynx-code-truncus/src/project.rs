@@ -1,5 +1,3 @@
-/// Derive a project name from a working directory — the final path component,
-/// matching how the Truncus worker keys sessions/lessons/knowledge by project.
 pub fn project_from_cwd(cwd: &str) -> String {
     std::path::Path::new(cwd)
         .file_name()

@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn install_keeps_other_keys_and_uninstall_removes() {
+fn test_install_keeps_other_keys_and_uninstall_removes() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join(".mcp.json"), r#"{"other": 1, "mcpServers": {"keep": {"command": "x"}}}"#).unwrap();
     let entry = McpEntry { command: "npx".into(), args: vec!["-y".into(), "pkg".into()], env: [("K".to_string(), "v".to_string())].into() };

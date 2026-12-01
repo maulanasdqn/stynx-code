@@ -82,7 +82,7 @@ mod tests {
     }
 
     #[test]
-    fn resolves_inside_and_new_paths() {
+    fn test_resolves_inside_and_new_paths() {
         let (_dir, root) = root();
         assert!(root.resolve("src").unwrap().starts_with(root.path()));
         assert!(root.resolve("src/new/file.rs").unwrap().ends_with("src/new/file.rs"));
@@ -90,7 +90,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_traversal_and_absolute() {
+    fn test_rejects_traversal_and_absolute() {
         let (_dir, root) = root();
         assert!(root.resolve("../outside").is_err());
         assert!(root.resolve("src/../../outside").is_err());
@@ -99,7 +99,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn rejects_symlink_escape() {
+    fn test_rejects_symlink_escape() {
         let (dir, root) = root();
         let outside = tempfile::tempdir().unwrap();
         std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
@@ -107,7 +107,7 @@ mod tests {
     }
 
     #[test]
-    fn relative_round_trip() {
+    fn test_relative_round_trip() {
         let (_dir, root) = root();
         let absolute = root.resolve("src/main.rs").unwrap();
         assert_eq!(root.relative(&absolute).as_deref(), Some("src/main.rs"));

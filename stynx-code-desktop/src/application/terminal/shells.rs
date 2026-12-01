@@ -48,7 +48,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn login_flags_per_shell() {
+    fn test_login_flags_per_shell() {
         for shell in ["/bin/zsh", "/bin/bash", "/usr/bin/fish"] {
             assert_eq!(shell_args(shell), ["-l", "-i"]);
         }
@@ -58,7 +58,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn zsh_wrapper_loads_user_env_and_rc() {
+    fn test_zsh_wrapper_loads_user_env_and_rc() {
         let home = tempfile::tempdir().unwrap();
         std::fs::write(home.path().join(".zshenv"), "export ZSH=/tmp/ohmy\n").unwrap();
         std::fs::write(home.path().join(".zshrc"), "echo \"rc:$ZSH\"\n").unwrap();
@@ -78,7 +78,7 @@ mod tests {
 mod real_home {
     #[test]
     #[ignore = "uses the developer's real zsh config"]
-    fn real_zsh_config_loads_cleanly() {
+    fn test_real_zsh_config_loads_cleanly() {
         let dir = super::zsh_keys_dir("/bin/zsh", 9002).unwrap();
         let out = std::process::Command::new("/bin/zsh")
             .args(["-l", "-i", "-c", "echo ZSH=$ZSH"])

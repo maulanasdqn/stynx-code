@@ -9,8 +9,6 @@ use ratatui::{
 use crate::state::{AppState, DiffLineKind, ToolUseStatus};
 use crate::theme;
 
-/// Side panel that shows the diff of every file edit made in this session,
-/// newest first.
 pub struct DiffPanel<'a> {
     pub state: &'a mut AppState,
 }
@@ -26,7 +24,6 @@ fn tool_path(input: &str) -> Option<String> {
     value.get("file_path").or_else(|| value.get("path"))?.as_str().map(str::to_string)
 }
 
-/// Cut `text` to `width` columns, marking the cut with an ellipsis.
 fn clip(text: &str, width: usize) -> String {
     let text = text.replace('\t', "    ");
     if text.chars().count() <= width {
@@ -37,7 +34,6 @@ fn clip(text: &str, width: usize) -> String {
     out
 }
 
-/// Keep the end of a path, which holds the file name.
 fn clip_path(path: &str, width: usize) -> String {
     let chars: Vec<char> = path.chars().collect();
     if chars.len() <= width {

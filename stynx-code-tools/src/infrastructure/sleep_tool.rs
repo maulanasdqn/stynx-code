@@ -40,7 +40,7 @@ impl Tool for SleepTool {
     fn is_read_only(&self, _input: &Value) -> bool { true }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
 
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let seconds = input
             .get("seconds")
             .and_then(|v| v.as_u64())

@@ -8,10 +8,7 @@ use ratatui::{
 
 use crate::theme;
 
-/// One quiet line above the input that counts the last turn's tool calls,
-/// e.g. "✓ 2 commands · 1 read · 1 edit".
 pub struct SummaryBar<'a> {
-    /// Tool calls of the last turn as (kind, failed).
     items: &'a [(String, bool)],
 }
 
@@ -32,7 +29,6 @@ fn plural(kind: &str, n: usize) -> String {
     }
 }
 
-/// Count the calls per kind, keeping the order in which each kind first ran.
 fn counts(items: &[(String, bool)]) -> Vec<(&str, usize)> {
     let mut out: Vec<(&str, usize)> = Vec::new();
     for (kind, _) in items {
@@ -77,7 +73,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn counts_group_by_kind_in_first_seen_order() {
+    fn test_counts_group_by_kind_in_first_seen_order() {
         let items = vec![
             ("command".to_string(), false),
             ("read".to_string(), false),
@@ -87,7 +83,7 @@ mod tests {
     }
 
     #[test]
-    fn plurals_read_naturally() {
+    fn test_plurals_read_naturally() {
         assert_eq!(plural("command", 2), "commands");
         assert_eq!(plural("search", 3), "searches");
         assert_eq!(plural("edit", 1), "edit");

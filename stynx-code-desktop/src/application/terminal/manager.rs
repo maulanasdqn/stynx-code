@@ -25,10 +25,6 @@ fn size(cols: u16, rows: u16) -> PtySize {
 }
 
 impl TerminalManager {
-    /// Starts `shell` (the user's login shell when `None`) on a new PTY.
-    /// `on_output` receives raw PTY bytes from a reader thread; `on_exit`
-    /// runs on that thread once the PTY closes. Input is written by a
-    /// writer thread, so a program that stops reading never blocks callers.
     pub fn open<O, E>(
         &mut self,
         shell: Option<String>,
@@ -97,8 +93,6 @@ impl TerminalManager {
         session.master.resize(size(cols, rows)).map_err(|e| e.to_string())
     }
 
-    /// Hangs up the shell and its process group. Reaping happens on a
-    /// background thread, so closing never blocks the caller.
     pub fn close(&mut self, id: u32) {
         if let Some(session) = self.sessions.remove(&id) {
             kill_tree(session);
@@ -138,7 +132,7 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn runs_a_shell_and_streams_output() {
+    fn test_runs_a_shell_and_streams_output() {
         let dir = tempfile::tempdir().unwrap();
         let (tx, rx) = mpsc::channel::<Vec<u8>>();
         let (done_tx, done_rx) = mpsc::channel::<()>();
@@ -166,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn close_hangs_up_a_running_shell() {
+    fn test_close_hangs_up_a_running_shell() {
         let dir = tempfile::tempdir().unwrap();
         let (done_tx, done_rx) = mpsc::channel::<()>();
         let mut manager = TerminalManager::default();

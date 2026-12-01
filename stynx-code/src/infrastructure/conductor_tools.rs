@@ -54,7 +54,7 @@ impl Tool for SpawnAgentTool {
         })
     }
     fn permission_level(&self) -> PermissionLevel { PermissionLevel::Dangerous }
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let name = input["name"].as_str().unwrap_or("worker").to_string();
         let task = input["task"].as_str()
             .filter(|s| !s.is_empty())
@@ -88,7 +88,7 @@ impl Tool for WaitAgentTool {
     }
     fn permission_level(&self) -> PermissionLevel { PermissionLevel::ReadOnly }
     fn is_read_only(&self, _input: &Value) -> bool { true }
-    async fn execute(&self, input: Value) -> AppResult<String> {
+    async fn run(&self, input: Value) -> AppResult<String> {
         let id = input["agent_id"].as_str()
             .ok_or_else(|| AppError::Tool("wait_agent: 'agent_id' is required".into()))?
             .to_string();
@@ -118,7 +118,7 @@ impl Tool for ListAgentsTool {
     fn is_search_or_read_command(&self, _input: &Value) -> SearchReadInfo {
         SearchReadInfo { is_search: false, is_read: false, is_list: true }
     }
-    async fn execute(&self, _input: Value) -> AppResult<String> {
+    async fn run(&self, _input: Value) -> AppResult<String> {
         let agents = self.manager.snapshot();
         Ok(serde_json::to_string(&agents).unwrap_or_else(|_| "[]".into()))
     }
