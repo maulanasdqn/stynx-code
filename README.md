@@ -1,6 +1,6 @@
 # stynx-code
 
-An interactive AI coding assistant for the terminal. Multi-provider, tool-using, fast.
+An AI coding assistant for the terminal and the desktop.
 
 ```
  ____   _____ __   __ _   _ __  __
@@ -11,9 +11,9 @@ An interactive AI coding assistant for the terminal. Multi-provider, tool-using,
             c o d e
 ```
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 
-The product is `stynx-code`. The command you'll actually type is `stynx`.
+The product is `stynx-code`. The command that you type is `stynx`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-code-dark.png">
@@ -22,52 +22,47 @@ The product is `stynx-code`. The command you'll actually type is `stynx`.
 
 ## What it is
 
-A self-contained terminal app for getting work done with an LLM. Speaks Anthropic's Claude API natively and any OpenAI-compatible endpoint (DeepSeek, OpenAI, OpenRouter, Together, local Ollama, …) for cheap delegation. Runs an autonomous tool-using loop with bash / file edit / glob / grep / web fetch behind a permission system that prompts you only when you ask it to.
+stynx-code runs an AI agent that reads your request, calls tools, and writes the reply.
+It uses the Claude API natively. It also uses each OpenAI-compatible API, such as DeepSeek, OpenAI, OpenRouter, Together, or a local Ollama server.
+The agent runs tools that are safe together in parallel, and the other tools one after the other.
+A permission system asks you before a tool runs, but only in the modes where you want it to ask.
 
-The engine runs concurrent-safe tools in parallel via `tokio::spawn`, sequential otherwise. Context is compacted automatically at 60% token threshold through a 4-stage pipeline (Auto → Micro → Session Memory → Full). File mutations are tracked on an undo stack. Provider overload triggers exponential backoff with up to 3 retries.
+- **Terminal UI**: a ratatui app with a command palette, a model picker, and a session list. It has 5 themes, mouse scroll, bracketed paste, `@` file mentions, a slash command popover, toasts, and a diff panel for file edits.
+- **Interns**: Claude is the senior agent. Cheaper OpenAI-compatible models are interns. Each intern is a `delegate_to_<name>` tool, and an intern task can run in the background.
+- **Permissions**: 4 modes (Normal, Auto-accept, Plan, and Bypass), allow and deny rules for each tool, and a confirmation dialog in the TUI.
+- **Skills and commands**: a `.claude/skills/<name>/SKILL.md` folder or a `.claude/commands/<name>.md` file becomes a slash command.
+- **Sessions**: stynx saves the sessions of each project in `~/.stynx-code/projects/<slug>/sessions/`.
+- **Project memory**: stynx adds the `CLAUDE.md` and `MEMORY.md` files of the project and of `~/.claude/` to the system prompt.
+- **Hooks**: `SessionStart`, `PreToolUse`, `PostToolUse`, and `Stop` run your shell commands.
 
-Highlights:
-
-- **Modern terminal UI** — sidebar split into a live tool-stream pane (top) and a model/session-info pane (bottom), command palette, model picker, session list, runtime theme switcher (rose-pine, catppuccin, tokyo-night, gruvbox), mouse + bracketed paste, `@`-file mentions, multi-line input, slash-command popover with descriptions, toast notifications, colorized diff renderer for file edits, live tool output streaming in the sidebar.
-- **Intern mode** — Claude as the senior, one or more cheaper OpenAI-compat models (DeepSeek, OpenRouter, OpenAI, custom) as interns. Each intern shows up as its own `delegate_to_<name>` tool the senior can pick from, or call directly via `/intern <name> <task>`. Supports background mode (`background: true`) for long-running tasks, with `intern_status` / `intern_wait` / `intern_kill` for monitoring and control.
-- **Permission-first** — Normal / Auto-accept / Plan / Bypass modes, per-tool allow rules, in-TUI confirmation modal (no terminal mode-switching).
-- **Skills as slash commands** — drop a markdown file under `.claude/skills/` and it appears as `/your-skill`.
-- **Sessions** — automatic per-project persistence at `~/.stynx/projects/<slug>/session.json`.
-- **Hooks** — `session-start`, `pre-tool-use`, `post-tool-use`, `stop` shell hooks for integrations.
-
-> **On `.claude/` vs `.stynx/` directories:** stynx-code reuses `.claude/` paths (`.claude/skills/`, `.claude/.credentials.json`) for Claude Code compatibility — you can run both tools side by side without conflict. stynx-specific data (settings, logs, sessions, benchmark results) lives under `.stynx/`.
+> **About `.claude/` and `.stynx/`:** stynx-code reads some `.claude/` paths, such as skills, commands, MCP config, and credentials.
+> So you can use it next to Claude Code. Its own settings, logs, and keys are in `~/.stynx/`. Its sessions are in `~/.stynx-code/`.
 
 ## Desktop
 
-Native GPUI app in `desktop/`, targeting macOS, Windows, and Linux from one Rust codebase (no webview, no Node toolchain). It links `stynx-agent` directly, so the desktop app runs the same engine as the TUI in one process. It has two modes, toggled from the toolbar or with `⌘⇧E`.
+The native desktop app is in `desktop/`. It runs on macOS, Windows, and Linux from one Rust code base, with no webview and no Node toolchain.
+It links `stynx-agent` directly. So the desktop app runs the same engine as the terminal app, in one process.
+It has 2 modes. Use the toolbar or `⌘⇧E` to switch between them.
 
-**Chat mode** — the agent conversation, with workspaces, sessions, model and permission controls, interns, and a live diff panel for every file the agent touches.
+**Chat mode** shows the agent conversation. It has workspaces, sessions, model and permission controls, interns, and a diff panel for each file that the agent changes.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-chat-dark.png">
   <img alt="Stynx desktop app in Chat mode" src="assets/screenshots/desktop-chat-light.png">
 </picture>
 
-**Code mode** — a full IDE with the agent docked beside it.
-
-- **Explorer and editor** — lazy file tree, editor tabs, `⌘P` quick open, save with on-disk conflict detection, live reload when the agent edits an open file.
-- **Syntax highlighting** — built-in tree-sitter grammars for the common languages.
-- **Search** — find across files with case and regex toggles; format document and go to symbol.
-- **Terminal** — real PTY terminals (`alacritty_terminal`) using your login shell, multiple tabs, `` ⌘` `` to toggle.
-- **Git** — status, stage, unstage, discard, commit, and side-by-side diffs.
-- **Language servers** — completion, hover, go to definition, and diagnostics for Rust, TypeScript, Python, Go, and C/C++; missing servers can be installed from the app.
-- **MCP marketplace** — browse the official MCP registry and add servers to the project or globally.
-- **Interns** — add, edit, and remove intern providers without leaving the editor.
-- **Stynx Agent panel** — asks about the current file or selection (`⌘L`) with the context attached as a chip.
+**Code mode** is an IDE with the agent next to it. It has an explorer, editor tabs, quick open, tree-sitter syntax colors, and search across files.
+It also has PTY terminals, git, language servers, an MCP marketplace, and an intern editor.
+See [`desktop/README.md`](desktop/README.md) for the full feature list and the shortcuts.
 
 ```bash
-cargo run -p stynx-desktop -- .             # develop: open this folder
+cargo run -p stynx-desktop -- .             # open this folder
 cargo install cargo-packager --locked
 cargo build --release -p stynx-desktop
-cargo packager -p stynx-desktop --release   # .dmg / .deb / .AppImage / NSIS .exe per host OS
+cargo packager -p stynx-desktop --release   # an installer for the host OS
 ```
 
-Code mode includes code ported from [Koma](https://github.com/aula-id/koma) (Apache-2.0); see `desktop/THIRD_PARTY_NOTICES.md`.
+Parts of Code mode come from [Koma](https://github.com/aula-id/koma) (Apache-2.0). See `desktop/THIRD_PARTY_NOTICES.md`.
 
 ## Install
 
@@ -79,56 +74,69 @@ cargo install --path cli
 
 # with nix
 nix develop
-cargo build --release --workspace
+cargo build --release -p stynx-code
 ./target/release/stynx
 ```
 
 The installed binary is **`stynx`**.
+The Nix shell gives Rust, pkg-config, OpenSSL, and libiconv. That is enough for the terminal app. The desktop app needs more system libraries on Linux.
 
 ## Quickstart
 
 ```bash
-# interactive TUI (the main mode)
+# the interactive TUI (the main mode)
 stynx
 
-# one-shot prompt
+# one prompt
 stynx -p "find every TODO comment under src/ and group by file"
 
-# pipe mode — read stdin as the prompt
+# pipe mode: stdin is the prompt
 echo "explain this file" | stynx
 
-# JSON output for scripting
+# JSON output for scripts
 stynx --json -p "list files modified in the last commit"
 
-# pick a specific provider at launch (overrides main_provider in settings)
+# use a specific main provider (this overrides main_provider in the settings)
 stynx --provider deepseek
 ```
+
+| Flag | Use |
+|---|---|
+| `-p, --prompt <text>` | Send one prompt and print the reply. |
+| `-m, --model <name>` | Use this model. |
+| `--provider <name>` | Use this main provider: `claude`, `deepseek`, `qwen`, `mimo`, `openrouter`, `openai`, or an intern name. |
+| `--json` | Print JSON in place of text. |
+| `--max-turns <n>` | Set the maximum number of agent turns. |
+| `--effort <level>` | Set the effort: `low`, `medium`, `high`, or `max`. This also turns on thinking. |
+| `--thinking-budget <n>` | Set the thinking budget in tokens. |
+| `--system <text>` | Replace the system prompt. |
+| `--verbose` | Write more log lines. |
 
 ## Configuration
 
 ### Anthropic credentials
 
-Resolved in order:
+stynx uses the first credential that it finds, in this order:
 
-1. macOS Keychain / Linux libsecret (the Claude Code OAuth token at `Claude Code-credentials`)
-2. `~/.stynx/.credentials.json` (also checks `~/.claude/.credentials.json` as fallback)
-3. `~/.claude/settings.json` → `auth_token`
-4. `ANTHROPIC_API_KEY` env var
-
-Run `/login` inside `stynx` for instructions.
+1. The `ANTHROPIC_API_KEY` environment variable.
+2. The Claude Code OAuth token in the macOS Keychain (`Claude Code-credentials`).
+3. `~/.stynx/.credentials.json`, then `~/.claude/.credentials.json`.
+4. `env.ANTHROPIC_AUTH_TOKEN` in `~/.stynx/settings.json`.
+5. The `OPENROUTER_API_KEY` environment variable.
 
 ### Interns (OpenAI-compatible providers)
 
-You can configure any number of interns concurrently — DeepSeek and OpenRouter together, mixed providers, whatever you want. Each becomes its own `delegate_to_<name>` tool the senior model can pick from.
+You can configure many interns at the same time, from one provider or from different providers.
+Each intern becomes its own `delegate_to_<name>` tool, and the senior model selects from them.
 
-**Option 1 — `.env` shorthand** (zero settings.json edits):
+**Option 1: the `.env` shorthand.** You do not need to edit `settings.json`.
 
 ```bash
 # DeepSeek (legacy single-intern shortcut)
 DEEPSEEK_API_KEY=sk-...
 INTERN_MODEL=deepseek-chat                    # optional (DEEPSEEK_MODEL also accepted)
 
-# OpenRouter — declare multiple interns via name:model pairs
+# OpenRouter: declare multiple interns via name:model pairs
 OPENROUTER_API_KEY=sk-or-...
 OPENROUTER_INTERNS=qwen-coder:qwen/qwen3-coder,haiku:anthropic/claude-haiku-4.5,kimi:moonshotai/kimi-k2,gemini-flash:google/gemini-2.5-flash,mimo:mimo-v2.5-pro
 
@@ -143,7 +151,7 @@ MIMO_BASE_URL=https://api.xiaomimimo.com/v1
 MIMO_MODEL=mimo-v2.5-pro
 ```
 
-**Option 2 — `interns` array in `settings.json`** (full control):
+**Option 2: the `interns` array in `settings.json`.** This option gives you full control.
 
 ```json
 {
@@ -202,26 +210,33 @@ MIMO_MODEL=mimo-v2.5-pro
 }
 ```
 
-`provider` shorthand resolves to:
+The `provider` value of an intern in `settings.json` gives these defaults:
 
-| provider     | base_url                                                       | default api key env     |
-| ------------ | -------------------------------------------------------------- | ----------------------- |
-| `deepseek`   | `https://api.deepseek.com/v1`                                  | `DEEPSEEK_API_KEY`      |
-| `openrouter` | `https://openrouter.ai/api/v1`                                 | `OPENROUTER_API_KEY`    |
-| `openai`     | `https://api.openai.com/v1`                                    | `OPENAI_API_KEY`        |
-| `qwen`       | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`       | `QWEN_API_KEY`          |
-| `mimo`       | `https://api.xiaomimimo.com/v1`                                | `MIMO_API_KEY`          |
-| `custom`     | (set via `base_url`)                                           | (set via `api_key_env`) |
+| provider     | base_url                                                 | default API key env     |
+| ------------ | -------------------------------------------------------- | ----------------------- |
+| `deepseek`   | `https://api.deepseek.com/v1`                            | `DEEPSEEK_API_KEY`      |
+| `openrouter` | `https://openrouter.ai/api/v1`                           | `OPENROUTER_API_KEY`    |
+| `openai`     | `https://api.openai.com/v1`                              | `OPENAI_API_KEY`        |
+| `qwen`       | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `QWEN_API_KEY`          |
+| `custom`     | the `base_url` field                                     | the `api_key_env` field |
 
-Copy `.env.example` to `.env` and fill in your API keys. Add `.env` to your `.gitignore` — `stynx` autoloads it on startup.
+The `settings.json` array does not accept `mimo`. For MiMo, use the `MIMO_API_KEY` shorthand in `.env`, or a `custom` intern.
 
-Base URLs default to the values above. Override via `<PROVIDER>_BASE_URL` env vars — `DEEPSEEK_BASE_URL`, `QWEN_BASE_URL`, `MIMO_BASE_URL`, etc.
+Copy `.env.example` to `.env`, and then add your API keys. `stynx` loads `.env` when it starts. Add `.env` to your `.gitignore`.
 
-At launch you'll see one `· intern ready: <name> (<provider> / <model>)` line per intern that successfully resolved. Interns missing their API key are silently skipped (a `WARN` is emitted to logs).
+The `<PROVIDER>_BASE_URL` variables, such as `DEEPSEEK_BASE_URL`, `QWEN_BASE_URL`, and `MIMO_BASE_URL`, change the base URL of the `.env` interns only.
+
+At launch, stynx shows this line for each intern that it resolved:
+
+```
+· intern ready: <name> (<provider> / <model>)
+```
+
+stynx skips an intern that has no API key, and writes a `WARN` line to the log.
 
 ### Settings file
 
-`~/.stynx/settings.json` (global) and `.stynx/settings.json` (project-local) get merged. `~/.claude/settings.json` is only read for the `auth_token` field (Claude Code OAuth compatibility). Schema:
+stynx merges `~/.stynx/settings.json` (global) and `.stynx/settings.json` (project). The result has the permission rules and the hooks of both files. Example:
 
 ```json
 {
@@ -235,8 +250,8 @@ At launch you'll see one `· intern ready: <name> (<provider> / <model>)` line p
     { "name": "deepseek", "provider": "deepseek", "model": "deepseek-chat" }
   ],
   "permissions": {
-    "allow": ["bash:cargo *", "read:*"],
-    "deny":  ["bash:rm -rf*"]
+    "allow": ["bash(cargo *)", "read"],
+    "deny":  ["bash(rm -rf*)"]
   },
   "hooks": {
     "SessionStart":  [{ "command": "scripts/session-start.sh" }],
@@ -246,40 +261,60 @@ At launch you'll see one `· intern ready: <name> (<provider> / <model>)` line p
 }
 ```
 
-`commit_attribution: false` (the default) tells the assistant to omit AI/assistant attribution from commits — no `Co-Authored-By:` trailers, no `🤖 Generated with …`. Set it to `true` if you want attribution back.
+- A permission rule is a tool name, such as `read`, or a tool name with a pattern, such as `bash(cargo *)`.
+- `commit_attribution: false` is the default. It tells the assistant to write commits with no AI attribution: no `Co-Authored-By:` trailer and no `🤖 Generated with …` line. Set it to `true` to keep the attribution.
+- `main_provider` selects the provider of the senior agent. If you have more than 1 provider and this field is empty, stynx asks you at startup and saves your choice. The `--provider` flag overrides it.
+- `max_turns` sets the turn limit of the terminal app. The desktop app always uses 200.
 
-`main_provider` selects which provider powers the senior agent. At startup, if multiple providers are available and none is set, you're prompted to pick one. You can also pass `--provider <name>` on the CLI to override.
+Run `/config` in a session to see the merged settings.
 
-Run `/config` inside the session to see the merged view.
+### Environment variables
 
-## Daily flow
+| Variable | Use |
+|---|---|
+| `STYNX_MAIN_PROVIDER` | The main provider, if no flag or setting gives it. |
+| `MODEL` | The model of the main provider. |
+| `CLAUDE_CODE_EFFORT_LEVEL` | The effort level. |
+| `STYNX_TRUST_HOOKS` | Set it to `1` to run hooks in each folder. |
+| `STYNX_SUBAGENT_TIMEOUT_SECS`, `INTERN_TIMEOUT_SECS` | The time limit of a sub-agent or intern task. The default is 600 seconds. |
+| `TRUNCUS_URL`, `TRUNCUS_TOKEN` | The address and token of the truncus memory service. |
 
-| Key            | Action                                       |
-|----------------|----------------------------------------------|
-| `Enter`        | Submit message                               |
-| `Shift+Enter`  | Newline (also `Alt+Enter`, `Ctrl+J`)         |
-| `Esc`          | Interrupt streaming · or vim normal mode     |
-| `Ctrl+P`       | Command palette                              |
-| `Ctrl+S`       | Session list                                 |
-| `Ctrl+M`       | Switch model                                 |
-| `Ctrl+B`       | Toggle sidebar                               |
-| `Ctrl+T`       | Focus the diff panel (`j`/`k` scroll, `Esc`) |
-| `Shift+Tab`    | Cycle permission mode                        |
-| `Shift+↑/↓`    | Scroll messages by line (works while typing) |
-| `PgUp/PgDn`    | Scroll by page                               |
-| `Ctrl+Alt+U/D` | Scroll messages by half page                 |
-| `@`            | File-mention picker                          |
-| `/`            | Slash-command popover                        |
-| `Ctrl+C`       | Quit                                         |
+## Keys
 
-Mouse scroll wheel works in any terminal with mouse capture.
+| Key | Action |
+|---|---|
+| `Enter` | Send the message. During a reply, the message waits in a queue. |
+| `Shift+Enter`, `Alt+Enter`, `Ctrl+J`, `\` then `Enter` | Add a new line. |
+| `Esc` | Stop the reply, or close the slash command popover. |
+| `Ctrl+P` | Open the command palette. |
+| `Ctrl+S` | Open the session list. |
+| `Ctrl+M` | Open the model picker. |
+| `Ctrl+T` | Focus the diff panel (`j`/`k` scroll, `Esc`). |
+| `Shift+Tab` | Go to the next permission mode. |
+| `Shift+↑/↓` | Go to the previous or next prompt in the history. |
+| `↑/↓` | Scroll 3 lines when the input is empty. |
+| `PgUp/PgDn` | Scroll 20 lines. |
+| `Ctrl+Alt+U/D` | Scroll half a page. |
+| `Ctrl+V` | Paste from the clipboard. |
+| `Ctrl+A/E/U/W`, `Alt+←/→` | Edit the input line. |
+| `Tab` or `→` | Complete the slash command. |
+| `@` | Open the file mention picker. |
+| `/` | Open the slash command popover. |
+| `Ctrl+C` | Quit. Confirm with `y` or `Enter`. |
+
+Many terminals send `Ctrl+M` as `Enter` and `Shift+Enter` as `Enter`. These 2 keys work only in a terminal with the kitty keyboard protocol.
+The mouse wheel scrolls in each terminal with mouse capture.
+The sidebar shows the session, the token use, the cost, the changed files, and the diff panel. It shows only when the terminal is wider than 100 columns.
+A large paste becomes a `[Pasted N lines, M chars]` token in the input.
 
 ## Slash commands
 
 ```
 /help                 show this help
 /status               git status
+/doctor               check the environment
 /version              show stynx version
+/clear                clear the conversation
 /quit, /exit          exit
 
 /model [name]         switch model
@@ -289,43 +324,34 @@ Mouse scroll wheel works in any terminal with mouse capture.
 
 /mode                 cycle permission mode
 /plan [task]          toggle plan mode (read-only tools only)
-
-/compact              summarize older turns to free up context
-/cost                 show token usage and cost
 /usage                show plan limits (OAuth only)
 
 /diff                 show git diff
 /review               review the current diff
 /commit               generate a commit message
-/init                 create/update CLAUDE.md
 /memory               show CLAUDE.md
 
-> `CLAUDE.md` is used (not `STYNX.md`) for interoperability with Claude Code's project memory convention — both tools share the same file.
-
-/add <path>           pin a file into every message
-/files                list pinned files
-/skills               list available skills
+/skills                    list available skills
 /intern <task>             hand work to the first intern
 /intern <name> <task>      hand work to a specific intern by name
-/intern-bench [name]       benchmark & rank interns by capability
+/intern-bench [name]       benchmark & rank interns by capability (alias: /bench)
 
-/session              list / load sessions
 /rewind [n]           remove last n exchanges
-/undo [n]             restore last n file edits
 /export               write transcript to disk
 /copy                 copy last response to clipboard
 
 /config               show merged config
 /permissions          show allow / deny rules
-/login, /logout       credential management
-
-!<command>            run a shell command without leaving the TUI
 ```
+
+The command palette (`Ctrl+P`) has more actions: compact the session, new, rename, and export session, switch the theme, and show the status.
+
+> stynx uses `CLAUDE.md`, not `STYNX.md`, for the project memory. So stynx and Claude Code share the same file.
 
 ## Intern mode in 30 seconds
 
 ```bash
-# .env — quick mix of providers
+# .env: a quick mix of providers
 DEEPSEEK_API_KEY=sk-...
 OPENROUTER_API_KEY=sk-or-...
 OPENROUTER_INTERNS=qwen-coder:qwen/qwen3-coder,haiku:anthropic/claude-haiku-4.5,kimi:moonshotai/kimi-k2,gemini-flash:google/gemini-2.5-flash,mimo:mimo-v2.5-pro
@@ -335,9 +361,11 @@ OPENROUTER_INTERNS=qwen-coder:qwen/qwen3-coder,haiku:anthropic/claude-haiku-4.5,
 > refactor every println! in src/foo.rs to tracing::info!; hand it to the qwen-coder intern
 ```
 
-The senior (Claude) calls `delegate_to_qwen_coder` (or any other registered intern) with a focused task description. The intern runs with a restricted toolset — bash, read, file_write, file_edit, glob, grep — and cannot spawn further sub-agents. It returns `Summary / Files changed / Output`. The senior reviews and integrates.
+The senior model (Claude) calls `delegate_to_qwen-coder`, or a different intern tool, with a short task.
+The intern has a small tool set: `bash`, `read`, `file_write`, `file_edit`, `glob`, and `grep`. It cannot start more sub-agents.
+The intern returns `Summary / Files changed / Output`. Then the senior model reviews the result and uses it.
 
-Direct invocation:
+Call an intern directly:
 
 ```
 /intern                                                # show available interns
@@ -345,14 +373,17 @@ Direct invocation:
 /intern qwen-coder write a unit test for util::strip_ansi
 ```
 
-When multiple interns are configured, the senior picks based on each tool's `description` — so write descriptions that say what each intern is good at (speed, cost, specialty). The intern's transcript is shown as a system message in the conversation, including any tool calls it made.
+With more than 1 intern, the senior model selects an intern from the `description` of each tool.
+So write a description that says what each intern does well, such as speed, cost, or a specialty.
+The conversation shows the intern transcript as a system message, with its tool calls.
+With 2 or more interns, the `delegate_to_all_interns` tool sends one task to all of them.
 
 ### Background mode
 
-For long-running or uncertain tasks, the senior can delegate in the background:
+For a long or uncertain task, the senior model can give the task to an intern in the background:
 
 ```jsonc
-// delegate without blocking — returns a handle immediately
+// delegate without blocking: returns a handle immediately
 {"task": "refactor every println! to tracing", "background": true}
 // → {"handle": "intern-1", "intern": "qwen-coder", "status": "spawned"}
 
@@ -366,16 +397,18 @@ For long-running or uncertain tasks, the senior can delegate in the background:
 {"handle": "intern-1"}                 // intern_kill
 ```
 
-### Benchmarking interns
+### Benchmark the interns
 
-Not sure which intern is actually pulling its weight? Run the built-in benchmark:
+To see which intern does the best work, run the built-in benchmark:
 
 ```
 /intern-bench                 # benchmark every configured intern
 /intern-bench qwen-coder      # benchmark just one
 ```
 
-It runs a fixed suite of self-contained tasks (coding, debugging, an algorithm, reasoning, instruction-following, a refactor) against each intern, then has the **main model grade every answer** against a per-task rubric on a 0–10 scale (LLM-as-judge). Each run is timed. You get a ranked leaderboard plus a per-task score matrix:
+The benchmark gives each intern the same 6 tasks: code, debug, an algorithm, reasoning, instructions, and a refactor.
+The main model then scores each answer from 0 to 10 against a rubric for the task. The benchmark also measures the time of each run.
+You get a ranked leaderboard and a score matrix for each task:
 
 ```
 🏁 Intern Benchmark — 3 intern(s) × 6 tasks
@@ -386,13 +419,16 @@ Leaderboard (avg score, then speed):
   🥉 #3  mimo        5.0/10   pass 4/6     88.0s
 ```
 
-The full report — including the judge's one-line note for every task — is written to `.stynx/intern-bench.md`. The benchmark forces Auto-accept while it runs (the UI is blocked, so a permission prompt would otherwise deadlock it) and restores your previous permission mode afterward.
+The full report goes to `.stynx/intern-bench.md`, with the note of the judge for each task.
+The benchmark blocks the UI, so a permission prompt would stop it. So the benchmark uses Auto-accept mode, and then sets your old permission mode again.
 
 ## Terminal sessions
 
-`bash` is a **persistent shell**, not a series of disposable subshells. The first call boots a long-lived `bash --norc --noprofile` process; every subsequent call runs through the same shell, so `cd`, `export`, sourced files, and function definitions survive across calls.
+`bash` is a **persistent shell**. The first call starts a `bash --norc --noprofile` process, and all the next calls use the same shell.
+So `cd`, `export`, sourced files, and functions stay from one call to the next.
+The shell blocks interactive programs, such as `vim`, a bare REPL, or `ssh` without `BatchMode`.
 
-For long-running processes (dev servers, watchers, log tails), pass `background: true`:
+For a long process, such as a dev server, a watcher, or a log tail, use `background: true`:
 
 ```jsonc
 // start a dev server
@@ -411,73 +447,82 @@ For long-running processes (dev servers, watchers, log tails), pass `background:
 {"kill": "bg1"}
 ```
 
-Foreground commands have a 120s default timeout (override with `"timeout": <secs>`). If you need longer, use `background: true` instead — a timed-out foreground command leaves the persistent shell in an unknown state.
+A foreground command stops after 120 seconds. To change the limit, use `"timeout": <secs>`.
+For a longer command, use `background: true`. After a foreground timeout, the state of the persistent shell is unknown.
 
 ## Hooks
 
-Each hook command receives the relevant JSON on stdin and writes text to stdout (mixed into the conversation as a system message). Configure under `hooks` in `settings.json`:
+Configure the hooks under `hooks` in `settings.json`. stynx runs the `command` of each hook with `sh -c`.
 
-- `SessionStart` — runs once when a session begins
-- `PreToolUse` — runs before each tool invocation; can short-circuit by exiting non-zero
-- `PostToolUse` — runs after each tool invocation; can post-process the result
-- `Stop` — runs when the assistant finishes a turn
+- `SessionStart` runs one time when a session starts.
+- `PreToolUse` runs before each tool call. A non-zero exit stops the tool call.
+- `PostToolUse` runs after each tool call.
+- `Stop` runs when the assistant ends a turn.
 
-Each can have an optional `matcher` (substring against tool name) and a required `command`.
+A hook gets the environment variables `CLAUDE_TOOL_NAME` and `CLAUDE_TOOL_INPUT`. A `PostToolUse` hook also gets `CLAUDE_TOOL_OUTPUT`.
+The optional `matcher` selects `PreToolUse` and `PostToolUse` hooks by a part of the tool name.
+The TUI and the desktop app do not show the hook output. The `-p` mode and pipe mode write it to stderr.
 
-## Available Tools
+stynx runs hooks only in a trusted folder. To trust one folder, add its path as a line in `~/.stynx/trusted_hook_projects`.
+To trust all folders, set `STYNX_TRUST_HOOKS=1`.
 
-The engine provides a rich set of tools categorized as follows:
+## Tools
 
-- **File I/O**: `read`, `file_write`, `file_edit`
-- **Discovery**: `glob`, `grep`, `tool_search`
-- **Shell**: `bash` (persistent session), `powershell`
+Both apps register these tools:
+
+- **Files**: `read`, `file_write`, `file_edit`
+- **Search**: `glob`, `grep`
+- **Shell**: `bash` (persistent session)
 - **Web**: `web_fetch`, `web_search`
-- **Tasks**: `todo_read`, `todo_write`
-- **Background tasks**: `task_create`, `task_get`, `task_list`, `task_stop`, `task_update`, `task_output`
-- **Scheduling**: `cron_create`, `cron_delete`
-- **Interaction**: `ask_user_question`
-- **Integration**: MCP (dynamic tools loaded per server), `lsp`, `remote_trigger`
-- **Skills**: `skill` invocation
-- **Teams**: `team_create`, `team_delete`
-- **Workspace**: `enter_worktree`, `exit_worktree`
-- **Misc**: `notebook_edit`, `repl`, `send_message`, `sleep`, `synthetic_output`, `plan_mode`, `brief`, `config`
+- **Lists**: `todo_read`, `todo_write`
+- **User**: `ask_user_question`, `exit_plan_mode`
+- **Sub-agents**: `agent`, `explore`
+- **Interns**: `delegate_to_<name>`, `delegate_to_all_interns`, `intern_status`, `intern_wait`, `intern_kill`
+- **MCP**: one `mcp__<server>__<tool>` tool for each tool of each MCP server
+
+stynx starts the MCP servers from `.mcp.json`, `.claude/mcp.json`, and `~/.claude/mcp.json`.
+The desktop app also registers `message_workspace`. When you configure truncus, it also registers the truncus memory tools.
+`stynx-tools` has more tools that the apps do not register yet. See [`tools/README.md`](tools/README.md).
 
 ## How it works
 
 ### Engine loop
 
-The QueryEngine runs up to N turns (default 200, configurable via `max_turns`). Each turn:
+The `QueryEngine` runs up to N turns. The default is 200, and `max_turns` changes it. Each turn has these steps:
 
-1. Sends the conversation to the provider (with read-only tools only in plan mode)
-2. Streams the response and extracts tool calls
-3. Runs pre-tool hooks for each tool
-4. Executes concurrent-safe tools in parallel (via tokio::spawn); non-concurrent tools sequentially
-5. Runs post-tool hooks and collects results
-6. Adds results back to conversation
-7. Repeats if the model calls tools, or returns if the model stopped
-
-At 60% token threshold, the engine automatically invokes the compactor to free up context.
+1. Send the conversation to the provider. In plan mode, send only the read-only tools.
+2. Stream the response and get the tool calls.
+3. Run the pre-tool hooks for each tool.
+4. Run the tools that are safe together in parallel with `tokio::spawn`. Run the other tools one after the other.
+5. Run the post-tool hooks and collect the results.
+6. Add the results to the conversation.
+7. If the model called tools, start the next turn. If the model stopped, return.
 
 ### Context compaction
 
-When tokens exceed 60% of the limit, the engine builds a text summary of the conversation so far and sends it to the provider for summarization. If the provider call fails, it falls back to keeping the last 6 messages intact. The `compact` module of `stynx-agent` has a deeper 4-stage pipeline (Auto → Micro → Session Memory → Full) for more compaction strategies.
+Above 70% of the context window, the engine shortens old tool results.
+If the conversation is still above 85%, the engine sends a text summary of the conversation to the provider for a shorter summary.
+If the provider call fails, the engine keeps the last 6 messages.
+The `compact` module of `stynx-agent` also has a 4-stage pipeline (Auto → Micro → Session Memory → Full). The engine does not use it yet.
 
-### File edit undo stack
+### Retries
 
-Every file write/edit is tracked on an undo stack. Use `/undo [n]` to restore the last n file mutations.
+When the provider is busy or returns a server error, the engine tries again, up to 8 times.
+The wait starts at 1 second and doubles each time, up to 60 seconds, with jitter. A toast shows `retry n/8`.
 
 ## Architecture
 
-The project is a 6-crate Rust workspace. Each crate is a folder at the repository root. Most modules follow Clean Architecture with `domain/`, `application/`, and `infrastructure/` layers where it adds value.
+The project is a Rust workspace with 6 crates. Each crate is a folder at the repository root, and each folder has its own README.
+Most modules use `domain/`, `application/`, and `infrastructure/` layers, where the layers help.
 
 | Folder | Crate | Contents |
 |---|---|---|
-| `core/` | `stynx-core` | Shared types and traits for messages, providers, tools, and permissions (the crate root), the error types (`errors`), and the settings, hooks, and intern config (`config`). |
-| `providers/` | `stynx-providers` | Anthropic SSE streaming and OpenAI-compatible providers (the crate root), and OAuth PKCE and API-key credentials (`auth`). |
-| `tools/` | `stynx-tools` | The 39 tools: 36 built-in tools (file I/O, shell, web, tasks, scheduling, LSP) and 3 MCP tool wrappers. |
-| `agent/` | `stynx-agent` | App assembly (the crate root: tool registration, intern delegation, system prompt, main provider picker), the query loop with hooks and the undo stack (`engine`), the summary pipeline (`compact`), permission gating (`permission`), session files (`sessions`), slash commands (`commands`), and the Truncus memory integration (`truncus`). |
-| `cli/` | `stynx-code` | The `stynx` binary: CLI parsing, the main loop, skill loading, and the `ratatui` terminal UI (`tui`). |
-| `desktop/` | `stynx-desktop` | The GPUI desktop app: Chat and Code modes, IDE file system, terminals, git, language servers, MCP. |
+| [`core/`](core/README.md) | `stynx-core` | The shared types and traits for messages, providers, tools, and permissions. The error types (`errors`), and the settings, hooks, and intern config (`config`). |
+| [`providers/`](providers/README.md) | `stynx-providers` | The Anthropic provider with SSE streams, the OpenAI-compatible provider, and the credentials (`auth`). |
+| [`tools/`](tools/README.md) | `stynx-tools` | 39 tools, such as file I/O, shell, web, tasks, schedules, and LSP, and the MCP tool wrapper. |
+| [`agent/`](agent/README.md) | `stynx-agent` | The app assembly, the engine with hooks and the undo stack (`engine`), compaction (`compact`), permissions (`permission`), session files (`sessions`), slash commands (`commands`), and truncus (`truncus`). |
+| [`cli/`](cli/README.md) | `stynx-code` | The `stynx` binary: flags, the main loop, skills, and the ratatui terminal UI (`tui`). |
+| [`desktop/`](desktop/README.md) | `stynx-desktop` | The GPUI desktop app: Chat mode and Code mode, files, terminals, git, language servers, and MCP. |
 
 The dependency order is `core` → `providers`, `tools` → `agent` → `cli`, `desktop`.
 
