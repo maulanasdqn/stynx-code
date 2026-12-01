@@ -8,48 +8,48 @@ use crate::state::{DisplayToolUse, ToolUseStatus};
 use crate::theme;
 use crate::widgets::toast::wrap_plain;
 
-use super::tool_blocks::{bash_block, edit_block};
+use super::tool_blocks::{render_bash_block, render_edit_block};
 use super::{INDENT, Row};
 
-pub(super) fn tool_row(tool: &DisplayToolUse, width: usize, spin: char, details: bool) -> Row {
+pub(super) fn render_tool_row(tool: &DisplayToolUse, width: usize, spin: char, details: bool) -> Row {
     let is_bash = tool.name == "bash";
     let is_edit = matches!(tool.name.as_str(), "file_edit" | "file_write");
     if details && tool.status != ToolUseStatus::Error {
         if is_bash && !tool.input_summary.is_empty() {
-            return Row::Block(bash_block(tool, width, spin));
+            return Row::Block(render_bash_block(tool, width, spin));
         }
         if is_edit && !tool.diff.is_empty() {
-            return Row::Block(edit_block(tool, width));
+            return Row::Block(render_edit_block(tool, width));
         }
     }
 
-    let (glyph, label) = tool_label(tool);
+    let (glyph, label) = build_tool_label(tool);
     let (icon, icon_style, text_style) = match tool.status {
-        ToolUseStatus::Running => (spin.to_string(), Style::default().fg(theme::TEXT()), Style::default().fg(theme::TEXT_MUTED())),
-        ToolUseStatus::Completed => (glyph.to_string(), Style::default().fg(theme::TEXT_MUTED()), Style::default().fg(theme::TEXT_MUTED())),
-        ToolUseStatus::Error => ("✗".to_string(), Style::default().fg(theme::ERROR()), Style::default().fg(theme::ERROR())),
+        ToolUseStatus::Running => (spin.to_string(), Style::default().fg(theme::get_text()), Style::default().fg(theme::get_text_muted())),
+        ToolUseStatus::Completed => (glyph.to_string(), Style::default().fg(theme::get_text_muted()), Style::default().fg(theme::get_text_muted())),
+        ToolUseStatus::Error => ("✗".to_string(), Style::default().fg(theme::get_error()), Style::default().fg(theme::get_error())),
     };
     let mut lines = vec![Line::from(vec![
         Span::styled(format!("{INDENT}{icon} "), icon_style),
-        Span::styled(clip(&label, width.saturating_sub(6)), text_style),
+        Span::styled(truncate_text(&label, width.saturating_sub(6)), text_style),
     ])];
 
-    let detail_style = Style::default().fg(theme::TEXT_MUTED());
+    let detail_style = Style::default().fg(theme::get_text_muted());
     if tool.status == ToolUseStatus::Error && !tool.output_preview.trim().is_empty() {
         for row in wrap_plain(tool.output_preview.trim(), width.saturating_sub(7).max(8)).into_iter().take(3) {
-            lines.push(Line::from(Span::styled(format!("{INDENT}  {row}"), Style::default().fg(theme::ERROR()))));
+            lines.push(Line::from(Span::styled(format!("{INDENT}  {row}"), Style::default().fg(theme::get_error()))));
         }
     }
     for step in tool.sub_progress.iter().rev().take(3).rev() {
         lines.push(Line::from(Span::styled(
-            format!("{INDENT}  ↳ {}", clip(step, width.saturating_sub(9))),
+            format!("{INDENT}  ↳ {}", truncate_text(step, width.saturating_sub(9))),
             detail_style,
         )));
     }
     Row::Inline(lines)
 }
 
-fn tool_label(tool: &DisplayToolUse) -> (&'static str, String) {
+fn build_tool_label(tool: &DisplayToolUse) -> (&'static str, String) {
     let summary = tool.input_summary.trim();
     let with = |name: &str| if summary.is_empty() { name.to_string() } else { format!("{name} {summary}") };
     match tool.name.as_str() {
@@ -71,7 +71,7 @@ fn tool_label(tool: &DisplayToolUse) -> (&'static str, String) {
     }
 }
 
-pub(super) fn clip(text: &str, width: usize) -> String {
+pub(super) fn truncate_text(text: &str, width: usize) -> String {
     if text.width() <= width {
         return text.to_string();
     }

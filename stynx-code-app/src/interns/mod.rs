@@ -6,7 +6,7 @@ use stynx_code_provider::OpenAiProvider;
 use stynx_code_tools::ToolRegistry;
 
 use crate::agent_tool::InternTool;
-use crate::intern_manager::InternManager;
+use crate::intern_registry::InternRegistry;
 
 mod environment;
 mod resolution;
@@ -34,10 +34,10 @@ pub fn build_intern_tools(
     permission: &Arc<ConfigAwarePermissionChecker>,
     mode_flag: &Arc<AtomicU8>,
     hooks: &stynx_code_config::HooksConfig,
-    manager: &Arc<InternManager>,
+    intern_registry: &Arc<InternRegistry>,
 ) -> Vec<Arc<InternTool>> {
     let resolved = resolve_interns(config);
-    let intern_registry = Arc::new(sub_registry.keep_only(INTERN_TOOLS));
+    let tool_registry = Arc::new(sub_registry.copy_with_only(INTERN_TOOLS));
 
     let mut out: Vec<Arc<InternTool>> = Vec::new();
     let mut seen_tool_names: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -61,20 +61,20 @@ pub fn build_intern_tools(
         out.push(Arc::new(
             InternTool::new(
                 intern_provider,
-                intern_registry.clone(),
+                tool_registry.clone(),
                 permission.clone(),
                 mode_flag.clone(),
                 hooks.clone(),
                 r.name.clone(),
                 tool_name,
                 r.description.clone(),
-            ).with_manager(manager.clone()),
+            ).with_intern_registry(intern_registry.clone()),
         ));
     }
     out
 }
 
-fn default_description(name: &str, model: &str) -> String {
+fn build_tool_description(name: &str, model: &str) -> String {
     format!(
         "Hand off a focused, well-scoped subtask to the '{name}' intern (model: {model}). \
 The intern has bash/read/file_write/file_edit/glob/grep available but cannot spawn further sub-agents. \

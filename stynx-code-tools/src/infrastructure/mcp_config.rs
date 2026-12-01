@@ -17,7 +17,7 @@ pub struct McpServerEntry {
 }
 
 pub fn load_mcp_configs(cwd: &str) -> Vec<(String, McpServerEntry)> {
-    let home = stynx_code_config::home_dir()
+    let home = stynx_code_config::resolve_home_dir()
         .map(|p| p.to_string_lossy().to_string())
         .unwrap_or_else(|| ".".to_string());
     let paths = [

@@ -9,7 +9,7 @@ pub(crate) fn start_tracing(cli: &Cli) {
     let is_tui = !Cli::is_piped() && cli.prompt.is_none();
     if is_tui {
 
-        let log_dir = stynx_code_config::home_dir()
+        let log_dir = stynx_code_config::resolve_home_dir()
             .map(|h| h.join(".stynx").join("logs"))
             .unwrap_or_else(|| std::path::PathBuf::from(".stynx/logs"));
         let _ = std::fs::create_dir_all(&log_dir);

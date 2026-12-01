@@ -11,7 +11,7 @@ pub use full_compact::FullCompactor;
 pub use grouping::estimate_conversation_tokens;
 pub use micro_compact::MicroCompactor;
 pub use session_memory_compact::SessionMemoryCompactor;
-pub use text::safe_truncate;
+pub use text::truncate_bytes;
 
 use stynx_code_errors::AppResult;
 use stynx_code_types::{Conversation, Provider};

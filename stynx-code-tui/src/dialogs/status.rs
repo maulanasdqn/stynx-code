@@ -19,5 +19,5 @@ pub fn open_status(state: &mut AppState, intern_labels: &[String]) {
         format!("ready ({})", intern_labels.join(", "))
     };
     rows.push(("interns".into(), intern_summary));
-    state.modal.open_info("Status", rows);
+    state.modal.open_details("Status", rows);
 }

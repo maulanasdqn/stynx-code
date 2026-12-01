@@ -39,9 +39,9 @@ fn build_reply_text(act: &Activity) -> String {
 fn build_ground_truth(act: &Activity, out: &str) -> String {
     let mut truth = String::new();
     truth.push_str("\n\n--- Ground truth (recorded by stynx, not the intern) ---\n");
-    truth.push_str(&format!("  read:   {} files {}\n", act.read_paths.len(), dedupe_compact(&act.read_paths)));
-    truth.push_str(&format!("  edited: {} files {}\n", act.edited_paths.len(), dedupe_compact(&act.edited_paths)));
-    truth.push_str(&format!("  wrote:  {} files {}\n", act.written_paths.len(), dedupe_compact(&act.written_paths)));
+    truth.push_str(&format!("  read:   {} files {}\n", act.read_paths.len(), format_unique_paths(&act.read_paths)));
+    truth.push_str(&format!("  edited: {} files {}\n", act.edited_paths.len(), format_unique_paths(&act.edited_paths)));
+    truth.push_str(&format!("  wrote:  {} files {}\n", act.written_paths.len(), format_unique_paths(&act.written_paths)));
     truth.push_str(&format!("  bash:   {} commands\n", act.bash_commands.len()));
     truth.push_str(&format!("  errors: {}\n", act.error_count));
 
@@ -64,7 +64,7 @@ fn build_ground_truth(act: &Activity, out: &str) -> String {
     truth
 }
 
-fn dedupe_compact(paths: &[String]) -> String {
+fn format_unique_paths(paths: &[String]) -> String {
     let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
     let mut uniq: Vec<&str> = Vec::new();
     for p in paths {

@@ -58,7 +58,7 @@ impl Tool for CronCreateTool {
 
         let name = input.get("name").and_then(|v| v.as_str());
 
-        let cron_id = format!("cron-{:08x}", rand_id());
+        let cron_id = format!("cron-{:08x}", compute_random_id());
 
         tracing::info!(schedule, command, ?name, cron_id, "creating cron job (stub)");
 
@@ -69,7 +69,7 @@ impl Tool for CronCreateTool {
     }
 }
 
-fn rand_id() -> u32 {
+fn compute_random_id() -> u32 {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
     let mut h = DefaultHasher::new();

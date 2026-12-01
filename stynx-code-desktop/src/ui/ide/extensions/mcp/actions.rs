@@ -61,7 +61,7 @@ impl McpTab {
             return;
         };
         self._scan = Some(cx.spawn(async move |this, cx| {
-            let installed = runtime::blocking(move || Ok(config::installed(&workspace))).await;
+            let installed = runtime::run_blocking(move || Ok(config::load_installed(&workspace))).await;
             this.update(cx, |tab, cx| {
                 match installed {
                     Ok(installed) => tab.installed = installed,
@@ -76,7 +76,7 @@ impl McpTab {
     pub(super) fn uninstall(&mut self, scope: String, name: String, cx: &mut Context<Self>) {
         let Some(workspace) = self.workspace.clone() else { return };
         cx.spawn(async move |this, cx| {
-            let result = runtime::blocking(move || config::uninstall(&scope, &workspace, &name)).await;
+            let result = runtime::run_blocking(move || config::uninstall(&scope, &workspace, &name)).await;
             this.update(cx, |tab, cx| {
                 match result {
                     Ok(()) => tab.pending_reload = true,

@@ -46,12 +46,12 @@ impl<'a> Widget for MessageList<'a> {
         };
 
         if self.state.messages.is_empty() {
-            draw_empty_state(area, buf);
+            render_empty_state(area, buf);
             return;
         }
 
         let width = area.width;
-        let theme_id = theme::current().id;
+        let theme_id = theme::get_current().id;
         let spin = super::spinner::FRAMES[self.spinner_frame % super::spinner::FRAMES.len()];
         let messages = &self.state.messages;
         let cache = &mut self.state.render_cache;
@@ -67,7 +67,7 @@ impl<'a> Widget for MessageList<'a> {
                 width,
                 theme: theme_id,
                 spin: if live_spinner { spin } else { ' ' },
-                tools: tools_signature(msg),
+                tools: compute_tools_signature(msg),
                 details: self.tool_details,
             };
             if cache.get(i).is_some_and(|block| block.key == key) {
@@ -130,7 +130,7 @@ impl<'a> Widget for MessageList<'a> {
     }
 }
 
-fn tools_signature(msg: &DisplayMessage) -> u64 {
+fn compute_tools_signature(msg: &DisplayMessage) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     msg.parts.len().hash(&mut hasher);
@@ -163,7 +163,7 @@ const HINTS: &[(&str, &str)] = &[
     ("/help", "show help"),
 ];
 
-fn draw_empty_state(area: Rect, buf: &mut Buffer) {
+fn render_empty_state(area: Rect, buf: &mut Buffer) {
     let mut lines: Vec<Line<'static>> = Vec::new();
 
     let logo_w = LOGO_ART.iter().map(|s| s.chars().count()).max().unwrap_or(0);
@@ -183,22 +183,22 @@ fn draw_empty_state(area: Rect, buf: &mut Buffer) {
     for art in LOGO_ART {
         lines.push(Line::from(Span::styled(
             pad_to(art, logo_w),
-            Style::default().fg(theme::PRIMARY()).add_modifier(Modifier::BOLD),
+            Style::default().fg(theme::get_primary()).add_modifier(Modifier::BOLD),
         )));
     }
     lines.push(Line::from(Span::styled(
         pad_to(LOGO_SUBTITLE, logo_w),
-        Style::default().fg(theme::PRIMARY()),
+        Style::default().fg(theme::get_primary()),
     )));
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
         format!("v{}", env!("CARGO_PKG_VERSION")),
-        Style::default().fg(theme::TEXT_MUTED()),
+        Style::default().fg(theme::get_text_muted()),
     )));
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
         "────────────────────".to_string(),
-        Style::default().fg(theme::BORDER()),
+        Style::default().fg(theme::get_border()),
     )));
     lines.push(Line::from(""));
 
@@ -208,15 +208,15 @@ fn draw_empty_state(area: Rect, buf: &mut Buffer) {
         let key = format!("{:>width$}", k, width = key_w);
         let label = format!("{:<width$}", l, width = label_w);
         lines.push(Line::from(vec![
-            Span::styled(key, Style::default().fg(theme::PRIMARY()).add_modifier(Modifier::BOLD)),
+            Span::styled(key, Style::default().fg(theme::get_primary()).add_modifier(Modifier::BOLD)),
             Span::raw("   "),
-            Span::styled(label, Style::default().fg(theme::TEXT_MUTED())),
+            Span::styled(label, Style::default().fg(theme::get_text_muted())),
         ]));
     }
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
         "type a message to begin…".to_string(),
-        Style::default().fg(theme::TEXT_MUTED()).add_modifier(Modifier::ITALIC),
+        Style::default().fg(theme::get_text_muted()).add_modifier(Modifier::ITALIC),
     )));
 
     Paragraph::new(lines).alignment(Alignment::Center).render(area, buf);

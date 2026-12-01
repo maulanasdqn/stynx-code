@@ -4,7 +4,7 @@ use super::root::WorkspaceRoot;
 
 pub const INDEX_CAP: usize = 20_000;
 
-pub fn index_files(root: &WorkspaceRoot) -> Vec<String> {
+pub fn list_files(root: &WorkspaceRoot) -> Vec<String> {
     let mut files = Vec::new();
     let walker = WalkBuilder::new(root.path())
         .hidden(false)
@@ -17,7 +17,7 @@ pub fn index_files(root: &WorkspaceRoot) -> Vec<String> {
             break;
         }
         if entry.file_type().is_some_and(|kind| kind.is_file())
-            && let Some(relative) = root.relative(entry.path())
+            && let Some(relative) = root.resolve_relative(entry.path())
         {
             files.push(relative);
         }
@@ -39,6 +39,6 @@ mod tests {
         std::fs::write(dir.path().join("main.rs"), "").unwrap();
         std::fs::write(dir.path().join("target/out.o"), "").unwrap();
         let root = WorkspaceRoot::new(dir.path().to_str().unwrap()).unwrap();
-        assert_eq!(index_files(&root), [".gitignore", "main.rs"]);
+        assert_eq!(list_files(&root), [".gitignore", "main.rs"]);
     }
 }

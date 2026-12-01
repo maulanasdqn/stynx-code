@@ -29,12 +29,12 @@ fn probe() -> Option<String> {
     (!path.is_empty()).then_some(path)
 }
 
-pub fn login_path() -> Option<&'static str> {
+pub fn detect_login_path() -> Option<&'static str> {
     LOGIN_PATH.get_or_init(probe).as_deref()
 }
 
 pub fn apply(command: &mut std::process::Command) {
-    if let Some(path) = login_path() {
+    if let Some(path) = detect_login_path() {
         command.env("PATH", path);
     }
 }

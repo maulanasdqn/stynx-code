@@ -11,9 +11,9 @@ async fn test_rust_analyzer_end_to_end() {
     let text = "fn helper() -> u32 { 1 }\nfn main() {\n    let x: u32 = \"nope\";\n    helper();\n}\n";
     std::fs::write(root.join("src/main.rs"), text).unwrap();
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<LspEvent>();
-    let path_var = std::env::var("STYNX_LSP_PATH").ok().or_else(|| crate::application::env_path::login_path().map(str::to_string));
-    let mut manager = LspManager::new(root.clone(), path_var, Arc::new(move |event| { let _ = tx.send(event); }));
-    if !manager.open("src/main.rs", text).await.unwrap() {
+    let path_var = std::env::var("STYNX_LSP_PATH").ok().or_else(|| crate::application::env_path::detect_login_path().map(str::to_string));
+    let mut registry = LspRegistry::new(root.clone(), path_var, Arc::new(move |event| { let _ = tx.send(event); }));
+    if !registry.open("src/main.rs", text).await.unwrap() {
         let mut seen = Vec::new();
         while let Ok(event) = rx.try_recv() {
             seen.push(format!("{event:?}"));
@@ -34,10 +34,10 @@ async fn test_rust_analyzer_end_to_end() {
     .await
     .expect("diagnostics in time");
     assert!(diagnostics.to_string().contains("mismatched") || diagnostics.to_string().contains("expected"), "{diagnostics}");
-    let target = manager.target("src/main.rs").await.unwrap();
-    let hover = target.request_at("textDocument/hover", 3, 5).await.unwrap();
+    let target = registry.resolve_target("src/main.rs").await.unwrap();
+    let hover = target.send_request_at("textDocument/hover", 3, 5).await.unwrap();
     assert!(hover.to_string().contains("helper"), "{hover}");
-    let defs = target.request_at("textDocument/definition", 3, 5).await.unwrap();
+    let defs = target.send_request_at("textDocument/definition", 3, 5).await.unwrap();
     assert!(defs.to_string().contains("main.rs"), "{defs}");
-    manager.shutdown_all().await;
+    registry.shutdown_all().await;
 }

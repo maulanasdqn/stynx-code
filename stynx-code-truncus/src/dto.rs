@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Msg {
+pub struct IngestMessage {
     pub role: String,
     pub text: String,
 }
@@ -16,7 +16,7 @@ pub struct IngestRequest {
     pub machine: String,
     pub started_at: i64,
     pub ended_at: i64,
-    pub messages: Vec<Msg>,
+    pub messages: Vec<IngestMessage>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

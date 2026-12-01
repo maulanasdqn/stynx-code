@@ -17,7 +17,7 @@ pub struct TuiState {
     pub recent_models: Vec<String>,
 }
 
-fn state_path() -> Option<PathBuf> {
+fn resolve_state_path() -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;
     let path = PathBuf::from(home)
         .join(".stynx-code")
@@ -26,13 +26,13 @@ fn state_path() -> Option<PathBuf> {
 }
 
 pub fn load() -> TuiState {
-    let Some(path) = state_path() else { return TuiState::default(); };
+    let Some(path) = resolve_state_path() else { return TuiState::default(); };
     let Ok(data) = std::fs::read_to_string(&path) else { return TuiState::default(); };
     serde_json::from_str(&data).unwrap_or_default()
 }
 
 pub fn save(state: &TuiState) {
-    let Some(path) = state_path() else { return; };
+    let Some(path) = resolve_state_path() else { return; };
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
@@ -55,9 +55,9 @@ pub fn apply_to(state: &mut AppState, persisted: &TuiState) {
     }
 }
 
-pub fn snapshot(state: &AppState) -> TuiState {
+pub fn build_snapshot(state: &AppState) -> TuiState {
     TuiState {
-        theme: Some(theme::current().id.to_string()),
+        theme: Some(theme::get_current().id.to_string()),
         sidebar_visible: Some(state.sidebar.visible),
         tool_details: Some(state.tool_details),
         recent_models: state.recent_models.clone(),

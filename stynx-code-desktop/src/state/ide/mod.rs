@@ -25,7 +25,7 @@ use crate::state::chat::{ChatEvent, ChatState};
 
 pub use agent_context::{EditorContext, build_context};
 pub use diagnostics::{Diagnostic, LspStatus};
-pub use file_paths::{language_for, name_of, parent_of};
+pub use file_paths::{detect_language, extract_name, extract_parent};
 pub use panel_visibility::SidePanel;
 
 pub struct Document {
@@ -110,7 +110,7 @@ impl IdeState {
             }),
             cx.subscribe(&chat, |ide, _, event, cx| {
                 if let ChatEvent::AgentEdited(path) = event {
-                    ide.agent_edited(path, cx);
+                    ide.on_agent_edited(path, cx);
                 }
             }),
             cx.observe(&app, |ide, app, cx| {
@@ -171,7 +171,7 @@ impl IdeState {
         self.tabs.iter().find(|tab| tab.key == key)
     }
 
-    pub fn document(&self, path: &str) -> Option<&Document> {
+    pub fn find_document(&self, path: &str) -> Option<&Document> {
         self.tabs.iter().find(|tab| tab.key == path).and_then(Tab::document)
     }
 

@@ -2,7 +2,7 @@ use ratatui::style::Color;
 
 use super::Theme;
 
-pub const fn stynx() -> Theme {
+pub const fn build_stynx() -> Theme {
     let base = Color::Rgb(30, 30, 30);
     let surface = Color::Rgb(38, 38, 40);
     let overlay = Color::Rgb(52, 52, 55);
@@ -27,7 +27,7 @@ pub const fn stynx() -> Theme {
     }
 }
 
-pub const fn rose_pine() -> Theme {
+pub const fn build_rose_pine() -> Theme {
     let base = Color::Rgb(25, 23, 36);
     let surface = Color::Rgb(31, 29, 46);
     let overlay = Color::Rgb(38, 35, 58);
@@ -52,7 +52,7 @@ pub const fn rose_pine() -> Theme {
     }
 }
 
-pub const fn catppuccin_mocha() -> Theme {
+pub const fn build_catppuccin_mocha() -> Theme {
     let base = Color::Rgb(30, 30, 46);
     let surface = Color::Rgb(49, 50, 68);
     let overlay = Color::Rgb(69, 71, 90);
@@ -77,7 +77,7 @@ pub const fn catppuccin_mocha() -> Theme {
     }
 }
 
-pub const fn tokyo_night() -> Theme {
+pub const fn build_tokyo_night() -> Theme {
     let base = Color::Rgb(26, 27, 38);
     let surface = Color::Rgb(36, 40, 59);
     let overlay = Color::Rgb(52, 59, 88);
@@ -102,7 +102,7 @@ pub const fn tokyo_night() -> Theme {
     }
 }
 
-pub const fn gruvbox_dark() -> Theme {
+pub const fn build_gruvbox_dark() -> Theme {
     let base = Color::Rgb(40, 40, 40);
     let surface = Color::Rgb(50, 48, 47);
     let overlay = Color::Rgb(60, 56, 54);

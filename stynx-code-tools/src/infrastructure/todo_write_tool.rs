@@ -62,12 +62,12 @@ impl Tool for TodoWriteTool {
     }
 
     async fn run(&self, input: Value) -> AppResult<String> {
-        let arr = input
+        let todo_values = input
             .get("todos")
             .and_then(|v| v.as_array())
             .ok_or_else(|| AppError::Tool("missing 'todos' array".into()))?;
 
-        let todos: Vec<TodoItem> = arr
+        let todos: Vec<TodoItem> = todo_values
             .iter()
             .filter_map(|v| serde_json::from_value(v.clone()).ok())
             .collect();

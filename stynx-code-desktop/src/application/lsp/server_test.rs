@@ -48,7 +48,7 @@ async fn test_talks_to_a_server_and_routes_notifications() {
     let (method, params) = tokio::time::timeout(Duration::from_secs(5), rx.recv()).await.unwrap().unwrap();
     assert_eq!(method, "textDocument/publishDiagnostics");
     assert_eq!(params["diagnostics"][0]["message"], "unused");
-    let hover = server.request("textDocument/hover", json!({})).await.unwrap();
+    let hover = server.send_request("textDocument/hover", json!({})).await.unwrap();
     assert_eq!(hover["contents"], "fn main()");
     server.shutdown().await;
 }

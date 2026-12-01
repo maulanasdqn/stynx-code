@@ -6,11 +6,11 @@ use gpui_kit::{
 };
 
 use super::McpTab;
-use super::listing::badge;
+use super::listing::render_badge;
 use crate::domain::ide_mcp::McpInstalled;
 use crate::ui::theme::Palette;
 
-fn command_line(installed: &McpInstalled) -> String {
+fn format_command_line(installed: &McpInstalled) -> String {
     std::iter::once(installed.entry.command.as_str())
         .chain(installed.entry.args.iter().map(String::as_str))
         .collect::<Vec<_>>()
@@ -38,7 +38,7 @@ impl McpTab {
                         h_flex()
                             .gap_1p5()
                             .child(div().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(item.name.clone()))
-                            .child(badge(item.scope.clone(), palette)),
+                            .child(render_badge(item.scope.clone(), palette)),
                     )
                     .child(
                         div()
@@ -46,7 +46,7 @@ impl McpTab {
                             .text_xs()
                             .font_family(cx.theme().mono_font_family.clone())
                             .text_color(palette.tertiary)
-                            .child(command_line(item)),
+                            .child(format_command_line(item)),
                     ),
             )
             .child(
@@ -71,6 +71,6 @@ mod tests {
             scope: "user".into(),
             entry: McpEntry { command: "npx".into(), args: vec!["-y".into(), "@x/fs".into()], ..Default::default() },
         };
-        assert_eq!(command_line(&installed), "npx -y @x/fs");
+        assert_eq!(format_command_line(&installed), "npx -y @x/fs");
     }
 }

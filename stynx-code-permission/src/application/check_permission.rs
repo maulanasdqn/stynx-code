@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-pub fn permission_title(tool_name: &str) -> String {
+pub fn format_permission_title(tool_name: &str) -> String {
     match tool_name {
         "bash" => "Bash".into(),
         "file_write" => "Write".into(),
@@ -20,14 +20,14 @@ pub fn format_permission_prompt(tool_name: &str, input: &Value) -> String {
 }
 
 fn summarize_for_permission(tool_name: &str, input: &Value) -> String {
-    fn trunc(s: &str, n: usize) -> String {
+    fn truncate_text(s: &str, n: usize) -> String {
         if s.len() > n { format!("{}…", &s[..n]) } else { s.to_string() }
     }
     match tool_name {
-        "bash" => trunc(input.get("command").and_then(|v| v.as_str()).unwrap_or("(unknown)"), 100),
+        "bash" => truncate_text(input.get("command").and_then(|v| v.as_str()).unwrap_or("(unknown)"), 100),
         "file_write" | "file_edit" => input.get("file_path").and_then(|v| v.as_str()).unwrap_or("?").to_string(),
-        "web_search" => trunc(input.get("query").and_then(|v| v.as_str()).unwrap_or("(unknown)"), 100),
-        "web_fetch" => trunc(input.get("url").and_then(|v| v.as_str()).unwrap_or("(unknown)"), 100),
-        _ => trunc(&input.to_string(), 100),
+        "web_search" => truncate_text(input.get("query").and_then(|v| v.as_str()).unwrap_or("(unknown)"), 100),
+        "web_fetch" => truncate_text(input.get("url").and_then(|v| v.as_str()).unwrap_or("(unknown)"), 100),
+        _ => truncate_text(&input.to_string(), 100),
     }
 }

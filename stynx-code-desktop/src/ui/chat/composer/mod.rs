@@ -85,12 +85,12 @@ impl Composer {
         self.refresh_placeholder(window, cx);
     }
 
-    fn active_hooks(&self, cx: &App) -> Option<&AgentHooks> {
+    fn find_active_hooks(&self, cx: &App) -> Option<&AgentHooks> {
         self.hooks.as_ref().filter(|_| self.app.read(cx).view_mode() == ViewMode::Code)
     }
 
     pub fn refresh_placeholder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let placeholder = match self.active_hooks(cx) {
+        let placeholder = match self.find_active_hooks(cx) {
             Some(hooks) => (hooks.placeholder)(cx),
             None => DEFAULT_PLACEHOLDER.into(),
         };
@@ -117,7 +117,7 @@ impl Composer {
         if self.chat.read(cx).is_streaming() && self.input.read(cx).value().trim().is_empty() {
             return;
         }
-        if let Some(path) = self.selected_mention(cx) {
+        if let Some(path) = self.find_selected_mention(cx) {
             self.apply_mention(&path, window, cx);
             return;
         }
@@ -126,7 +126,7 @@ impl Composer {
         if text.trim().is_empty() && images.is_empty() {
             return;
         }
-        let context = self.active_hooks(cx).and_then(|hooks| (hooks.context)(cx));
+        let context = self.find_active_hooks(cx).and_then(|hooks| (hooks.context)(cx));
         self.input.update(cx, |input, cx| input.set_value("", window, cx));
         self.chat.update(cx, |chat, cx| chat.send(text, images, context, cx));
     }

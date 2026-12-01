@@ -2,9 +2,9 @@ use std::collections::HashMap;
 
 use stynx_code_errors::AppResult;
 
-use crate::domain::{CommandDefinition, CommandHandler, CommandOutput};
+use crate::domain::{CommandDefinition, CommandCallback, CommandOutput};
 use crate::application::parse_command::parse_command;
-use crate::application::execute_command::execute_command;
+use crate::application::command_runner::run_command;
 use crate::domain::command::CommandResult;
 
 pub struct CommandRegistry {
@@ -22,10 +22,10 @@ impl CommandRegistry {
     }
 
     pub fn register(&mut self, def: CommandDefinition) {
-        let idx = self.commands.len();
-        self.index.insert(def.name.clone(), idx);
+        let position = self.commands.len();
+        self.index.insert(def.name.clone(), position);
         for alias in &def.aliases {
-            self.index.insert(alias.clone(), idx);
+            self.index.insert(alias.clone(), position);
         }
         self.commands.push(def);
     }
@@ -34,7 +34,7 @@ impl CommandRegistry {
         self.index.get(name).map(|&i| &self.commands[i])
     }
 
-    pub fn completions(&self, prefix: &str) -> Vec<String> {
+    pub fn list_completions(&self, prefix: &str) -> Vec<String> {
         let mut results: Vec<String> = self.commands.iter()
             .filter(|cmd| !cmd.is_hidden)
             .flat_map(|cmd| {
@@ -65,7 +65,7 @@ impl CommandRegistry {
         }
 
         if let Some(cmd) = parse_command(trimmed) {
-            let result = execute_command(cmd).await;
+            let result = run_command(cmd).await;
             return Some(Ok(match result {
                 CommandResult::Output(text) => CommandOutput::Text(text),
                 CommandResult::ReplaceConversation(_) => CommandOutput::None,
@@ -91,7 +91,7 @@ impl Default for CommandRegistry {
     }
 }
 
-pub fn local_handler<F>(f: F) -> CommandHandler
+pub fn build_local_callback<F>(f: F) -> CommandCallback
 where
     F: Fn(&str) -> AppResult<CommandOutput> + Send + Sync + 'static,
 {
@@ -101,7 +101,7 @@ where
     })
 }
 
-pub fn prompt_handler<F>(f: F) -> CommandHandler
+pub fn build_prompt_callback<F>(f: F) -> CommandCallback
 where
     F: Fn(&str) -> String + Send + Sync + 'static,
 {

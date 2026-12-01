@@ -6,27 +6,27 @@ const BOLD: &str = "\x1b[1m";
 const DIM: &str = "\x1b[2m";
 const RESET: &str = "\x1b[0m";
 
-pub async fn handle_doctor() -> CommandResult {
+pub async fn run_doctor_command() -> CommandResult {
     let mut output = format!("  {BOLD}Environment Diagnostics{RESET}\n\n");
 
-    let git_ok = check_command("git", &["--version"]).await;
+    let git_ok = probe_command("git", &["--version"]).await;
     output.push_str(&format_check("git", &git_ok));
 
-    let rg_ok = check_command("rg", &["--version"]).await;
+    let rg_ok = probe_command("rg", &["--version"]).await;
     output.push_str(&format_check("ripgrep (rg)", &rg_ok));
 
     let cred_ok = if std::env::var("ANTHROPIC_API_KEY").is_ok() {
         Ok("API key set via ANTHROPIC_API_KEY".into())
     } else {
 
-        match check_command("security", &["find-generic-password", "-s", "claude-code-credentials"]).await {
+        match probe_command("security", &["find-generic-password", "-s", "claude-code-credentials"]).await {
             Ok(_) => Ok("OAuth credential found in keychain".into()),
             Err(_) => Err("No ANTHROPIC_API_KEY or OAuth credential found".into()),
         }
     };
     output.push_str(&format_check("credentials", &cred_ok));
 
-    let home = stynx_code_config::home_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
+    let home = stynx_code_config::resolve_home_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
     let global_config = home.join(".stynx").join("settings.json");
     let project_config = std::env::current_dir()
         .unwrap_or_default()
@@ -48,7 +48,7 @@ pub async fn handle_doctor() -> CommandResult {
     CommandResult::Output(output)
 }
 
-async fn check_command(cmd: &str, args: &[&str]) -> Result<String, String> {
+async fn probe_command(cmd: &str, args: &[&str]) -> Result<String, String> {
     match tokio::process::Command::new(cmd)
         .args(args)
         .output()

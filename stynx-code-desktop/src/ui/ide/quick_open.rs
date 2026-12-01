@@ -8,7 +8,7 @@ use gpui_kit::{
 };
 
 use crate::state::fuzzy;
-use crate::state::ide::{IdeState, name_of, parent_of};
+use crate::state::ide::{IdeState, extract_name, extract_parent};
 use crate::ui::theme;
 
 const LIMIT: usize = 50;
@@ -41,25 +41,25 @@ impl QuickOpenPalette {
         self.input.update(cx, |input, cx| input.focus(window, cx));
     }
 
-    fn matches(&self, cx: &gpui_kit::App) -> Vec<String> {
+    fn list_matches(&self, cx: &gpui_kit::App) -> Vec<String> {
         let index = self.ide.read(cx).file_index();
         let query = self.input.read(cx).value();
         fuzzy::filter(&query, &index, LIMIT).into_iter().cloned().collect()
     }
 
-    fn dismiss(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn hide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.input.update(cx, |input, cx| input.set_value("", window, cx));
         self.selected = 0;
         self.ide.update(cx, |ide, cx| ide.set_quick_open(false, cx));
     }
 
     fn open(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
-        self.dismiss(window, cx);
+        self.hide(window, cx);
         self.ide.update(cx, |ide, cx| ide.open_file(path, window, cx));
     }
 
     fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let matches = self.matches(cx);
+        let matches = self.list_matches(cx);
         if let Some(path) = matches.get(self.selected.min(matches.len().saturating_sub(1))).cloned() {
             self.open(path, window, cx);
         }
@@ -68,9 +68,9 @@ impl QuickOpenPalette {
 
 impl Render for QuickOpenPalette {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let mono = cx.theme().mono_font_family.clone();
-        let matches = self.matches(cx);
+        let matches = self.list_matches(cx);
         let indexing = self.ide.read(cx).file_index().is_empty();
         let selected = self.selected.min(matches.len().saturating_sub(1));
 
@@ -82,7 +82,7 @@ impl Render for QuickOpenPalette {
             .justify_center()
             .pt(px(72.))
             .bg(palette.text_bg.opacity(0.35))
-            .on_mouse_down(gpui_kit::MouseButton::Left, cx.listener(|this, _, window, cx| this.dismiss(window, cx)))
+            .on_mouse_down(gpui_kit::MouseButton::Left, cx.listener(|this, _, window, cx| this.hide(window, cx)))
             .child(
                 v_flex()
                     .id("quick-open")
@@ -95,7 +95,7 @@ impl Render for QuickOpenPalette {
                         this.selected += 1;
                         cx.notify();
                     }))
-                    .capture_action(cx.listener(|this, _: &Escape, window, cx| this.dismiss(window, cx)))
+                    .capture_action(cx.listener(|this, _: &Escape, window, cx| this.hide(window, cx)))
                     .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .w(px(560.))
                     .max_h(px(440.))
@@ -123,8 +123,8 @@ impl Render for QuickOpenPalette {
                                 )
                             })
                             .children(matches.into_iter().enumerate().map(|(index, path)| {
-                                let dir = parent_of(&path).to_string();
-                                let name = name_of(&path).to_string();
+                                let dir = extract_parent(&path).to_string();
+                                let name = extract_name(&path).to_string();
                                 h_flex()
                                     .id(SharedString::from(format!("qo-{path}")))
                                     .gap_2()

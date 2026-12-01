@@ -1,6 +1,6 @@
 use stynx_code_types::{ContentBlock, Conversation, Message};
 
-use crate::text::safe_truncate;
+use crate::text::truncate_bytes;
 
 pub struct MicroCompactor {
     pub max_tool_result_size: usize,
@@ -31,7 +31,7 @@ impl MicroCompactor {
                         let original_len = content.len();
                         let truncated = format!(
                             "{}...\n[truncated - {original_len} chars]",
-                            safe_truncate(content, self.max_tool_result_size)
+                            truncate_bytes(content, self.max_tool_result_size)
                         );
                         ContentBlock::ToolResult {
                             tool_use_id: tool_use_id.clone(),
@@ -74,7 +74,7 @@ mod tests {
     use super::*;
     use stynx_code_types::Role;
 
-    fn tool_result_msg(size: usize) -> Message {
+    fn build_tool_result_message(size: usize) -> Message {
         Message {
             role: Role::User,
             content: vec![ContentBlock::ToolResult {
@@ -90,7 +90,7 @@ mod tests {
         let compactor = MicroCompactor::new(100, 2);
         let mut conv = Conversation::default();
         for _ in 0..4 {
-            conv.push(tool_result_msg(500));
+            conv.push(build_tool_result_message(500));
         }
         let out = compactor.compact_conversation(&conv);
         let size = |m: &Message| match &m.content[0] {

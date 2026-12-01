@@ -26,14 +26,14 @@ impl PromptBridge {
         (Self { sender: tx }, rx)
     }
 
-    pub async fn request(
+    pub async fn ask(
         &self,
         tool_name: String,
         description: String,
     ) -> Option<PromptChoice> {
         let (tx, rx) = oneshot::channel();
-        let req = PromptRequest { tool_name, description, responder: tx };
-        if self.sender.send(req).is_err() {
+        let request = PromptRequest { tool_name, description, responder: tx };
+        if self.sender.send(request).is_err() {
             return None;
         }
         rx.await.ok()

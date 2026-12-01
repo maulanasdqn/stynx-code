@@ -32,7 +32,7 @@ impl std::fmt::Display for InterruptBehavior {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct SearchReadInfo {
+pub struct SearchReadFlags {
     pub is_search: bool,
     pub is_read: bool,
     pub is_list: bool,
@@ -77,20 +77,20 @@ pub trait Tool: Send + Sync {
     fn requires_user_interaction(&self) -> bool { false }
     fn is_open_world(&self, _input: &Value) -> bool { false }
 
-    fn is_search_or_read_command(&self, _input: &Value) -> SearchReadInfo {
-        SearchReadInfo { is_search: false, is_read: false, is_list: false }
+    fn get_search_read_flags(&self, _input: &Value) -> SearchReadFlags {
+        SearchReadFlags { is_search: false, is_read: false, is_list: false }
     }
 
     fn max_result_size_chars(&self) -> usize { 100_000 }
     fn strict(&self) -> bool { false }
 
-    fn backfill_observable_input(&self, _input: &mut Value) {}
+    fn ensure_observable_input(&self, _input: &mut Value) {}
     async fn validate_input(&self, _input: &Value) -> ValidationResult {
         ValidationResult::Ok
     }
     fn get_path(&self, _input: &Value) -> Option<String> { None }
 
-    fn user_facing_name(&self, _input: &Value) -> String { self.name().to_string() }
+    fn format_display_name(&self, _input: &Value) -> String { self.name().to_string() }
     fn get_tool_use_summary(&self, _input: &Value) -> Option<String> { None }
     fn get_activity_description(&self, _input: &Value) -> Option<String> { None }
 }

@@ -1,19 +1,19 @@
 use crate::domain::{CommandResult, SlashCommand};
 use crate::infrastructure::handlers;
 
-pub async fn execute_command(command: SlashCommand) -> CommandResult {
+pub async fn run_command(command: SlashCommand) -> CommandResult {
     match command {
-        SlashCommand::Help => handlers::handle_help(),
-        SlashCommand::Clear => handlers::handle_clear(),
-        SlashCommand::Compact => handlers::handle_compact(),
+        SlashCommand::Help => handlers::run_help_command(),
+        SlashCommand::Clear => handlers::run_clear_command(),
+        SlashCommand::Compact => handlers::run_compact_command(),
         SlashCommand::Cost => CommandResult::Output("Use /cost from the main loop.".into()),
-        SlashCommand::Model(name) => handlers::handle_model(&name),
-        SlashCommand::Diff => handlers::handle_diff().await,
-        SlashCommand::Status => handlers::handle_status().await,
-        SlashCommand::Doctor => handlers::handle_doctor().await,
+        SlashCommand::Model(name) => handlers::run_model_command(&name),
+        SlashCommand::Diff => handlers::run_diff_command().await,
+        SlashCommand::Status => handlers::run_status_command().await,
+        SlashCommand::Doctor => handlers::run_doctor_command().await,
         SlashCommand::Config => CommandResult::Output("Use /config from the main loop.".into()),
         SlashCommand::Permissions => CommandResult::Output("Use /permissions from the main loop.".into()),
-        SlashCommand::Session(id) => handlers::handle_session(&id).await,
+        SlashCommand::Session(id) => handlers::run_session_command(&id).await,
         SlashCommand::Plan => CommandResult::Output("Use /plan from the main loop.".into()),
         SlashCommand::Usage => CommandResult::Output("Use /usage from the main loop.".into()),
         SlashCommand::Mode => CommandResult::Output("Use /mode from the main loop.".into()),

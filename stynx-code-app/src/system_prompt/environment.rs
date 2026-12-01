@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::prompt_sections::EnvInfo;
+use crate::prompt_sections::Environment;
 
 pub(super) fn is_rust_project(cwd: &str) -> bool {
     let cwd_path = Path::new(cwd);
@@ -17,7 +17,7 @@ pub(super) fn is_rust_project(cwd: &str) -> bool {
 pub(super) fn load_claude_md(cwd: &str) -> String {
     let mut contents = Vec::new();
     let cwd_path = Path::new(cwd);
-    let home = dirs_or_home();
+    let home = resolve_home_dir();
 
     let mut dir = Some(cwd_path);
     while let Some(d) = dir {
@@ -54,13 +54,13 @@ pub(super) fn load_claude_md(cwd: &str) -> String {
     contents.join("\n\n---\n\n")
 }
 
-fn dirs_or_home() -> std::path::PathBuf {
-    stynx_code_config::home_dir()
+fn resolve_home_dir() -> std::path::PathBuf {
+    stynx_code_config::resolve_home_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
 }
 
-pub fn build_env_info(cwd: String, model_id: String) -> EnvInfo {
-    use crate::git::{git_status_snapshot, is_git_repo};
+pub fn build_environment(cwd: String, model_id: String) -> Environment {
+    use crate::git::{load_git_status, is_git_repo};
 
     let platform = std::env::consts::OS.to_string();
 
@@ -95,7 +95,7 @@ pub fn build_env_info(cwd: String, model_id: String) -> EnvInfo {
     };
 
     let is_git = is_git_repo(&cwd);
-    let git_status = if is_git { git_status_snapshot(&cwd) } else { None };
+    let git_status = if is_git { load_git_status(&cwd) } else { None };
 
-    EnvInfo { cwd, is_git, platform, shell, os_version, model_id, git_status }
+    Environment { cwd, is_git, platform, shell, os_version, model_id, git_status }
 }

@@ -12,7 +12,7 @@ use crate::ui::theme::Palette;
 
 use super::ToggleRow;
 
-fn tool_glyph(name: &str) -> (IconName, bool) {
+fn get_tool_glyph(name: &str) -> (IconName, bool) {
     match name {
         "file_write" => (IconName::FilePlus, true),
         "file_edit" => (IconName::Pencil, true),
@@ -27,7 +27,7 @@ fn tool_glyph(name: &str) -> (IconName, bool) {
     }
 }
 
-pub(super) fn action_card(
+pub(super) fn render_action_card(
     id: u64,
     tool: &ToolCard,
     expanded: bool,
@@ -35,7 +35,7 @@ pub(super) fn action_card(
     palette: Palette,
     cx: &App,
 ) -> AnyElement {
-    let (glyph, accent) = tool_glyph(&tool.name);
+    let (glyph, accent) = get_tool_glyph(&tool.name);
     let has_detail = !tool.detail.trim().is_empty();
     let mono = cx.theme().mono_font_family.clone();
     let status = if tool.running {
@@ -114,7 +114,7 @@ pub(super) fn action_card(
         .into_any_element()
 }
 
-pub(super) fn cross_workspace(tool: &ToolCard, incoming: bool, palette: Palette) -> AnyElement {
+pub(super) fn render_cross_workspace(tool: &ToolCard, incoming: bool, palette: Palette) -> AnyElement {
     let chip = |text: String| {
         div().px_2().py_0p5().rounded_full().bg(palette.hover).text_xs().child(text)
     };

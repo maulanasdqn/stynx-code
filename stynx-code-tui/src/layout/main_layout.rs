@@ -22,7 +22,7 @@ impl MainLayout {
         area.width > Self::TOOL_HISTORY_WIDTH + Self::MIN_MAIN_WIDTH
     }
 
-    pub fn input_text_width(area: Rect) -> usize {
+    pub fn compute_input_text_width(area: Rect) -> usize {
         let main = if Self::has_sidebar(area) {
             area.width - Self::TOOL_HISTORY_WIDTH - Self::GUTTER * 2
         } else {
@@ -60,8 +60,8 @@ impl MainLayout {
 
         let (tool_info, diff) = match side {
             Some(col) => {
-                let info_h = (info_lines as u16 + 1).min(col.height.saturating_sub(6));
-                let parts = Layout::vertical([Constraint::Length(info_h), Constraint::Min(1)]).split(col);
+                let context_height = (info_lines as u16 + 1).min(col.height.saturating_sub(6));
+                let parts = Layout::vertical([Constraint::Length(context_height), Constraint::Min(1)]).split(col);
                 (Some(parts[0]), Some(parts[1]))
             }
             None => (None, None),
@@ -80,13 +80,13 @@ impl MainLayout {
         constraints.push(Constraint::Length(1));
 
         let rows = Layout::vertical(constraints).split(main);
-        let mut idx = 0;
-        let messages = rows[idx]; idx += 1;
-        let thinking = if thinking_h > 0 { let r = Some(rows[idx]); idx += 1; r } else { None };
-        let delegate = if delegate_h > 0 { let r = Some(rows[idx]); idx += 1; r } else { None };
-        let summary = if has_summary { let r = Some(rows[idx]); idx += 1; r } else { None };
-        let input = rows[idx]; idx += 1;
-        let footer = Some(rows[idx]);
+        let mut row_index = 0;
+        let messages = rows[row_index]; row_index += 1;
+        let thinking = if thinking_h > 0 { let r = Some(rows[row_index]); row_index += 1; r } else { None };
+        let delegate = if delegate_h > 0 { let r = Some(rows[row_index]); row_index += 1; r } else { None };
+        let summary = if has_summary { let r = Some(rows[row_index]); row_index += 1; r } else { None };
+        let input = rows[row_index]; row_index += 1;
+        let footer = Some(rows[row_index]);
 
         LayoutResult { diff, tool_info, messages, thinking, delegate, summary, input, footer }
     }

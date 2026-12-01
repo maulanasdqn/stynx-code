@@ -9,7 +9,7 @@ use stynx_code_types::PermissionMode;
 
 use crate::application::bridges::EventSink;
 use crate::application::session::Session;
-use crate::domain::models::{InternInfo, SessionInfo, SessionSummary};
+use crate::domain::models::{InternSummary, SessionSettings, SessionSummary};
 use crate::domain::ui_event::UiEvent;
 use crate::prefs::Prefs;
 
@@ -55,13 +55,13 @@ pub enum AppEvent {
 
 pub struct AppState {
     session: Option<Arc<Session>>,
-    info: Option<SessionInfo>,
+    session_settings: Option<SessionSettings>,
     status: SharedString,
     boot_error: Option<String>,
     needs_workspace: bool,
     starting: bool,
     sessions: Vec<SessionSummary>,
-    interns: Vec<InternInfo>,
+    interns: Vec<InternSummary>,
     mode: ModeChoice,
     thinking: bool,
     prefs: Prefs,
@@ -82,7 +82,7 @@ impl AppState {
         let view_mode = if prefs.code_mode { ViewMode::Code } else { ViewMode::Chat };
         Self {
             session: None,
-            info: None,
+            session_settings: None,
             status: "Starting…".into(),
             boot_error: None,
             needs_workspace: false,
@@ -106,12 +106,12 @@ impl AppState {
         self.session.clone()
     }
 
-    pub fn info(&self) -> Option<&SessionInfo> {
-        self.info.as_ref()
+    pub fn session_settings(&self) -> Option<&SessionSettings> {
+        self.session_settings.as_ref()
     }
 
     pub fn workspace_path(&self) -> Option<&str> {
-        self.info.as_ref().map(|info| info.workspace_path.as_str())
+        self.session_settings.as_ref().map(|info| info.workspace_path.as_str())
     }
 
     pub fn status(&self) -> &SharedString {
@@ -130,7 +130,7 @@ impl AppState {
         &self.sessions
     }
 
-    pub fn interns(&self) -> &[InternInfo] {
+    pub fn interns(&self) -> &[InternSummary] {
         &self.interns
     }
 
@@ -213,6 +213,6 @@ impl AppState {
     }
 }
 
-pub fn last_component(path: &str) -> &str {
+pub fn extract_last_component(path: &str) -> &str {
     path.trim_end_matches('/').rsplit('/').next().filter(|name| !name.is_empty()).unwrap_or(path)
 }

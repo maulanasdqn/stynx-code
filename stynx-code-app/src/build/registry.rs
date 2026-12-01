@@ -11,7 +11,7 @@ use stynx_code_tools::{
 use stynx_code_types::Provider;
 
 use crate::agent_tool::{AgentTool, AllInternsTool, ExploreAgentTool};
-use crate::intern_manager::InternManager;
+use crate::intern_registry::InternRegistry;
 use crate::intern_tools::{InternKillTool, InternStatusTool, InternWaitTool};
 use crate::interns::build_intern_tools;
 
@@ -22,8 +22,8 @@ pub(super) fn register_agents_and_interns(
     mode_flag: &Arc<AtomicU8>,
     config: &Settings,
 ) {
-    let sub_registry = Arc::new(registry.clone_excluding(&["agent", "explore"]));
-    let explore_registry = Arc::new(sub_registry.clone_excluding(&[
+    let sub_registry = Arc::new(registry.copy_without(&["agent", "explore"]));
+    let explore_registry = Arc::new(sub_registry.copy_without(&[
         "bash",
         "file_write",
         "file_edit",
@@ -49,23 +49,23 @@ pub(super) fn register_agents_and_interns(
         config.hooks.clone(),
     )));
 
-    let intern_manager = InternManager::new();
+    let intern_registry = InternRegistry::new();
     let intern_tools = build_intern_tools(
         config,
         &sub_registry,
         permission,
         mode_flag,
         &config.hooks,
-        &intern_manager,
+        &intern_registry,
     );
     for tool in &intern_tools {
         registry.register(tool.clone());
     }
 
     if !intern_tools.is_empty() {
-        registry.register(Arc::new(InternStatusTool::new(intern_manager.clone())));
-        registry.register(Arc::new(InternKillTool::new(intern_manager.clone())));
-        registry.register(Arc::new(InternWaitTool::new(intern_manager.clone())));
+        registry.register(Arc::new(InternStatusTool::new(intern_registry.clone())));
+        registry.register(Arc::new(InternKillTool::new(intern_registry.clone())));
+        registry.register(Arc::new(InternWaitTool::new(intern_registry.clone())));
     }
     if intern_tools.len() >= 2 {
         registry.register(Arc::new(AllInternsTool::new(intern_tools)));
@@ -100,7 +100,7 @@ pub(super) async fn build_registry(cwd: &str, pause_flag: &Arc<AtomicBool>) -> B
         registry.register(tool);
     }
 
-    for tool in stynx_code_truncus::memory_tools(cwd) {
+    for tool in stynx_code_truncus::build_memory_tools(cwd) {
         registry.register(tool);
     }
 

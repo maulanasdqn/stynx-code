@@ -9,14 +9,14 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::state::AppState;
 use crate::theme;
-use crate::widgets::footer::{fmt_elapsed_short, shrink_path};
+use crate::widgets::footer::{format_elapsed, format_cwd};
 use crate::widgets::spinner::FRAMES;
 
 pub struct StatusLine<'a> {
     pub state: &'a AppState,
 }
 
-pub fn display_model(model: &str) -> String {
+pub fn format_model_name(model: &str) -> String {
     let base = model.rsplit('/').next().unwrap_or(model);
     let (base, long_context) = match base.strip_suffix("[1m]") {
         Some(stripped) => (stripped, true),
@@ -51,34 +51,34 @@ impl<'a> Widget for StatusLine<'a> {
             return;
         }
         let s = self.state;
-        buf.set_style(area, Style::default().bg(theme::BACKGROUND()));
-        let dim = Style::default().fg(theme::TEXT_MUTED());
+        buf.set_style(area, Style::default().bg(theme::get_background()));
+        let dim = Style::default().fg(theme::get_text_muted());
 
         let (mode_label, mode_color) = match s.permission_mode.as_str() {
-            "Plan" => ("PLAN", theme::WARNING()),
-            "Auto-accept" => ("AUTO", theme::SUCCESS()),
-            "Bypass" => ("BYPASS", theme::ERROR()),
-            _ => ("BUILD", theme::PRIMARY()),
+            "Plan" => ("PLAN", theme::get_warning()),
+            "Auto-accept" => ("AUTO", theme::get_success()),
+            "Bypass" => ("BYPASS", theme::get_error()),
+            _ => ("BUILD", theme::get_primary()),
         };
         let mut left = vec![
             Span::styled(
                 format!(" {mode_label} "),
-                Style::default().fg(theme::BACKGROUND()).bg(mode_color).add_modifier(Modifier::BOLD),
+                Style::default().fg(theme::get_background()).bg(mode_color).add_modifier(Modifier::BOLD),
             ),
-            Span::styled(format!(" {}", display_model(&s.model_name)), Style::default().fg(theme::TEXT())),
+            Span::styled(format!(" {}", format_model_name(&s.model_name)), Style::default().fg(theme::get_text())),
         ];
         let spin = FRAMES[s.spinner_frame % FRAMES.len()];
         if s.is_pending {
             left.push(Span::styled(format!("  {spin} connecting"), dim));
         } else if s.is_streaming {
             left.push(Span::styled(
-                format!("  {spin} working {}", fmt_elapsed_short(s.elapsed_secs)),
-                Style::default().fg(theme::PRIMARY()),
+                format!("  {spin} working {}", format_elapsed(s.elapsed_secs)),
+                Style::default().fg(theme::get_primary()),
             ));
         }
 
         let percent = s.last_input_tokens as f64 / s.context_window.max(1) as f64 * 100.0;
-        let mut right_parts = vec![shrink_path(&s.cwd, 32)];
+        let mut right_parts = vec![format_cwd(&s.cwd, 32)];
         if let Some(branch) = &s.git_branch {
             right_parts.push(format!("({branch})"));
         }

@@ -69,7 +69,7 @@ pub fn search(root: &WorkspaceRoot, query: &str, case_sensitive: bool, is_regex:
             }
         }
         if !matches.is_empty()
-            && let Some(path) = root.relative(entry.path())
+            && let Some(path) = root.resolve_relative(entry.path())
         {
             files.push(SearchFile { path, matches });
         }

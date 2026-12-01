@@ -1,8 +1,8 @@
 use super::skills::Skill;
-use super::terminal::{BOLD, CYAN, DIM, RESET, layout_width};
+use super::terminal::{BOLD, CYAN, DIM, RESET, compute_layout_width};
 
-pub fn print_help(skills: &[Skill]) {
-    let w = layout_width().min(72);
+pub fn show_help(skills: &[Skill]) {
+    let w = compute_layout_width().min(72);
     println!();
     println!("  {BOLD}{CYAN}Slash Commands{RESET}");
     println!("  {DIM}{}{RESET}", "─".repeat(w));

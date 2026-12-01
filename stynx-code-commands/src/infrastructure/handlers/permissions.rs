@@ -6,7 +6,7 @@ const GREEN: &str = "\x1b[32m";
 const RED: &str = "\x1b[31m";
 const RESET: &str = "\x1b[0m";
 
-pub fn handle_permissions(allow: &[String], deny: &[String]) -> CommandResult {
+pub fn run_permissions_command(allow: &[String], deny: &[String]) -> CommandResult {
     let mut output = format!("  {BOLD}Permission Rules{RESET}\n\n");
 
     if allow.is_empty() && deny.is_empty() {

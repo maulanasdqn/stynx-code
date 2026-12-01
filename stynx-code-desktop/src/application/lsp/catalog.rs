@@ -10,7 +10,7 @@ pub struct ServerSpec {
     pub needs_tsdk: bool,
 }
 
-const fn server(
+const fn build_spec(
     id: &'static str,
     name: &'static str,
     extensions: &'static [&'static str],
@@ -24,8 +24,8 @@ const fn server(
 const STDIO: &[&str] = &["--stdio"];
 
 pub const SERVERS: &[ServerSpec] = &[
-    server("rust", "rust-analyzer", &["rs"], &[("rust-analyzer", &[])], &[], "rustup component add rust-analyzer"),
-    server(
+    build_spec("rust", "rust-analyzer", &["rs"], &[("rust-analyzer", &[])], &[], "rustup component add rust-analyzer"),
+    build_spec(
         "typescript",
         "TypeScript",
         &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"],
@@ -35,17 +35,17 @@ pub const SERVERS: &[ServerSpec] = &[
     ),
     ServerSpec {
         needs_tsdk: true,
-        ..server("astro", "Astro", &["astro"], &[("astro-ls", STDIO)], &["@astrojs/language-server", "typescript"], "")
+        ..build_spec("astro", "Astro", &["astro"], &[("astro-ls", STDIO)], &["@astrojs/language-server", "typescript"], "")
     },
-    server("svelte", "Svelte", &["svelte"], &[("svelteserver", STDIO)], &["svelte-language-server", "typescript"], ""),
-    server("html", "HTML", &["html", "htm"], &[("vscode-html-language-server", STDIO)], &["vscode-langservers-extracted"], ""),
-    server("css", "CSS", &["css", "scss", "less"], &[("vscode-css-language-server", STDIO)], &["vscode-langservers-extracted"], ""),
-    server("json", "JSON", &["json", "jsonc"], &[("vscode-json-language-server", STDIO)], &["vscode-langservers-extracted"], ""),
-    server("yaml", "YAML", &["yaml", "yml"], &[("yaml-language-server", STDIO)], &["yaml-language-server"], ""),
-    server("bash", "Bash", &["sh", "bash", "zsh"], &[("bash-language-server", &["start"])], &["bash-language-server"], ""),
-    server("docker", "Dockerfile", &["dockerfile"], &[("docker-langserver", STDIO)], &["dockerfile-language-server-nodejs"], ""),
-    server("toml", "TOML", &["toml"], &[("taplo", &["lsp", "stdio"])], &["@taplo/cli"], ""),
-    server(
+    build_spec("svelte", "Svelte", &["svelte"], &[("svelteserver", STDIO)], &["svelte-language-server", "typescript"], ""),
+    build_spec("html", "HTML", &["html", "htm"], &[("vscode-html-language-server", STDIO)], &["vscode-langservers-extracted"], ""),
+    build_spec("css", "CSS", &["css", "scss", "less"], &[("vscode-css-language-server", STDIO)], &["vscode-langservers-extracted"], ""),
+    build_spec("json", "JSON", &["json", "jsonc"], &[("vscode-json-language-server", STDIO)], &["vscode-langservers-extracted"], ""),
+    build_spec("yaml", "YAML", &["yaml", "yml"], &[("yaml-language-server", STDIO)], &["yaml-language-server"], ""),
+    build_spec("bash", "Bash", &["sh", "bash", "zsh"], &[("bash-language-server", &["start"])], &["bash-language-server"], ""),
+    build_spec("docker", "Dockerfile", &["dockerfile"], &[("docker-langserver", STDIO)], &["dockerfile-language-server-nodejs"], ""),
+    build_spec("toml", "TOML", &["toml"], &[("taplo", &["lsp", "stdio"])], &["@taplo/cli"], ""),
+    build_spec(
         "python",
         "Pyright",
         &["py", "pyi"],
@@ -53,8 +53,8 @@ pub const SERVERS: &[ServerSpec] = &[
         &["basedpyright"],
         "",
     ),
-    server("go", "gopls", &["go"], &[("gopls", &[])], &[], "go install golang.org/x/tools/gopls@latest"),
-    server(
+    build_spec("go", "gopls", &["go"], &[("gopls", &[])], &[], "go install golang.org/x/tools/gopls@latest"),
+    build_spec(
         "clangd",
         "clangd",
         &["c", "h", "cc", "cpp", "cxx", "hpp", "hh", "m", "mm"],
@@ -64,7 +64,7 @@ pub const SERVERS: &[ServerSpec] = &[
     ),
 ];
 
-fn key(path: &str) -> String {
+fn extract_extension(path: &str) -> String {
     let file = Path::new(path).file_name().and_then(|f| f.to_str()).unwrap_or(path).to_ascii_lowercase();
     if file == "dockerfile" || file.starts_with("dockerfile.") {
         return "dockerfile".into();
@@ -72,17 +72,17 @@ fn key(path: &str) -> String {
     Path::new(&file).extension().and_then(|e| e.to_str()).unwrap_or("").to_string()
 }
 
-pub fn spec_for(path: &str) -> Option<&'static ServerSpec> {
-    let ext = key(path);
+pub fn find_spec_for_path(path: &str) -> Option<&'static ServerSpec> {
+    let ext = extract_extension(path);
     SERVERS.iter().find(|spec| spec.extensions.contains(&ext.as_str()))
 }
 
-pub fn spec_by_id(id: &str) -> Option<&'static ServerSpec> {
+pub fn find_spec_by_id(id: &str) -> Option<&'static ServerSpec> {
     SERVERS.iter().find(|spec| spec.id == id)
 }
 
-pub fn language_id(path: &str) -> &'static str {
-    match key(path).as_str() {
+pub fn detect_language_id(path: &str) -> &'static str {
+    match extract_extension(path).as_str() {
         "rs" => "rust",
         "ts" | "mts" | "cts" => "typescript",
         "tsx" => "typescriptreact",
@@ -131,7 +131,7 @@ pub fn resolve(spec: &ServerSpec, path_var: Option<&str>) -> Option<(PathBuf, &'
     spec.candidates.iter().find_map(|(program, args)| find_in_path(program, path_var).map(|path| (path, *args)))
 }
 
-pub fn typescript_sdk(root: &Path) -> Option<PathBuf> {
+pub fn find_typescript_sdk(root: &Path) -> Option<PathBuf> {
     let local = root.join("node_modules/typescript/lib");
     if local.is_dir() {
         return Some(local);
@@ -145,12 +145,12 @@ mod tests {
 
     #[test]
     fn test_maps_files_to_servers() {
-        assert_eq!(spec_for("src/main.rs").map(|s| s.id), Some("rust"));
-        assert_eq!(spec_for("web/App.TSX").map(|s| s.id), Some("typescript"));
-        assert_eq!(spec_for("src/claim-cell.astro").map(|s| s.id), Some("astro"));
-        assert_eq!(spec_for("Dockerfile").map(|s| s.id), Some("docker"));
-        assert_eq!(spec_for("README.md").map(|s| s.id), None);
-        assert_eq!(language_id("a/b.tsx"), "typescriptreact");
-        assert_eq!(language_id("x.astro"), "astro");
+        assert_eq!(find_spec_for_path("src/main.rs").map(|s| s.id), Some("rust"));
+        assert_eq!(find_spec_for_path("web/App.TSX").map(|s| s.id), Some("typescript"));
+        assert_eq!(find_spec_for_path("src/claim-cell.astro").map(|s| s.id), Some("astro"));
+        assert_eq!(find_spec_for_path("Dockerfile").map(|s| s.id), Some("docker"));
+        assert_eq!(find_spec_for_path("README.md").map(|s| s.id), None);
+        assert_eq!(detect_language_id("a/b.tsx"), "typescriptreact");
+        assert_eq!(detect_language_id("x.astro"), "astro");
     }
 }

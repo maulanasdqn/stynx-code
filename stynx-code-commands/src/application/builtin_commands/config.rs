@@ -1,4 +1,4 @@
-use crate::application::command_registry::{local_handler, CommandRegistry};
+use crate::application::command_registry::{build_local_callback, CommandRegistry};
 use crate::domain::{
     CommandAvailability, CommandDefinition, CommandOutput, CommandSource, CommandType,
 };
@@ -13,7 +13,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|args| {
+        handler: build_local_callback(|args| {
             if args.is_empty() {
                 Ok(CommandOutput::Text(
                     "Available color schemes: default, dark, light, solarized, monokai".to_string(),
@@ -33,7 +33,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|args| {
+        handler: build_local_callback(|args| {
             if args.is_empty() {
                 Ok(CommandOutput::Text(
                     "Available themes: default, minimal, compact, wide".to_string(),
@@ -53,7 +53,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|args| {
+        handler: build_local_callback(|args| {
             if args.is_empty() {
                 Ok(CommandOutput::Text(
                     "Available output styles: default, verbose, quiet, json".to_string(),
@@ -73,7 +73,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|_args| {
+        handler: build_local_callback(|_args| {
             Ok(CommandOutput::Text(
                 "Keybinding configuration not yet available (Phase 5)".to_string(),
             ))
@@ -89,7 +89,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|_args| {
+        handler: build_local_callback(|_args| {
             Ok(CommandOutput::Text(
                 "Privacy settings not yet available".to_string(),
             ))
@@ -105,7 +105,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|_args| {
+        handler: build_local_callback(|_args| {
             Ok(CommandOutput::Text(
                 "Hook configuration display coming in Phase 4".to_string(),
             ))
@@ -122,7 +122,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|_args| {
+        handler: build_local_callback(|_args| {
             let mut lines = Vec::new();
             let api_key_set = std::env::var("ANTHROPIC_API_KEY").is_ok();
             lines.push(format!("ANTHROPIC_API_KEY: {}", if api_key_set { "set" } else { "not set" }));

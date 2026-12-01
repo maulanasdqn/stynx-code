@@ -6,7 +6,7 @@ use stynx_code_tools::ToolRegistry;
 
 use crate::application::undo::{UndoStack, push_file_state};
 
-pub async fn execute_tool(
+pub async fn run_tool(
     registry: &ToolRegistry,
     permission: &Arc<dyn PermissionChecker>,
     name: &str,
@@ -22,7 +22,7 @@ pub async fn execute_tool(
     }
 
     if tool.permission_level() == PermissionLevel::Dangerous {
-        let decision = permission.check(name, input).await?;
+        let decision = permission.validate(name, input).await?;
         if let PermissionDecision::Deny(reason) = decision {
             return Err(AppError::PermissionDenied(reason));
         }

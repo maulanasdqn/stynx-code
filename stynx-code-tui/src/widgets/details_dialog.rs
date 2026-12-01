@@ -8,18 +8,18 @@ use ratatui::{
 
 use crate::theme;
 
-pub struct InfoDialog<'a> {
+pub struct DetailsDialog<'a> {
     pub title: &'a str,
     pub rows: &'a [(String, String)],
 }
 
-impl<'a> InfoDialog<'a> {
+impl<'a> DetailsDialog<'a> {
     pub fn new(title: &'a str, rows: &'a [(String, String)]) -> Self {
         Self { title, rows }
     }
 }
 
-impl<'a> Widget for InfoDialog<'a> {
+impl<'a> Widget for DetailsDialog<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let max_key = self.rows.iter().map(|(k, _)| k.len()).max().unwrap_or(0);
         let visible_rows = self.rows.len() as u16 + 4;
@@ -32,11 +32,11 @@ impl<'a> Widget for InfoDialog<'a> {
 
         let block = Block::default()
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(theme::BORDER_ACTIVE()))
-            .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+            .border_style(Style::default().fg(theme::get_border_active()))
+            .style(Style::default().bg(theme::get_background_panel()))
             .title(Span::styled(
                 format!(" {} ", self.title),
-                Style::default().fg(theme::TEXT()).add_modifier(Modifier::BOLD),
+                Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD),
             ));
         let inner = block.inner(rect);
         block.render(rect, buf);
@@ -47,13 +47,13 @@ impl<'a> Widget for InfoDialog<'a> {
             lines.push(Line::from(vec![
                 Span::styled(
                     format!(" {key_padded}  "),
-                    Style::default().fg(theme::TEXT_MUTED()).bg(theme::BACKGROUND_PANEL()),
+                    Style::default().fg(theme::get_text_muted()).bg(theme::get_background_panel()),
                 ),
                 Span::styled(
                     v.clone(),
                     Style::default()
-                        .fg(theme::TEXT())
-                        .bg(theme::BACKGROUND_PANEL())
+                        .fg(theme::get_text())
+                        .bg(theme::get_background_panel())
                         .add_modifier(Modifier::BOLD),
                 ),
             ]));
@@ -61,11 +61,11 @@ impl<'a> Widget for InfoDialog<'a> {
         lines.push(Line::from(""));
         lines.push(Line::from(Span::styled(
             " esc  close ".to_string(),
-            Style::default().fg(theme::TEXT_MUTED()).bg(theme::BACKGROUND_PANEL()),
+            Style::default().fg(theme::get_text_muted()).bg(theme::get_background_panel()),
         )));
 
         Paragraph::new(lines)
-            .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+            .style(Style::default().bg(theme::get_background_panel()))
             .render(inner, buf);
     }
 }

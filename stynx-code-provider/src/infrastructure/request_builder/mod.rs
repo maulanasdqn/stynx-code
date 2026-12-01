@@ -112,11 +112,11 @@ pub fn build_request_body(
     }
 
     if !tools.is_empty() {
-        let mut tools_arr = tools.to_vec();
-        if let Some(last) = tools_arr.last_mut() {
+        let mut cached_tools = tools.to_vec();
+        if let Some(last) = cached_tools.last_mut() {
             last["cache_control"] = json!({"type": "ephemeral"});
         }
-        body["tools"] = json!(tools_arr);
+        body["tools"] = json!(cached_tools);
     }
 
     body

@@ -33,7 +33,7 @@ pub fn retry_delay(attempt: u32, msg: &str) -> Duration {
     Duration::from_millis(base.min(MAX_DELAY_MS) + jitter)
 }
 
-pub fn short_error(msg: &str) -> String {
+pub fn truncate_error(msg: &str) -> String {
     let line = msg.lines().next().unwrap_or("").trim();
     if line.chars().count() <= 120 {
         return line.to_string();

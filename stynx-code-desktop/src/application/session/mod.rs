@@ -11,7 +11,7 @@ use stynx_code_provider::AnthropicProvider;
 use stynx_code_types::{Conversation, Provider};
 use tokio::sync::{Mutex, oneshot};
 
-use crate::domain::models::{InternInfo, SessionInfo};
+use crate::domain::models::{InternSummary, SessionSettings};
 
 pub type PromptResponders = Arc<StdMutex<HashMap<u64, oneshot::Sender<PromptChoice>>>>;
 pub type QuestionResponders = Arc<StdMutex<HashMap<u64, oneshot::Sender<Option<String>>>>>;
@@ -34,12 +34,12 @@ pub struct Session {
     pub current_task: Arc<StdMutex<Option<tokio::task::AbortHandle>>>,
 }
 
-pub fn session_info(session: &Session) -> SessionInfo {
+pub fn build_session_settings(session: &Session) -> SessionSettings {
     let project_name = std::path::Path::new(&session.workspace_path)
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
         .unwrap_or_default();
-    SessionInfo {
+    SessionSettings {
         model_id: session.provider.model_name(),
         current_provider: session.provider_label.clone(),
         main_providers: stynx_code_app::list_main_providers(),
@@ -54,7 +54,7 @@ pub fn session_info(session: &Session) -> SessionInfo {
             "claude-sonnet-4-6".to_string(),
         ],
         deepseek_models: vec!["deepseek-v4-pro".to_string(), "deepseek-v4-flash".to_string()],
-        interns: current_interns(),
+        interns: list_interns(),
         thinking_enabled: session
             .anthropic
             .as_ref()
@@ -65,10 +65,10 @@ pub fn session_info(session: &Session) -> SessionInfo {
     }
 }
 
-pub fn current_interns() -> Vec<InternInfo> {
+pub fn list_interns() -> Vec<InternSummary> {
     stynx_code_app::list_interns_current()
         .into_iter()
-        .map(|intern| InternInfo {
+        .map(|intern| InternSummary {
             name: intern.name,
             provider: intern.provider,
             model: intern.model,
@@ -170,7 +170,7 @@ impl Session {
     }
 }
 
-pub fn user_message(
+pub fn build_user_message(
     text: &str,
     images: &[crate::domain::models::ImagePayload],
 ) -> Option<stynx_code_types::Message> {

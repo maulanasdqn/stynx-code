@@ -6,7 +6,7 @@ use gpui_kit::{App, BorderStyle, Bounds, Hsla, Pixels, ShapedLine, TextAlign, Wi
 
 use super::super::colors::{TerminalColors, to_hsla};
 use super::coordinates::GridGeometry;
-use super::text::{Typeface, text_style};
+use super::text::{Typeface, build_text_style};
 
 const BEAM_WIDTH: Pixels = px(2.);
 
@@ -37,10 +37,10 @@ impl CursorLayout {
             let background = to_hsla(colors.resolve(Color::Named(NamedColor::Background), overrides));
             let mut text = cell.c.to_string();
             text.extend(cell.zerowidth().into_iter().flatten());
-            typeface.shape(text, &text_style(cell, background, colors, overrides), window)
+            typeface.shape(text, &build_text_style(cell, background, colors, overrides), window)
         });
         Some(Self {
-            bounds: grid.cell_bounds(viewport.line, viewport.column.0, columns),
+            bounds: grid.compute_cell_bounds(viewport.line, viewport.column.0, columns),
             shape,
             color: to_hsla(colors.resolve(Color::Named(NamedColor::Cursor), overrides)),
             text,

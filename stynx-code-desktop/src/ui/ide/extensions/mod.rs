@@ -68,7 +68,7 @@ impl ExtensionsPanel {
 
 impl Render for ExtensionsPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let body: AnyElement = match self.section {
             Section::Servers => self.servers.clone().into_any_element(),
             Section::Mcp => self.mcp.clone().into_any_element(),

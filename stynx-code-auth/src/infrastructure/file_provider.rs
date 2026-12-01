@@ -2,7 +2,7 @@ use stynx_code_errors::{AppError, AppResult};
 
 use crate::domain::Credential;
 use crate::infrastructure::oauth::refresh::{
-    apply_to_document, persist_to_stynx_cache, refresh_access_token, write_credentials_file,
+    apply_to_document, save_to_stynx_cache, refresh_access_token, write_credentials_file,
     OAuthState, RefreshedTokens,
 };
 
@@ -59,7 +59,7 @@ pub fn resolve_file_oauth() -> AppResult<Credential> {
         if let Some(rt) = state.refresh_token.as_deref() {
             match refresh_access_token(rt) {
                 Ok(fresh) => {
-                    persist_file(path, &parsed, &fresh);
+                    save_to_file(path, &parsed, &fresh);
                     return Ok(Credential::ClaudeCodeOAuth {
                         access_token: fresh.access_token,
                         expires_at: fresh.expires_at_ms,
@@ -89,7 +89,7 @@ pub fn resolve_file_oauth() -> AppResult<Credential> {
     })
 }
 
-fn persist_file(path: &std::path::Path, document: &serde_json::Value, fresh: &RefreshedTokens) {
+fn save_to_file(path: &std::path::Path, document: &serde_json::Value, fresh: &RefreshedTokens) {
     let updated = apply_to_document(document, fresh);
     match write_credentials_file(path, &updated) {
         Ok(()) => {
@@ -97,7 +97,7 @@ fn persist_file(path: &std::path::Path, document: &serde_json::Value, fresh: &Re
         }
         Err(e) => {
             tracing::warn!("failed to update {}: {e}", path.display());
-            persist_to_stynx_cache(document, fresh);
+            save_to_stynx_cache(document, fresh);
         }
     }
 }

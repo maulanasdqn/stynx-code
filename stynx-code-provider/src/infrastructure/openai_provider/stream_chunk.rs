@@ -8,7 +8,7 @@ pub(super) struct StreamingToolCall {
     started: bool,
 }
 
-pub(super) fn handle_chunk(
+pub(super) fn translate_chunk(
     chunk: &Value,
     tool_calls: &mut Vec<StreamingToolCall>,
     out: &mut Vec<StreamEvent>,
@@ -40,11 +40,11 @@ pub(super) fn handle_chunk(
         }
         if let Some(calls) = delta.get("tool_calls").and_then(Value::as_array) {
             for call in calls {
-                let idx = call.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
-                while tool_calls.len() <= idx {
+                let call_index = call.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+                while tool_calls.len() <= call_index {
                     tool_calls.push(StreamingToolCall::default());
                 }
-                let slot = &mut tool_calls[idx];
+                let slot = &mut tool_calls[call_index];
                 if let Some(id) = call.get("id").and_then(Value::as_str) {
                     if !id.is_empty() {
                         slot.id = id.to_string();

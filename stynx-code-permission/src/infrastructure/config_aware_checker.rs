@@ -5,7 +5,7 @@ use stynx_code_errors::AppResult;
 use stynx_code_types::{PermissionChecker, PermissionDecision, PermissionMode};
 use serde_json::Value;
 
-use crate::application::pattern_matcher::{parse_rule, rule_matches};
+use crate::application::pattern_matcher::{parse_rule, is_rule_matched};
 use crate::infrastructure::InteractivePermissionChecker;
 use crate::infrastructure::prompt_bridge::PromptBridge;
 
@@ -45,10 +45,10 @@ impl ConfigAwarePermissionChecker {
 
 #[async_trait::async_trait]
 impl PermissionChecker for ConfigAwarePermissionChecker {
-    async fn check(&self, tool_name: &str, input: &Value) -> AppResult<PermissionDecision> {
+    async fn validate(&self, tool_name: &str, input: &Value) -> AppResult<PermissionDecision> {
         let mode = PermissionMode::load(&self.mode);
         for rule_str in &self.settings.deny {
-            if rule_matches(&parse_rule(rule_str), tool_name, input) {
+            if is_rule_matched(&parse_rule(rule_str), tool_name, input) {
                 return Ok(PermissionDecision::Deny(format!("denied by config rule: {rule_str}")));
             }
         }
@@ -59,7 +59,7 @@ impl PermissionChecker for ConfigAwarePermissionChecker {
             return Ok(PermissionDecision::Deny("plan mode: only read-only tools allowed".into()));
         }
         for rule_str in &self.settings.allow {
-            if rule_matches(&parse_rule(rule_str), tool_name, input) {
+            if is_rule_matched(&parse_rule(rule_str), tool_name, input) {
                 return Ok(PermissionDecision::Allow);
             }
         }
@@ -67,11 +67,11 @@ impl PermissionChecker for ConfigAwarePermissionChecker {
         {
             let skill_rules = self.skill_allow_rules.read().unwrap();
             for rule_str in skill_rules.iter() {
-                if rule_matches(&parse_rule(rule_str), tool_name, input) {
+                if is_rule_matched(&parse_rule(rule_str), tool_name, input) {
                     return Ok(PermissionDecision::Allow);
                 }
             }
         }
-        self.interactive.check(tool_name, input).await
+        self.interactive.validate(tool_name, input).await
     }
 }

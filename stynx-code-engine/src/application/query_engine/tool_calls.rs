@@ -6,7 +6,7 @@ use stynx_code_types::ContentBlock;
 use tokio::task::JoinError;
 
 use crate::application::hook_runner::{PreToolDecision, run_pre_tool_use};
-use crate::application::tool_executor::execute_tool;
+use crate::application::tool_executor::run_tool;
 use crate::domain::EngineEvent;
 use super::{AbortOnDrop, QueryEngine, TurnRunner};
 
@@ -58,7 +58,7 @@ where
         let (otx, mut orx) = tokio::sync::mpsc::unbounded_channel::<String>();
         let exec = stynx_code_types::domain::tool_stream::TOOL_STREAM.scope(
             otx,
-            execute_tool(&engine.registry, &engine.permission, name, input, &engine.undo_stack),
+            run_tool(&engine.registry, &engine.permission, name, input, &engine.undo_stack),
         );
         tokio::pin!(exec);
         loop {
@@ -112,7 +112,7 @@ impl QueryEngine {
         let tool_name = name.to_string();
         let tool_input = input.clone();
         AbortOnDrop(tokio::spawn(async move {
-            execute_tool(&reg, &perm, &tool_name, &tool_input, &ud).await
+            run_tool(&reg, &perm, &tool_name, &tool_input, &ud).await
         }))
     }
 }

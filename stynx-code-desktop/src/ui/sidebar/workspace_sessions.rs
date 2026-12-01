@@ -7,15 +7,15 @@ use gpui_kit::{
     Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use crate::state::app_state::last_component;
+use crate::state::app_state::extract_last_component;
 use crate::ui::TooltipText as _;
 use crate::ui::dialogs::confirm_destructive;
 use crate::ui::theme::Palette;
 
-use super::{SidebarView, empty_note, row, section};
+use super::{SidebarView, render_empty_note, render_row, render_section};
 
 impl SidebarView {
-    pub(super) fn workspaces(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_workspaces(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let app = self.app.read(cx);
         let current = app.workspace_path().map(str::to_string);
         let recents = app.recent_workspaces().to_vec();
@@ -30,8 +30,8 @@ impl SidebarView {
             };
             let menu_app = self.app.clone();
             let menu_path = path.clone();
-            row(SharedString::from(format!("ws-{path}")), palette)
-                .tooltip_text(if is_current { format!("{path} · running") } else { path.clone() })
+            render_row(SharedString::from(format!("ws-{path}")), palette)
+                .with_tooltip(if is_current { format!("{path} · running") } else { path.clone() })
                 .on_click(open)
                 .child(
                     Icon::new(if is_current { IconName::FolderOpen } else { IconName::Folder })
@@ -43,7 +43,7 @@ impl SidebarView {
                         .flex_1()
                         .truncate()
                         .when(is_current, |name| name.font_weight(gpui_kit::FontWeight::SEMIBOLD))
-                        .child(last_component(&path).to_string()),
+                        .child(extract_last_component(&path).to_string()),
                 )
                 .when(is_current, |row| row.child(div().size(px(6.)).rounded_full().bg(palette.green)))
                 .context_menu(move |menu, _, _| {
@@ -60,10 +60,10 @@ impl SidebarView {
                         confirm_destructive(
                             window,
                             cx,
-                            &format!("Remove \"{}\" from workspace list?", last_component(&path)),
+                            &format!("Remove \"{}\" from workspace list?", extract_last_component(&path)),
                             "This only removes it from the list. The folder on disk is not deleted.",
                             "Remove",
-                            move |cx| app.update(cx, |app, cx| app.forget_workspace(&path, cx)),
+                            move |cx| app.update(cx, |app, cx| app.remove_recent_workspace(&path, cx)),
                         );
                     }))
                 })
@@ -71,20 +71,20 @@ impl SidebarView {
         });
         let add = {
             let app = self.app.clone();
-            row("ws-add", palette)
-                .on_click(move |_, _, cx| app.update(cx, |app, cx| app.choose_workspace(cx)))
+            render_row("ws-add", palette)
+                .on_click(move |_, _, cx| app.update(cx, |app, cx| app.pick_workspace(cx)))
                 .child(Icon::new(IconName::FolderPlus).small().text_color(palette.accent))
                 .child("Add workspace")
         };
-        section("Workspace", palette).children(rows).child(add)
+        render_section("Workspace", palette).children(rows).child(add)
     }
 
-    pub(super) fn sessions(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_sessions(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let streaming = self.chat.read(cx).is_streaming();
         let sessions = self.app.read(cx).sessions().to_vec();
         let new = {
             let chat = self.chat.clone();
-            row("session-new", palette)
+            render_row("session-new", palette)
                 .when(!streaming, |row| {
                     row.on_click(move |_, _, cx| chat.update(cx, |chat, cx| chat.start_new_session(cx)))
                 })
@@ -99,7 +99,7 @@ impl SidebarView {
             let menu_app = self.app.clone();
             let menu_id = summary.id.clone();
             let title = if summary.title.is_empty() { "Untitled".to_string() } else { summary.title.clone() };
-            row(SharedString::from(format!("session-{}", summary.id)), palette)
+            render_row(SharedString::from(format!("session-{}", summary.id)), palette)
                 .on_click(move |_, _, cx| {
                     let id = open_id.clone();
                     open_chat.update(cx, |chat, cx| chat.open_session(id, cx))
@@ -133,9 +133,9 @@ impl SidebarView {
                 })
                 .into_any_element()
         });
-        section("Sessions", palette)
+        render_section("Sessions", palette)
             .child(new)
             .children(rows)
-            .when(sessions.is_empty(), |section| section.child(empty_note("No saved sessions", palette)))
+            .when(sessions.is_empty(), |section| section.child(render_empty_note("No saved sessions", palette)))
     }
 }

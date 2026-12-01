@@ -38,12 +38,12 @@ impl LaunchOptions {
 }
 
 fn main() {
-    let _runtime = runtime::runtime().enter();
+    let _runtime = runtime::get_runtime().enter();
     let launch = LaunchOptions::parse(std::env::args().skip(1));
 
     gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(|cx: &mut App| {
         gpui_kit::init(cx);
-        bind_keys(cx);
+        register_key_bindings(cx);
         install_menus(cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
 
@@ -67,7 +67,7 @@ fn main() {
     });
 }
 
-fn bind_keys(cx: &mut App) {
+fn register_key_bindings(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-shift-e", ToggleViewMode, None),

@@ -60,7 +60,7 @@ pub fn parse_qa(raw: &str) -> Option<Vec<QaQuestion>> {
     (!envelope.questions.is_empty()).then_some(envelope.questions)
 }
 
-pub fn readable_prompt(raw: &str) -> String {
+pub fn format_qa_prompt(raw: &str) -> String {
     let Some(json) = raw.trim_start().strip_prefix(MARKER) else { return raw.to_string() };
     let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
         return "The agent asked a question that could not be shown. Type your answer.".to_string();

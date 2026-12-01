@@ -7,7 +7,7 @@ use crate::ui::dialogs::confirm_destructive;
 
 impl IdeWorkspace {
     #[cfg(feature = "dev-screenshot")]
-    pub fn dev_step(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn run_dev_step(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
         match step {
             "quick" => self.ide.update(cx, |ide, cx| ide.set_quick_open(true, cx)),
             "noquick" => self.ide.update(cx, |ide, cx| ide.set_quick_open(false, cx)),
@@ -49,7 +49,7 @@ impl IdeWorkspace {
             return;
         }
         let ide = self.ide.clone();
-        let name = crate::state::ide::name_of(&key).to_string();
+        let name = crate::state::ide::extract_name(&key).to_string();
         confirm_destructive(
             window,
             cx,

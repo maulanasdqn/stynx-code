@@ -1,7 +1,7 @@
 use stynx_code_types::{ContentBlock, Conversation};
 use regex::Regex;
 
-use crate::text::safe_truncate;
+use crate::text::truncate_bytes;
 
 pub struct SessionMemoryCompactor;
 
@@ -32,7 +32,7 @@ impl SessionMemoryCompactor {
 
                         if *is_error == Some(true) {
                             let preview = if content.len() > 200 {
-                                format!("{}...", safe_truncate(content, 200))
+                                format!("{}...", truncate_bytes(content, 200))
                             } else {
                                 content.clone()
                             };
@@ -69,7 +69,7 @@ impl SessionMemoryCompactor {
             for pattern in &decision_patterns {
                 if trimmed.contains(pattern) {
                     let memory = if trimmed.len() > 200 {
-                        format!("{}...", safe_truncate(trimmed, 200))
+                        format!("{}...", truncate_bytes(trimmed, 200))
                     } else {
                         trimmed.to_string()
                     };

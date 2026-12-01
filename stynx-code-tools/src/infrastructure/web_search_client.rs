@@ -3,7 +3,7 @@ use stynx_code_errors::{AppError, AppResult};
 const TIMEOUT_SECS: u64 = 15;
 
 pub async fn search(query: &str, max_results: usize) -> AppResult<String> {
-    let encoded_query = urlencoded(query);
+    let encoded_query = encode_url(query);
     let url = format!("https://html.duckduckgo.com/html/?q={encoded_query}");
 
     let client = reqwest::Client::builder()
@@ -93,7 +93,7 @@ fn parse_duckduckgo_results(html: &str, max: usize) -> Vec<SearchResult> {
 
         pos = after_marker;
 
-        let clean_url = clean_ddg_url(&url);
+        let clean_url = normalize_result_url(&url);
 
         if !title.is_empty() || !clean_url.is_empty() {
             results.push(SearchResult {
@@ -135,12 +135,12 @@ fn strip_tags(html: &str) -> String {
         .replace("&nbsp;", " ")
 }
 
-fn clean_ddg_url(url: &str) -> String {
+fn normalize_result_url(url: &str) -> String {
     if let Some(uddg_pos) = url.find("uddg=") {
         let start = uddg_pos + 5;
         let end = url[start..].find('&').unwrap_or(url[start..].len());
         let encoded = &url[start..start + end];
-        urldecoded(encoded)
+        decode_url(encoded)
     } else if url.starts_with("//") {
         format!("https:{url}")
     } else {
@@ -148,7 +148,7 @@ fn clean_ddg_url(url: &str) -> String {
     }
 }
 
-fn urlencoded(s: &str) -> String {
+fn encode_url(s: &str) -> String {
     let mut result = String::new();
     for c in s.bytes() {
         match c {
@@ -164,7 +164,7 @@ fn urlencoded(s: &str) -> String {
     result
 }
 
-fn urldecoded(s: &str) -> String {
+fn decode_url(s: &str) -> String {
     let mut result = Vec::new();
     let bytes = s.as_bytes();
     let mut i = 0;

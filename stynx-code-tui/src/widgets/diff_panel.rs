@@ -19,12 +19,12 @@ impl<'a> DiffPanel<'a> {
     }
 }
 
-fn tool_path(input: &str) -> Option<String> {
+fn extract_tool_path(input: &str) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(input).ok()?;
     value.get("file_path").or_else(|| value.get("path"))?.as_str().map(str::to_string)
 }
 
-fn clip(text: &str, width: usize) -> String {
+fn truncate_text(text: &str, width: usize) -> String {
     let text = text.replace('\t', "    ");
     if text.chars().count() <= width {
         return text;
@@ -34,7 +34,7 @@ fn clip(text: &str, width: usize) -> String {
     out
 }
 
-fn clip_path(path: &str, width: usize) -> String {
+fn truncate_path(path: &str, width: usize) -> String {
     let chars: Vec<char> = path.chars().collect();
     if chars.len() <= width {
         return path.to_string();
@@ -43,7 +43,7 @@ fn clip_path(path: &str, width: usize) -> String {
     format!("…{}", chars[chars.len() - keep..].iter().collect::<String>())
 }
 
-fn diff_lines(state: &AppState, width: usize) -> (Vec<Line<'static>>, usize) {
+fn render_diff_lines(state: &AppState, width: usize) -> (Vec<Line<'static>>, usize) {
     let mut lines: Vec<Line<'static>> = Vec::new();
     let mut edits = 0;
     let text_w = width.saturating_sub(4).max(1);
@@ -57,7 +57,7 @@ fn diff_lines(state: &AppState, width: usize) -> (Vec<Line<'static>>, usize) {
         .filter(|tool| tool.status == ToolUseStatus::Completed && !tool.diff.is_empty());
 
     for tool in tools.collect::<Vec<_>>().into_iter().rev() {
-        let path = tool_path(&tool.input_json).unwrap_or_else(|| tool.name.clone());
+        let path = extract_tool_path(&tool.input_json).unwrap_or_else(|| tool.name.clone());
         let path = path.strip_prefix(&state.cwd).map(|p| p.trim_start_matches('/').to_string()).unwrap_or(path);
         let (added, removed) = tool.diff.iter().fold((0, 0), |(a, r), line| match line.kind {
             DiffLineKind::Added => (a + 1, r),
@@ -72,22 +72,22 @@ fn diff_lines(state: &AppState, width: usize) -> (Vec<Line<'static>>, usize) {
         edits += 1;
         lines.push(Line::from(vec![
             Span::styled(
-                format!("  {}", clip_path(&path, width.saturating_sub(stats.len() + 2).max(8))),
-                Style::default().fg(theme::TEXT()).add_modifier(Modifier::BOLD),
+                format!("  {}", truncate_path(&path, width.saturating_sub(stats.len() + 2).max(8))),
+                Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD),
             ),
-            Span::styled(format!(" +{added}"), Style::default().fg(theme::SUCCESS())),
-            Span::styled(format!(" -{removed}"), Style::default().fg(theme::ERROR())),
+            Span::styled(format!(" +{added}"), Style::default().fg(theme::get_success())),
+            Span::styled(format!(" -{removed}"), Style::default().fg(theme::get_error())),
         ]));
 
         for line in &tool.diff {
             let (sign, sign_color, text_color) = match line.kind {
-                DiffLineKind::Added => ("+", theme::SUCCESS(), theme::TEXT()),
-                DiffLineKind::Removed => ("-", theme::ERROR(), theme::TEXT_MUTED()),
-                DiffLineKind::Context => (" ", theme::TEXT_MUTED(), theme::TEXT_MUTED()),
+                DiffLineKind::Added => ("+", theme::get_success(), theme::get_text()),
+                DiffLineKind::Removed => ("-", theme::get_error(), theme::get_text_muted()),
+                DiffLineKind::Context => (" ", theme::get_text_muted(), theme::get_text_muted()),
             };
             lines.push(Line::from(vec![
                 Span::styled(format!("  {sign} "), Style::default().fg(sign_color)),
-                Span::styled(clip(&line.text, text_w), Style::default().fg(text_color)),
+                Span::styled(truncate_text(&line.text, text_w), Style::default().fg(text_color)),
             ]));
         }
     }
@@ -96,28 +96,28 @@ fn diff_lines(state: &AppState, width: usize) -> (Vec<Line<'static>>, usize) {
 
 impl<'a> Widget for DiffPanel<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        buf.set_style(area, Style::default().bg(theme::BACKGROUND_PANEL()));
+        buf.set_style(area, Style::default().bg(theme::get_background_panel()));
         let block = Block::default()
             .borders(Borders::TOP)
-            .border_style(Style::default().fg(theme::BORDER()));
+            .border_style(Style::default().fg(theme::get_border()));
         let inner = block.inner(area);
         block.render(area, buf);
 
-        let (body, edits) = diff_lines(self.state, inner.width as usize);
+        let (body, edits) = render_diff_lines(self.state, inner.width as usize);
         let mut header_spans = vec![Span::styled(
             "  Diff",
-            Style::default().fg(theme::TEXT_MUTED()).add_modifier(Modifier::BOLD),
+            Style::default().fg(theme::get_text_muted()).add_modifier(Modifier::BOLD),
         )];
         if edits > 0 {
-            header_spans.push(Span::styled(format!("  {edits}"), Style::default().fg(theme::TEXT_MUTED())));
+            header_spans.push(Span::styled(format!("  {edits}"), Style::default().fg(theme::get_text_muted())));
         }
         if self.state.diff_panel.focused {
-            header_spans.push(Span::styled("  ●", Style::default().fg(theme::PRIMARY())));
+            header_spans.push(Span::styled("  ●", Style::default().fg(theme::get_primary())));
         }
         let mut lines: Vec<Line<'static>> = vec![Line::from(header_spans), Line::from("")];
 
         if body.is_empty() {
-            lines.push(Line::from(Span::styled("  No edits yet", Style::default().fg(theme::TEXT_MUTED()))));
+            lines.push(Line::from(Span::styled("  No edits yet", Style::default().fg(theme::get_text_muted()))));
             Paragraph::new(lines).render(inner, buf);
             return;
         }
@@ -132,7 +132,7 @@ impl<'a> Widget for DiffPanel<'a> {
         if total > visible {
             lines.push(Line::from(Span::styled(
                 format!("  {} / {} lines", (scroll + visible).min(total), total),
-                Style::default().fg(theme::SUBTLE()).add_modifier(Modifier::DIM),
+                Style::default().fg(theme::get_subtle()).add_modifier(Modifier::DIM),
             )));
         }
         Paragraph::new(lines).render(inner, buf);

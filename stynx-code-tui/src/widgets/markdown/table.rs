@@ -23,10 +23,10 @@ pub(super) fn render_table_row(raw: &str) -> Line<'static> {
     let mut spans = vec![Span::styled("  ", Style::default())];
     for (i, cell) in cells.iter().enumerate() {
         if i > 0 {
-            spans.push(Span::styled(" │ ", Style::default().fg(theme::OVERLAY())));
+            spans.push(Span::styled(" │ ", Style::default().fg(theme::get_overlay())));
         }
         let trimmed = cell.trim().to_string();
-        spans.push(Span::styled(trimmed, Style::default().fg(theme::TEXT())));
+        spans.push(Span::styled(trimmed, Style::default().fg(theme::get_text())));
     }
     Line::from(spans)
 }
@@ -35,7 +35,7 @@ pub(crate) fn is_table_line(s: &str) -> bool {
     is_table_row(s)
 }
 
-fn cell_text_width(cell: &str) -> usize {
+fn compute_cell_width(cell: &str) -> usize {
     parse_inline(cell).iter().map(|s| s.content.chars().count()).sum()
 }
 
@@ -65,7 +65,7 @@ pub(crate) fn render_table_block(rows: &[&str], avail_width: usize) -> Vec<Line<
             continue;
         }
         for (i, c) in cells.iter().enumerate() {
-            widths[i] = widths[i].max(cell_text_width(c));
+            widths[i] = widths[i].max(compute_cell_width(c));
         }
     }
 
@@ -97,7 +97,7 @@ pub(crate) fn render_table_block(rows: &[&str], avail_width: usize) -> Vec<Line<
         if *sep {
             out.push(Line::from(Span::styled(
                 format!("  {}", "─".repeat(table_w)),
-                Style::default().fg(theme::OVERLAY()).add_modifier(Modifier::DIM),
+                Style::default().fg(theme::get_overlay()).add_modifier(Modifier::DIM),
             )));
             continue;
         }
@@ -111,7 +111,7 @@ pub(crate) fn render_table_block(rows: &[&str], avail_width: usize) -> Vec<Line<
                 let mut spans = parse_inline(cell);
                 if is_header {
                     for s in &mut spans {
-                        s.style = s.style.fg(theme::ROSE()).add_modifier(Modifier::BOLD);
+                        s.style = s.style.fg(theme::get_rose()).add_modifier(Modifier::BOLD);
                     }
                 }
                 wrap_spans(&spans, widths[i])
@@ -123,7 +123,7 @@ pub(crate) fn render_table_block(rows: &[&str], avail_width: usize) -> Vec<Line<
             let mut spans: Vec<Span<'static>> = vec![Span::styled("  ".to_string(), Style::default())];
             for i in 0..ncols {
                 if i > 0 {
-                    spans.push(Span::styled(" │ ", Style::default().fg(theme::OVERLAY())));
+                    spans.push(Span::styled(" │ ", Style::default().fg(theme::get_overlay())));
                 }
                 let seg = wrapped[i].get(k);
                 let seg_w: usize = seg

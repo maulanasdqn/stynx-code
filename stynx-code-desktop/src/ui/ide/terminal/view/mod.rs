@@ -110,7 +110,7 @@ impl TerminalView {
             reported_cell: None,
             scroll_remainder: px(0.),
             sync_flush: None,
-            _pump: Self::pump(output, cx),
+            _pump: Self::spawn_output_task(output, cx),
             _subscriptions: subscriptions,
         }
     }
@@ -157,7 +157,7 @@ impl Render for TerminalView {
             .key_context("Terminal")
             .track_focus(&self.focus)
             .size_full()
-            .on_key_down(cx.listener(Self::key_down))
+            .on_key_down(cx.listener(Self::on_key_down))
             .on_action(cx.listener(Self::copy))
             .on_action(cx.listener(Self::paste))
             .on_action(cx.listener(Self::select_all))

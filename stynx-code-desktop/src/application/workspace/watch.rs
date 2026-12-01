@@ -15,7 +15,7 @@ pub struct WorkspaceWatcher {
     _watcher: RecommendedWatcher,
 }
 
-fn skipped(relative: &str) -> bool {
+fn is_skipped(relative: &str) -> bool {
     relative.split('/').any(|segment| SKIPPED.contains(&segment)) || relative.ends_with(".stynx-tmp")
 }
 
@@ -32,11 +32,11 @@ impl WorkspaceWatcher {
     }
 }
 
-fn collect(root: &WorkspaceRoot, event: notify::Result<notify::Event>, batch: &mut BTreeSet<String>) {
+fn add_event_paths(root: &WorkspaceRoot, event: notify::Result<notify::Event>, batch: &mut BTreeSet<String>) {
     let Ok(event) = event else { return };
     for path in event.paths {
-        if let Some(relative) = root.relative(Path::new(&path))
-            && !skipped(&relative)
+        if let Some(relative) = root.resolve_relative(Path::new(&path))
+            && !is_skipped(&relative)
             && batch.len() < MAX_PATHS
         {
             batch.insert(relative);
@@ -50,9 +50,9 @@ where
 {
     while let Ok(first) = rx.recv() {
         let mut batch = BTreeSet::new();
-        collect(root, first, &mut batch);
+        add_event_paths(root, first, &mut batch);
         while let Ok(next) = rx.recv_timeout(DEBOUNCE) {
-            collect(root, next, &mut batch);
+            add_event_paths(root, next, &mut batch);
         }
         if !batch.is_empty() {
             on_change(batch.into_iter().collect());
@@ -66,10 +66,10 @@ mod tests {
 
     #[test]
     fn test_skips_build_and_vcs_dirs() {
-        assert!(skipped("target/debug/app"));
-        assert!(skipped(".git/HEAD"));
-        assert!(skipped("web/node_modules/x/index.js"));
-        assert!(skipped("src/.main.rs.stynx-tmp"));
-        assert!(!skipped("src/main.rs"));
+        assert!(is_skipped("target/debug/app"));
+        assert!(is_skipped(".git/HEAD"));
+        assert!(is_skipped("web/node_modules/x/index.js"));
+        assert!(is_skipped("src/.main.rs.stynx-tmp"));
+        assert!(!is_skipped("src/main.rs"));
     }
 }

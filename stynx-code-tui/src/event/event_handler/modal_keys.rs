@@ -3,13 +3,13 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::state::{AppState, InputKind, ModalKind, PermissionChoice, QaOutcome};
 
 use super::select_keys::apply_select_key;
-use super::{EventHandler, UiAction};
+use super::{EventRouter, UiAction};
 
-impl EventHandler {
-    pub(super) fn modal_key(key: KeyEvent, state: &mut AppState) -> UiAction {
+impl EventRouter {
+    pub(super) fn apply_modal_key(key: KeyEvent, state: &mut AppState) -> UiAction {
         match &state.modal.active {
             Some(ModalKind::QuitConfirm) => apply_quit_confirm_key(key, state),
-            Some(ModalKind::Info { .. }) => apply_details_dialog_key(key, state),
+            Some(ModalKind::Details { .. }) => apply_details_dialog_key(key, state),
             Some(ModalKind::Question(_)) => apply_question_key(key, state),
             Some(ModalKind::Input { .. }) => apply_input_modal_key(key, state),
             Some(ModalKind::Permission { .. }) => apply_permission_key(key, state),
@@ -47,8 +47,8 @@ fn apply_question_key(key: KeyEvent, state: &mut AppState) -> UiAction {
         (KeyCode::Esc, _) | (KeyCode::Char('c'), KeyModifiers::CONTROL) => state.modal.close(),
         (KeyCode::Up, _) | (KeyCode::Char('p'), KeyModifiers::CONTROL) => qa.move_cursor(-1),
         (KeyCode::Down, _) | (KeyCode::Char('n'), KeyModifiers::CONTROL) => qa.move_cursor(1),
-        (KeyCode::Right | KeyCode::Tab, _) => qa.goto(qa.index + 1),
-        (KeyCode::Left | KeyCode::BackTab, _) => qa.goto(qa.index.saturating_sub(1)),
+        (KeyCode::Right | KeyCode::Tab, _) => qa.select_question(qa.index + 1),
+        (KeyCode::Left | KeyCode::BackTab, _) => qa.select_question(qa.index.saturating_sub(1)),
         (KeyCode::Backspace, _) if qa.on_other() => qa.backspace_other(),
         (KeyCode::Char(' '), _) if !qa.on_other() => {
             let cursor = qa.cursor;
@@ -66,7 +66,7 @@ fn apply_question_key(key: KeyEvent, state: &mut AppState) -> UiAction {
                 }
             }
         }
-        (KeyCode::Char(c), KeyModifiers::NONE | KeyModifiers::SHIFT) if qa.on_other() => qa.type_other(c),
+        (KeyCode::Char(c), KeyModifiers::NONE | KeyModifiers::SHIFT) if qa.on_other() => qa.append_other(c),
         (KeyCode::Enter, _) => {
             if let QaOutcome::Done(value) = qa.confirm() {
                 state.modal.close();

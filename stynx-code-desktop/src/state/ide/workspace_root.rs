@@ -54,41 +54,41 @@ impl IdeState {
         };
         self._fs_task = Some(cx.spawn(async move |this, cx| {
             while let Some(paths) = rx.next().await {
-                if this.update(cx, |ide, cx| ide.files_changed(paths, cx)).is_err() {
+                if this.update(cx, |ide, cx| ide.on_files_changed(paths, cx)).is_err() {
                     break;
                 }
             }
         }));
     }
 
-    fn files_changed(&mut self, paths: Vec<String>, cx: &mut Context<Self>) {
+    fn on_files_changed(&mut self, paths: Vec<String>, cx: &mut Context<Self>) {
         self.refresh_dirs(&paths, cx);
         for path in &paths {
-            self.reload_from_disk(path, cx);
+            self.refresh_from_disk(path, cx);
         }
         self.refresh_git(cx);
     }
 
-    pub(super) fn agent_edited(&mut self, path: &str, cx: &mut Context<Self>) {
-        let Some(relative) = self.relative(path) else { return };
-        self.files_changed(vec![relative], cx);
+    pub(super) fn on_agent_edited(&mut self, path: &str, cx: &mut Context<Self>) {
+        let Some(relative) = self.resolve_relative(path) else { return };
+        self.on_files_changed(vec![relative], cx);
     }
 
-    pub fn relative(&self, path: &str) -> Option<String> {
+    pub fn resolve_relative(&self, path: &str) -> Option<String> {
         let root = self.root.as_ref()?;
         if !path.starts_with('/') {
             return Some(path.to_string());
         }
-        root.relative(std::path::Path::new(path))
+        root.resolve_relative(std::path::Path::new(path))
             .or_else(|| {
                 let canonical = std::fs::canonicalize(path).ok()?;
-                root.relative(&canonical)
+                root.resolve_relative(&canonical)
             })
             .filter(|relative| !relative.starts_with(".."))
     }
 
     pub(super) fn open_external_path(&mut self, path: &str, cx: &mut Context<Self>) {
-        let Some(relative) = self.relative(path) else { return };
+        let Some(relative) = self.resolve_relative(path) else { return };
         let window = self.window;
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(30)).await;

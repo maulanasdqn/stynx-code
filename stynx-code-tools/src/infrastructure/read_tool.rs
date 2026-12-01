@@ -1,5 +1,5 @@
 use stynx_code_errors::{AppError, AppResult};
-use stynx_code_types::{PermissionLevel, SearchReadInfo, Tool};
+use stynx_code_types::{PermissionLevel, SearchReadFlags, Tool};
 use serde_json::{Value, json};
 
 pub struct ReadTool;
@@ -42,8 +42,8 @@ impl Tool for ReadTool {
     fn is_read_only(&self, _input: &Value) -> bool { true }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
 
-    fn is_search_or_read_command(&self, _input: &Value) -> SearchReadInfo {
-        SearchReadInfo { is_search: false, is_read: true, is_list: false }
+    fn get_search_read_flags(&self, _input: &Value) -> SearchReadFlags {
+        SearchReadFlags { is_search: false, is_read: true, is_list: false }
     }
 
     fn get_path(&self, input: &Value) -> Option<String> {
@@ -79,8 +79,8 @@ impl Tool for ReadTool {
 
         let mut result = String::new();
         for (i, line) in lines[start..end].iter().enumerate() {
-            let line_num = start + i + 1;
-            result.push_str(&format!("{line_num:>6}\t{line}\n"));
+            let line_number = start + i + 1;
+            result.push_str(&format!("{line_number:>6}\t{line}\n"));
         }
 
         if result.is_empty() {

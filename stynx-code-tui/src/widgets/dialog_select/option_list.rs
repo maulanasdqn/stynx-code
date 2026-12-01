@@ -67,8 +67,8 @@ fn push_category_line(opt: &DialogOption, last_category: &mut Option<String>, li
         lines.push(Line::from(Span::styled(
             format!("  {cat}"),
             Style::default()
-                .fg(theme::TEXT_MUTED())
-                .bg(theme::BACKGROUND_PANEL())
+                .fg(theme::get_text_muted())
+                .bg(theme::get_background_panel())
                 .add_modifier(Modifier::DIM | Modifier::ITALIC),
         )));
     }
@@ -77,9 +77,9 @@ fn push_category_line(opt: &DialogOption, last_category: &mut Option<String>, li
 
 fn build_option_row(opt: &DialogOption, is_selected: bool, is_current: bool) -> OptionRow {
     let row_bg = if is_selected {
-        theme::BACKGROUND_MENU()
+        theme::get_background_menu()
     } else {
-        theme::BACKGROUND_PANEL()
+        theme::get_background_panel()
     };
     let arrow_span = build_arrow_span(is_selected, is_current, row_bg);
     let title_style = build_title_style(opt.disabled, is_selected, row_bg);
@@ -89,7 +89,7 @@ fn build_option_row(opt: &DialogOption, is_selected: bool, is_current: bool) -> 
         spans.push(Span::styled(
             format!("  {desc}"),
             Style::default()
-                .fg(theme::TEXT_MUTED())
+                .fg(theme::get_text_muted())
                 .bg(row_bg)
                 .add_modifier(Modifier::DIM),
         ));
@@ -97,7 +97,7 @@ fn build_option_row(opt: &DialogOption, is_selected: bool, is_current: bool) -> 
     if let Some(footer) = &opt.footer {
         spans.push(Span::styled(
             format!("  {footer}"),
-            Style::default().fg(theme::SUCCESS()).bg(row_bg),
+            Style::default().fg(theme::get_success()).bg(row_bg),
         ));
     }
     OptionRow { line: Line::from(spans), background: row_bg }
@@ -105,9 +105,9 @@ fn build_option_row(opt: &DialogOption, is_selected: bool, is_current: bool) -> 
 
 fn build_arrow_span(is_selected: bool, is_current: bool, row_bg: Color) -> Span<'static> {
     if is_selected {
-        Span::styled(" ▶ ", Style::default().fg(theme::ACCENT()).bg(row_bg))
+        Span::styled(" ▶ ", Style::default().fg(theme::get_accent()).bg(row_bg))
     } else if is_current {
-        Span::styled(" • ", Style::default().fg(theme::PRIMARY()).bg(row_bg))
+        Span::styled(" • ", Style::default().fg(theme::get_primary()).bg(row_bg))
     } else {
         Span::styled("   ", Style::default().bg(row_bg))
     }
@@ -116,16 +116,16 @@ fn build_arrow_span(is_selected: bool, is_current: bool, row_bg: Color) -> Span<
 fn build_title_style(is_disabled: bool, is_selected: bool, row_bg: Color) -> Style {
     if is_disabled {
         Style::default()
-            .fg(theme::TEXT_MUTED())
+            .fg(theme::get_text_muted())
             .bg(row_bg)
             .add_modifier(Modifier::DIM)
     } else if is_selected {
         Style::default()
-            .fg(theme::TEXT())
+            .fg(theme::get_text())
             .bg(row_bg)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(theme::TEXT()).bg(row_bg)
+        Style::default().fg(theme::get_text()).bg(row_bg)
     }
 }
 

@@ -59,10 +59,10 @@ impl AppState {
             .map(|a| a.current.clone())
             .filter(|s| !s.trim().is_empty());
         self.sub_agents.retain(|a| a.label != label);
-        let msg = match last {
+        let message = match last {
             Some(s) => format!("{label} done\n{s}"),
             None => format!("{label} done"),
         };
-        self.toasts.success(msg);
+        self.toasts.show_success(message);
     }
 }

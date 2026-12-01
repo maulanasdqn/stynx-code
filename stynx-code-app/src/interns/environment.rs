@@ -1,6 +1,6 @@
-use super::{ResolvedIntern, default_description};
+use super::{ResolvedIntern, build_tool_description};
 
-pub(super) fn legacy_deepseek_intern() -> Option<ResolvedIntern> {
+pub(super) fn resolve_legacy_deepseek() -> Option<ResolvedIntern> {
     let api_key = std::env::var("DEEPSEEK_API_KEY").ok().filter(|s| !s.trim().is_empty())?;
     let base_url = std::env::var("DEEPSEEK_BASE_URL")
         .ok().filter(|s| !s.trim().is_empty())
@@ -12,14 +12,14 @@ pub(super) fn legacy_deepseek_intern() -> Option<ResolvedIntern> {
     Some(ResolvedIntern {
         name: "deepseek".to_string(),
         provider_label: "deepseek".to_string(),
-        description: default_description("deepseek", &model),
+        description: build_tool_description("deepseek", &model),
         base_url,
         api_key,
         model,
     })
 }
 
-pub(super) fn legacy_qwen_intern() -> Option<ResolvedIntern> {
+pub(super) fn resolve_legacy_qwen() -> Option<ResolvedIntern> {
     let api_key = std::env::var("QWEN_API_KEY").ok().filter(|s| !s.trim().is_empty())?;
     let base_url = std::env::var("QWEN_BASE_URL")
         .ok().filter(|s| !s.trim().is_empty())
@@ -30,14 +30,14 @@ pub(super) fn legacy_qwen_intern() -> Option<ResolvedIntern> {
     Some(ResolvedIntern {
         name: "qwen".to_string(),
         provider_label: "qwen".to_string(),
-        description: default_description("qwen", &model),
+        description: build_tool_description("qwen", &model),
         base_url,
         api_key,
         model,
     })
 }
 
-pub(super) fn legacy_mimo_intern() -> Option<ResolvedIntern> {
+pub(super) fn resolve_legacy_mimo() -> Option<ResolvedIntern> {
     let api_key = std::env::var("MIMO_API_KEY").ok().filter(|s| !s.trim().is_empty())?;
     let base_url = std::env::var("MIMO_BASE_URL")
         .ok().filter(|s| !s.trim().is_empty())
@@ -48,14 +48,14 @@ pub(super) fn legacy_mimo_intern() -> Option<ResolvedIntern> {
     Some(ResolvedIntern {
         name: "mimo".to_string(),
         provider_label: "custom".to_string(),
-        description: default_description("mimo", &model),
+        description: build_tool_description("mimo", &model),
         base_url,
         api_key,
         model,
     })
 }
 
-pub(super) fn qwen_env_interns() -> Vec<ResolvedIntern> {
+pub(super) fn resolve_qwen_interns() -> Vec<ResolvedIntern> {
     let mut out: Vec<ResolvedIntern> = Vec::new();
     let api_key = match std::env::var("QWEN_API_KEY").ok().filter(|s| !s.trim().is_empty()) {
         Some(k) => k,
@@ -82,7 +82,7 @@ pub(super) fn qwen_env_interns() -> Vec<ResolvedIntern> {
         out.push(ResolvedIntern {
             name: name.to_string(),
             provider_label: "qwen".to_string(),
-            description: default_description(name, model),
+            description: build_tool_description(name, model),
             base_url: base_url.clone(),
             api_key: api_key.clone(),
             model: model.to_string(),
@@ -91,7 +91,7 @@ pub(super) fn qwen_env_interns() -> Vec<ResolvedIntern> {
     out
 }
 
-pub(super) fn openrouter_env_interns() -> Vec<ResolvedIntern> {
+pub(super) fn resolve_openrouter_interns() -> Vec<ResolvedIntern> {
     let mut out: Vec<ResolvedIntern> = Vec::new();
     let api_key = match std::env::var("OPENROUTER_API_KEY").ok().filter(|s| !s.trim().is_empty()) {
         Some(k) => k,
@@ -118,7 +118,7 @@ pub(super) fn openrouter_env_interns() -> Vec<ResolvedIntern> {
         out.push(ResolvedIntern {
             name: name.to_string(),
             provider_label: "openrouter".to_string(),
-            description: default_description(name, model),
+            description: build_tool_description(name, model),
             base_url: base_url.clone(),
             api_key: api_key.clone(),
             model: model.to_string(),

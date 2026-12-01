@@ -14,12 +14,12 @@ pub fn expand_file_references(input: &str) -> String {
     let mut file_blocks = Vec::new();
 
     for cap in FILE_REF_RE.captures_iter(input) {
-        let path_str = match cap.get(1) {
+        let path_text = match cap.get(1) {
             Some(m) => m.as_str(),
             None => continue,
         };
 
-        let path = std::path::Path::new(path_str);
+        let path = std::path::Path::new(path_text);
 
         let metadata = match std::fs::metadata(path) {
             Ok(m) => m,
@@ -36,7 +36,7 @@ pub fn expand_file_references(input: &str) -> String {
         };
 
         file_blocks.push(format!(
-            "<file path=\"{path_str}\">{contents}</file>"
+            "<file path=\"{path_text}\">{contents}</file>"
         ));
     }
 
@@ -60,11 +60,11 @@ pub fn expand_message_content(input: &str) -> Vec<stynx_code_types::ContentBlock
     let mut image_blocks: Vec<stynx_code_types::ContentBlock> = Vec::new();
 
     for cap in FILE_REF_RE.captures_iter(input) {
-        let path_str = match cap.get(1) {
+        let path_text = match cap.get(1) {
             Some(m) => m.as_str(),
             None => continue,
         };
-        let path = std::path::Path::new(path_str);
+        let path = std::path::Path::new(path_text);
         let metadata = match std::fs::metadata(path) {
             Ok(m) => m,
             Err(_) => continue,
@@ -78,7 +78,7 @@ pub fn expand_message_content(input: &str) -> Vec<stynx_code_types::ContentBlock
 
         if IMAGE_EXTS.contains(&ext.as_str()) {
             if metadata.len() > MAX_IMAGE_SIZE { continue; }
-            let data = match std::fs::read(path) {
+            let image_bytes = match std::fs::read(path) {
                 Ok(d) => d,
                 Err(_) => continue,
             };
@@ -88,7 +88,7 @@ pub fn expand_message_content(input: &str) -> Vec<stynx_code_types::ContentBlock
                 "webp" => "image/webp",
                 _      => "image/png",
             };
-            let encoded = base64::engine::general_purpose::STANDARD.encode(&data);
+            let encoded = base64::engine::general_purpose::STANDARD.encode(&image_bytes);
             image_blocks.push(stynx_code_types::ContentBlock::Image {
                 media_type: media_type.to_string(),
                 data: encoded,
@@ -99,7 +99,7 @@ pub fn expand_message_content(input: &str) -> Vec<stynx_code_types::ContentBlock
                 Ok(c) => c,
                 Err(_) => continue,
             };
-            text_file_blocks.push(format!("<file path=\"{path_str}\">{contents}</file>"));
+            text_file_blocks.push(format!("<file path=\"{path_text}\">{contents}</file>"));
         }
     }
 

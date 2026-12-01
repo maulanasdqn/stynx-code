@@ -4,15 +4,15 @@ use stynx_code_errors::{AppError, AppResult};
 use stynx_code_types::{PermissionLevel, Tool};
 use serde_json::{Value, json};
 
-use super::task_manager::TaskManager;
+use super::task_store::TaskStore;
 
 pub struct TaskStopTool {
-    manager: Arc<dyn TaskManager>,
+    store: Arc<dyn TaskStore>,
 }
 
 impl TaskStopTool {
-    pub fn new(manager: Arc<dyn TaskManager>) -> Self {
-        Self { manager }
+    pub fn new(store: Arc<dyn TaskStore>) -> Self {
+        Self { store }
     }
 }
 
@@ -49,7 +49,7 @@ impl Tool for TaskStopTool {
             .and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Tool("missing 'task_id' field".into()))?;
 
-        self.manager.stop(task_id).await?;
+        self.store.stop(task_id).await?;
 
         Ok(format!("Task {task_id} stopped"))
     }

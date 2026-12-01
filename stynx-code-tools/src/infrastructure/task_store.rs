@@ -5,7 +5,7 @@ use stynx_code_errors::{AppError, AppResult};
 use serde_json::Value;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct TaskInfo {
+pub struct TaskRecord {
     pub id: String,
     pub subject: String,
     pub description: String,
@@ -36,21 +36,21 @@ impl std::fmt::Display for TaskStatus {
 }
 
 #[async_trait::async_trait]
-pub trait TaskManager: Send + Sync {
-    async fn create(&self, subject: &str, description: &str) -> AppResult<TaskInfo>;
-    async fn get(&self, task_id: &str) -> AppResult<TaskInfo>;
-    async fn list(&self) -> AppResult<Vec<TaskInfo>>;
-    async fn update(&self, task_id: &str, updates: Value) -> AppResult<TaskInfo>;
+pub trait TaskStore: Send + Sync {
+    async fn create(&self, subject: &str, description: &str) -> AppResult<TaskRecord>;
+    async fn get(&self, task_id: &str) -> AppResult<TaskRecord>;
+    async fn list(&self) -> AppResult<Vec<TaskRecord>>;
+    async fn update(&self, task_id: &str, updates: Value) -> AppResult<TaskRecord>;
     async fn stop(&self, task_id: &str) -> AppResult<()>;
-    async fn output(&self, task_id: &str) -> AppResult<String>;
+    async fn get_output(&self, task_id: &str) -> AppResult<String>;
 }
 
-pub struct InMemoryTaskManager {
-    tasks: tokio::sync::RwLock<Vec<TaskInfo>>,
+pub struct InMemoryTaskStore {
+    tasks: tokio::sync::RwLock<Vec<TaskRecord>>,
     next_id: AtomicU64,
 }
 
-impl InMemoryTaskManager {
+impl InMemoryTaskStore {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             tasks: tokio::sync::RwLock::new(Vec::new()),
@@ -60,10 +60,10 @@ impl InMemoryTaskManager {
 }
 
 #[async_trait::async_trait]
-impl TaskManager for InMemoryTaskManager {
-    async fn create(&self, subject: &str, description: &str) -> AppResult<TaskInfo> {
+impl TaskStore for InMemoryTaskStore {
+    async fn create(&self, subject: &str, description: &str) -> AppResult<TaskRecord> {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        let task = TaskInfo {
+        let task = TaskRecord {
             id: id.to_string(),
             subject: subject.to_string(),
             description: description.to_string(),
@@ -76,7 +76,7 @@ impl TaskManager for InMemoryTaskManager {
         Ok(task)
     }
 
-    async fn get(&self, task_id: &str) -> AppResult<TaskInfo> {
+    async fn get(&self, task_id: &str) -> AppResult<TaskRecord> {
         self.tasks
             .read()
             .await
@@ -86,7 +86,7 @@ impl TaskManager for InMemoryTaskManager {
             .ok_or_else(|| AppError::Tool(format!("task not found: {task_id}")))
     }
 
-    async fn list(&self) -> AppResult<Vec<TaskInfo>> {
+    async fn list(&self) -> AppResult<Vec<TaskRecord>> {
         let tasks = self.tasks.read().await;
         Ok(tasks
             .iter()
@@ -95,7 +95,7 @@ impl TaskManager for InMemoryTaskManager {
             .collect())
     }
 
-    async fn update(&self, task_id: &str, updates: Value) -> AppResult<TaskInfo> {
+    async fn update(&self, task_id: &str, updates: Value) -> AppResult<TaskRecord> {
         let mut tasks = self.tasks.write().await;
         let task = tasks
             .iter_mut()
@@ -137,7 +137,7 @@ impl TaskManager for InMemoryTaskManager {
         Ok(())
     }
 
-    async fn output(&self, task_id: &str) -> AppResult<String> {
+    async fn get_output(&self, task_id: &str) -> AppResult<String> {
 
         self.tasks
             .read()

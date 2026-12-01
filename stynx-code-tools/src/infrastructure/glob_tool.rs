@@ -1,5 +1,5 @@
 use stynx_code_errors::{AppError, AppResult};
-use stynx_code_types::{PermissionLevel, SearchReadInfo, Tool};
+use stynx_code_types::{PermissionLevel, SearchReadFlags, Tool};
 use serde_json::{Value, json};
 
 pub struct GlobTool;
@@ -38,8 +38,8 @@ impl Tool for GlobTool {
     fn is_read_only(&self, _input: &Value) -> bool { true }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
 
-    fn is_search_or_read_command(&self, _input: &Value) -> SearchReadInfo {
-        SearchReadInfo { is_search: true, is_read: false, is_list: false }
+    fn get_search_read_flags(&self, _input: &Value) -> SearchReadFlags {
+        SearchReadFlags { is_search: true, is_read: false, is_list: false }
     }
 
     async fn run(&self, input: Value) -> AppResult<String> {

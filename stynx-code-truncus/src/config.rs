@@ -15,15 +15,15 @@ impl Config {
         {
             return Some(Config { url, token });
         }
-        let raw = std::fs::read_to_string(Self::path()?).ok()?;
-        let cfg: Config = toml::from_str(&raw).ok()?;
-        if cfg.url.trim().is_empty() || cfg.token.trim().is_empty() {
+        let raw = std::fs::read_to_string(Self::resolve_path()?).ok()?;
+        let config: Config = toml::from_str(&raw).ok()?;
+        if config.url.trim().is_empty() || config.token.trim().is_empty() {
             return None;
         }
-        Some(cfg)
+        Some(config)
     }
 
-    fn path() -> Option<PathBuf> {
+    fn resolve_path() -> Option<PathBuf> {
         dirs::config_dir().map(|p| p.join("truncus").join("config.toml"))
     }
 }

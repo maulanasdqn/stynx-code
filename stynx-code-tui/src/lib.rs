@@ -10,7 +10,7 @@ pub mod tool_ui_impl;
 pub mod util;
 pub mod widgets;
 
-pub use event::event_handler::{EventHandler, UiAction};
+pub use event::event_handler::{EventRouter, UiAction};
 pub use render::renderer::Renderer;
 pub use state::{
     AppState, ConversationState, DialogOption, DisplayMessage, DisplayToolUse,
@@ -67,10 +67,10 @@ fn install_panic_hook() {
     use std::sync::Once;
     static INSTALLED: Once = Once::new();
     INSTALLED.call_once(|| {
-        let prev = std::panic::take_hook();
+        let previous_hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             restore_terminal();
-            prev(info);
+            previous_hook(info);
         }));
     });
 }
@@ -89,7 +89,7 @@ impl TuiApp {
 
     pub fn draw(&mut self) -> io::Result<()> {
         let Self { terminal, state, .. } = self;
-        terminal.draw(|frame| Renderer::draw(frame, state))?;
+        terminal.draw(|frame| Renderer::render(frame, state))?;
         Ok(())
     }
 

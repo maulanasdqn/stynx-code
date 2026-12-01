@@ -13,7 +13,7 @@ use crate::ui::theme;
 
 impl Render for GitPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let ide = self.ide.read(cx);
         let status = ide.git().clone();
         let busy = ide.git_busy();

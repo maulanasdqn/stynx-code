@@ -14,7 +14,7 @@ pub fn select_from_list(
         return None;
     }
 
-    let mut idx: usize = items
+    let mut selected_index: usize = items
         .iter()
         .position(|(v, _)| v == current)
         .unwrap_or(0);
@@ -28,7 +28,7 @@ pub fn select_from_list(
     print!("\x1b[{}A", total_lines);
     io::stdout().flush().ok();
 
-    draw_list(title, items, idx, current, total_lines);
+    render_list(title, items, selected_index, current, total_lines);
 
     let result = loop {
         if !event::poll(std::time::Duration::from_millis(100)).unwrap_or(false) {
@@ -36,15 +36,15 @@ pub fn select_from_list(
         }
         match event::read() {
             Ok(Event::Key(KeyEvent { code: KeyCode::Up, .. })) => {
-                idx = if idx == 0 { items.len() - 1 } else { idx - 1 };
-                draw_list(title, items, idx, current, total_lines);
+                selected_index = if selected_index == 0 { items.len() - 1 } else { selected_index - 1 };
+                render_list(title, items, selected_index, current, total_lines);
             }
             Ok(Event::Key(KeyEvent { code: KeyCode::Down, .. })) => {
-                idx = (idx + 1) % items.len();
-                draw_list(title, items, idx, current, total_lines);
+                selected_index = (selected_index + 1) % items.len();
+                render_list(title, items, selected_index, current, total_lines);
             }
             Ok(Event::Key(KeyEvent { code: KeyCode::Enter, .. })) => {
-                break Some(items[idx].0.clone());
+                break Some(items[selected_index].0.clone());
             }
             Ok(Event::Key(KeyEvent { code: KeyCode::Esc, .. })) => {
                 break None;
@@ -74,7 +74,7 @@ pub fn select_from_list(
     result
 }
 
-fn draw_list(
+fn render_list(
     title: &str,
     items: &[(String, String)],
     selected: usize,

@@ -74,11 +74,11 @@ pub async fn run_intern_bench(
         .collect();
 
     if selected.is_empty() {
-        let msg = match filter {
+        let message = match filter {
             Some(f) => format!("no intern named '{f}'. run /intern-bench with no name to test all."),
             None => "no interns configured.".to_string(),
         };
-        return (msg.clone(), msg);
+        return (message.clone(), message);
     }
 
     let judge_engine = QueryEngine::new(

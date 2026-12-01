@@ -5,14 +5,14 @@ pub struct PromptHistory {
 }
 
 impl PromptHistory {
-    pub fn record(&mut self, text: &str) {
+    pub fn append(&mut self, text: &str) {
         if self.entries.last().map(String::as_str) != Some(text) {
             self.entries.push(text.to_string());
         }
         self.cursor = None;
     }
 
-    pub fn up(&mut self, current: &str) -> Option<String> {
+    pub fn select_previous(&mut self, current: &str) -> Option<String> {
         if self.entries.is_empty() {
             return None;
         }
@@ -25,7 +25,7 @@ impl PromptHistory {
         Some(self.entries[index].clone())
     }
 
-    pub fn down(&mut self) -> Option<String> {
+    pub fn select_next(&mut self) -> Option<String> {
         let next = self.cursor? + 1;
         if next >= self.entries.len() {
             self.cursor = None;
@@ -43,13 +43,13 @@ mod tests {
     #[test]
     fn test_walks_back_and_forth() {
         let mut history = PromptHistory::default();
-        history.record("one");
-        history.record("two");
-        assert_eq!(history.up("draft"), None);
-        assert_eq!(history.up("").as_deref(), Some("two"));
-        assert_eq!(history.up("two").as_deref(), Some("one"));
-        assert_eq!(history.down().as_deref(), Some("two"));
-        assert_eq!(history.down().as_deref(), Some(""));
-        assert_eq!(history.down(), None);
+        history.append("one");
+        history.append("two");
+        assert_eq!(history.select_previous("draft"), None);
+        assert_eq!(history.select_previous("").as_deref(), Some("two"));
+        assert_eq!(history.select_previous("two").as_deref(), Some("one"));
+        assert_eq!(history.select_next().as_deref(), Some("two"));
+        assert_eq!(history.select_next().as_deref(), Some(""));
+        assert_eq!(history.select_next(), None);
     }
 }

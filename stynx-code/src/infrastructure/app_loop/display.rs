@@ -32,7 +32,7 @@ pub(super) async fn export_transcript(conversation: &Conversation, cwd: &str) ->
     Ok(path.display().to_string())
 }
 
-pub(super) fn fmt_elapsed(d: std::time::Duration) -> String {
+pub(super) fn format_elapsed(d: std::time::Duration) -> String {
     let secs = d.as_secs();
     let ms = d.subsec_millis();
     if secs >= 60 {
@@ -46,7 +46,7 @@ pub(super) fn fmt_elapsed(d: std::time::Duration) -> String {
     }
 }
 
-pub(super) fn fmt_tokens(n: u64) -> String {
+pub(super) fn format_tokens(n: u64) -> String {
     if n >= 1_000_000 { format!("{:.1}M", n as f64 / 1_000_000.0) }
     else if n >= 1_000 { format!("{:.1}k", n as f64 / 1_000.0) }
     else { n.to_string() }

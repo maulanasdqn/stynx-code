@@ -39,7 +39,7 @@ pub fn show_files(pinned_files: &[String]) {
     else { println!("  {DIM}Pinned files:{RESET}"); for f in pinned_files { println!("  {DIM}  · {f}{RESET}"); } println!(); }
 }
 
-pub fn handle_add(path: &str, pinned_files: &mut Vec<String>) {
+pub fn add_pinned_file(path: &str, pinned_files: &mut Vec<String>) {
     let path = path.trim().to_string();
     if std::path::Path::new(&path).exists() {
         println!("  {DIM}✓ Added {path} to context{RESET}\n");

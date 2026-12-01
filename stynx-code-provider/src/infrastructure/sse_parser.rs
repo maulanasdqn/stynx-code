@@ -3,15 +3,15 @@ use serde_json::Value;
 
 pub fn parse_sse_block(block: &str) -> Option<(String, String)> {
     let mut event_type = String::new();
-    let mut data = String::new();
+    let mut payload = String::new();
     for line in block.lines() {
         if let Some(val) = line.strip_prefix("event: ") {
             event_type = val.to_string();
         } else if let Some(val) = line.strip_prefix("data: ") {
-            data = val.to_string();
+            payload = val.to_string();
         }
     }
-    if data.is_empty() { None } else { Some((event_type, data)) }
+    if payload.is_empty() { None } else { Some((event_type, payload)) }
 }
 
 pub fn parse_sse_event(event_type: &str, data: &str) -> Vec<StreamEvent> {
@@ -142,13 +142,13 @@ pub fn parse_sse_event(event_type: &str, data: &str) -> Vec<StreamEvent> {
         }
 
         "error" => {
-            let msg = v
+            let message = v
                 .get("error")
                 .and_then(|e| e.get("message"))
                 .and_then(|m| m.as_str())
                 .unwrap_or("unknown API error");
             vec![StreamEvent::Error {
-                message: msg.to_string(),
+                message: message.to_string(),
             }]
         }
 

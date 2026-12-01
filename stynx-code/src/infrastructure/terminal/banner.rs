@@ -2,16 +2,16 @@ use crossterm::terminal;
 
 use super::{BOLD, CYAN, DIM, RESET};
 
-pub fn term_width() -> usize {
+pub fn detect_terminal_width() -> usize {
     terminal::size().map(|(w, _)| w as usize).unwrap_or(80)
 }
 
-pub fn layout_width() -> usize {
-    term_width().saturating_sub(4).max(10)
+pub fn compute_layout_width() -> usize {
+    detect_terminal_width().saturating_sub(4).max(10)
 }
 
-pub fn print_banner(cwd: &str, model_id: &str) {
-    let w = layout_width();
+pub fn show_banner(cwd: &str, model_id: &str) {
+    let w = compute_layout_width();
 
     println!();
     println!("  {BOLD}{CYAN}◆{RESET}  {BOLD}stynx-code{RESET}  {DIM}v{}{RESET}", env!("CARGO_PKG_VERSION"));

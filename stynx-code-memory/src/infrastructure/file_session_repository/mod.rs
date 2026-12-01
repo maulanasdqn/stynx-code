@@ -12,9 +12,9 @@ pub struct FileSessionRepository {
 
 impl FileSessionRepository {
     pub fn new(cwd: &str) -> AppResult<Self> {
-        let home = stynx_code_config::home_dir()
+        let home = stynx_code_config::resolve_home_dir()
             .ok_or_else(|| AppError::Internal(anyhow::anyhow!("cannot determine home directory")))?;
-        let slug = project_slug(cwd);
+        let slug = build_project_slug(cwd);
         let project_dir = home.join(".stynx-code").join("projects").join(slug);
         Ok(Self { project_dir })
     }
@@ -27,7 +27,7 @@ impl FileSessionRepository {
     fn current_pointer(&self) -> PathBuf { self.project_dir.join("current.txt") }
     fn titles_path(&self) -> PathBuf { self.project_dir.join("titles.json") }
     fn legacy_session_path(&self) -> PathBuf { self.project_dir.join("session.json") }
-    fn session_path(&self, id: &str) -> PathBuf {
+    fn build_session_path(&self, id: &str) -> PathBuf {
         self.sessions_dir().join(format!("{id}.json"))
     }
 
@@ -36,7 +36,7 @@ impl FileSessionRepository {
             .await
             .map_err(|e| AppError::Internal(anyhow::anyhow!("mkdir failed: {e}")))?;
         let legacy = self.legacy_session_path();
-        let migrated_target = self.session_path("legacy");
+        let migrated_target = self.build_session_path("legacy");
         if fs::try_exists(&legacy).await.unwrap_or(false)
             && !fs::try_exists(&migrated_target).await.unwrap_or(false)
         {
@@ -65,7 +65,7 @@ impl FileSessionRepository {
     }
 }
 
-fn project_slug(cwd: &str) -> String {
+fn build_project_slug(cwd: &str) -> String {
     let stripped = cwd
         .trim_start_matches('/')
         .trim_start_matches(|c: char| c.is_ascii_alphabetic())
@@ -78,7 +78,7 @@ fn project_slug(cwd: &str) -> String {
         .collect()
 }
 
-fn now_id() -> String {
+fn build_session_id() -> String {
     let ms = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())

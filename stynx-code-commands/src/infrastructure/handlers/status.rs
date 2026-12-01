@@ -1,6 +1,6 @@
 use crate::domain::CommandResult;
 
-pub async fn handle_status() -> CommandResult {
+pub async fn run_status_command() -> CommandResult {
     match tokio::process::Command::new("git")
         .args(["status", "--short"])
         .output()

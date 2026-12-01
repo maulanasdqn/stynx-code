@@ -9,11 +9,11 @@ use crate::domain::ide_fs::{FileContent, FileNode, SaveResult};
 pub const READ_CAP: u64 = 5 * 1024 * 1024;
 const HIDDEN_DIRS: [&str; 3] = [".git", ".DS_Store", ".hg"];
 
-pub fn fingerprint(bytes: &[u8]) -> String {
+pub fn compute_fingerprint(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-fn looks_binary(bytes: &[u8]) -> bool {
+fn is_binary(bytes: &[u8]) -> bool {
     bytes[..bytes.len().min(8192)].contains(&0)
 }
 
@@ -27,7 +27,7 @@ pub fn list_dir(root: &WorkspaceRoot, relative: &str) -> Result<Vec<FileNode>, S
             let path = entry.path();
             Some(FileNode {
                 name: entry.file_name().to_string_lossy().to_string(),
-                path: root.relative(&path)?,
+                path: root.resolve_relative(&path)?,
                 is_dir: path.is_dir(),
             })
         })
@@ -47,8 +47,8 @@ pub fn read(root: &WorkspaceRoot, relative: &str) -> Result<FileContent, String>
         return Ok(FileContent { too_large: true, ..base });
     }
     let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
-    let fingerprint = fingerprint(&bytes);
-    if looks_binary(&bytes) {
+    let fingerprint = compute_fingerprint(&bytes);
+    if is_binary(&bytes) {
         return Ok(FileContent { binary: true, fingerprint, ..base });
     }
     match String::from_utf8(bytes) {
@@ -60,7 +60,7 @@ pub fn read(root: &WorkspaceRoot, relative: &str) -> Result<FileContent, String>
 pub fn save(root: &WorkspaceRoot, relative: &str, content: &str, expected: &str) -> Result<SaveResult, String> {
     let path = root.resolve(relative)?;
     let current = match std::fs::read(&path) {
-        Ok(bytes) => fingerprint(&bytes),
+        Ok(bytes) => compute_fingerprint(&bytes),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(error) => return Err(error.to_string()),
     };
@@ -70,11 +70,11 @@ pub fn save(root: &WorkspaceRoot, relative: &str, content: &str, expected: &str)
     if content.len() as u64 > READ_CAP {
         return Err("file too large to save from the editor (max 5 MiB)".into());
     }
-    atomic_write(&path, content.as_bytes())?;
-    Ok(SaveResult { path: relative.to_string(), fingerprint: fingerprint(content.as_bytes()), conflict: false })
+    write_atomic(&path, content.as_bytes())?;
+    Ok(SaveResult { path: relative.to_string(), fingerprint: compute_fingerprint(content.as_bytes()), conflict: false })
 }
 
-fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let parent = path.parent().ok_or("file has no parent directory")?;
     std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
@@ -96,7 +96,7 @@ pub fn create(root: &WorkspaceRoot, relative: &str, is_dir: bool) -> Result<(), 
     if is_dir {
         std::fs::create_dir_all(&path).map_err(|error| error.to_string())
     } else {
-        atomic_write(&path, b"")
+        write_atomic(&path, b"")
     }
 }
 
@@ -131,7 +131,7 @@ pub fn delete(root: &WorkspaceRoot, relative: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn setup() -> (tempfile::TempDir, WorkspaceRoot) {
+    fn create_workspace() -> (tempfile::TempDir, WorkspaceRoot) {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.txt"), "hello").unwrap();
         let root = WorkspaceRoot::new(dir.path().to_str().unwrap()).unwrap();
@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn save_detects_conflict() {
-        let (dir, root) = setup();
+        let (dir, root) = create_workspace();
         let read = read(&root, "a.txt").unwrap();
         std::fs::write(dir.path().join("a.txt"), "changed elsewhere").unwrap();
         let result = save(&root, "a.txt", "mine", &read.fingerprint).unwrap();
@@ -150,17 +150,17 @@ mod tests {
 
     #[test]
     fn test_save_writes_and_refreshes_fingerprint() {
-        let (dir, root) = setup();
+        let (dir, root) = create_workspace();
         let read = read(&root, "a.txt").unwrap();
         let result = save(&root, "a.txt", "updated", &read.fingerprint).unwrap();
         assert!(!result.conflict);
-        assert_eq!(result.fingerprint, fingerprint(b"updated"));
+        assert_eq!(result.fingerprint, compute_fingerprint(b"updated"));
         assert_eq!(std::fs::read_to_string(dir.path().join("a.txt")).unwrap(), "updated");
     }
 
     #[test]
     fn test_create_rename_delete_and_list() {
-        let (_dir, root) = setup();
+        let (_dir, root) = create_workspace();
         create(&root, "src/lib.rs", false).unwrap();
         create(&root, "docs", true).unwrap();
         rename(&root, "src/lib.rs", "src/main.rs").unwrap();
@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn test_binary_files_are_flagged() {
-        let (dir, root) = setup();
+        let (dir, root) = create_workspace();
         std::fs::write(dir.path().join("blob.bin"), [0u8, 1, 2]).unwrap();
         assert!(read(&root, "blob.bin").unwrap().binary);
     }

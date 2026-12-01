@@ -10,7 +10,7 @@ pub enum LspEvent {
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
-pub struct ServerInfo {
+pub struct ServerListing {
     pub id: String,
     pub name: String,
     pub extensions: Vec<String>,

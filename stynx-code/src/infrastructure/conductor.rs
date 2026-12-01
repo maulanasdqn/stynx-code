@@ -22,13 +22,13 @@ pub struct AgentRecord {
     pub started: Instant,
 }
 
-pub struct AgentManager {
+pub struct AgentRegistry {
     records: Mutex<HashMap<String, AgentRecord>>,
     channels: Mutex<HashMap<String, tokio::sync::oneshot::Receiver<Result<String, String>>>>,
     counter: Mutex<u64>,
 }
 
-impl AgentManager {
+impl AgentRegistry {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             records: Mutex::new(HashMap::new()),

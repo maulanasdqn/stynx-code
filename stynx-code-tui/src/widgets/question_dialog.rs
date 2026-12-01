@@ -15,11 +15,11 @@ pub struct QuestionDialog<'a> {
 }
 
 impl<'a> QuestionDialog<'a> {
-    fn lines(&self, width: usize) -> Vec<Line<'static>> {
+    fn render_lines(&self, width: usize) -> Vec<Line<'static>> {
         let qa = self.qa;
         let q = qa.current();
-        let panel = theme::BACKGROUND_PANEL();
-        let dim = Style::default().fg(theme::TEXT_MUTED()).bg(panel);
+        let panel = theme::get_background_panel();
+        let dim = Style::default().fg(theme::get_text_muted()).bg(panel);
         let mut lines = vec![Line::from("")];
 
         if qa.questions.len() > 1 {
@@ -27,9 +27,9 @@ impl<'a> QuestionDialog<'a> {
             for (i, question) in qa.questions.iter().enumerate() {
                 let mark = if qa.is_answered(i) { "✓ " } else { "" };
                 let style = if i == qa.index {
-                    Style::default().fg(theme::BACKGROUND()).bg(theme::PRIMARY()).add_modifier(Modifier::BOLD)
+                    Style::default().fg(theme::get_background()).bg(theme::get_primary()).add_modifier(Modifier::BOLD)
                 } else if qa.is_answered(i) {
-                    Style::default().fg(theme::SUCCESS()).bg(panel)
+                    Style::default().fg(theme::get_success()).bg(panel)
                 } else {
                     dim
                 };
@@ -40,7 +40,7 @@ impl<'a> QuestionDialog<'a> {
             lines.push(Line::from(""));
         }
 
-        let title = Style::default().fg(theme::TEXT()).bg(panel).add_modifier(Modifier::BOLD);
+        let title = Style::default().fg(theme::get_text()).bg(panel).add_modifier(Modifier::BOLD);
         for row in wrap_plain(&q.question, width.saturating_sub(4).max(10)) {
             lines.push(Line::from(Span::styled(format!("  {row}"), title)));
         }
@@ -66,24 +66,24 @@ impl<'a> QuestionDialog<'a> {
             };
             let number = if i < q.options.len() { format!("{}. ", i + 1) } else { "   ".to_string() };
             let label_style = if focused {
-                Style::default().fg(theme::PRIMARY()).bg(panel).add_modifier(Modifier::BOLD)
+                Style::default().fg(theme::get_primary()).bg(panel).add_modifier(Modifier::BOLD)
             } else if picked {
-                Style::default().fg(theme::TEXT()).bg(panel).add_modifier(Modifier::BOLD)
+                Style::default().fg(theme::get_text()).bg(panel).add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(theme::TEXT()).bg(panel)
+                Style::default().fg(theme::get_text()).bg(panel)
             };
-            let mark_style = if picked { Style::default().fg(theme::PRIMARY()).bg(panel) } else { dim };
+            let mark_style = if picked { Style::default().fg(theme::get_primary()).bg(panel) } else { dim };
             let mut spans = vec![
-                Span::styled(format!("  {pointer}"), Style::default().fg(theme::PRIMARY()).bg(panel)),
+                Span::styled(format!("  {pointer}"), Style::default().fg(theme::get_primary()).bg(panel)),
                 Span::styled(mark, mark_style),
                 Span::styled(number, dim),
                 Span::styled(label, label_style),
             ];
             if i == q.options.len() && (focused || picked) {
                 spans.push(Span::styled(": ", dim));
-                spans.push(Span::styled(qa.other[qa.index].clone(), Style::default().fg(theme::TEXT()).bg(panel)));
+                spans.push(Span::styled(qa.other[qa.index].clone(), Style::default().fg(theme::get_text()).bg(panel)));
                 if focused {
-                    spans.push(Span::styled("▏", Style::default().fg(theme::PRIMARY()).bg(panel)));
+                    spans.push(Span::styled("▏", Style::default().fg(theme::get_primary()).bg(panel)));
                 }
             }
             lines.push(Line::from(spans));
@@ -95,7 +95,7 @@ impl<'a> QuestionDialog<'a> {
         }
 
         lines.push(Line::from(""));
-        let key = Style::default().fg(theme::TEXT()).bg(panel);
+        let key = Style::default().fg(theme::get_text()).bg(panel);
         let mut hints = vec![
             Span::styled("  ↑↓ ", key),
             Span::styled("move  ", dim),
@@ -121,7 +121,7 @@ impl<'a> Widget for QuestionDialog<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let width = 76.min(area.width.saturating_sub(4));
         let inner_width = width.saturating_sub(2);
-        let lines = self.lines(inner_width as usize);
+        let lines = self.render_lines(inner_width as usize);
         let content_height = Paragraph::new(lines.clone()).wrap(Wrap { trim: false }).line_count(inner_width) as u16;
         let height = (content_height + 3).min(area.height.saturating_sub(2));
         let x = area.x + area.width.saturating_sub(width) / 2;
@@ -133,17 +133,17 @@ impl<'a> Widget for QuestionDialog<'a> {
         let block = Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(theme::BORDER_ACTIVE()))
-            .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+            .border_style(Style::default().fg(theme::get_border_active()))
+            .style(Style::default().bg(theme::get_background_panel()))
             .title(Span::styled(
                 format!(" {header} "),
-                Style::default().fg(theme::TEXT()).add_modifier(Modifier::BOLD),
+                Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD),
             ));
         let inner = block.inner(rect);
         block.render(rect, buf);
         Paragraph::new(lines)
             .wrap(Wrap { trim: false })
-            .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+            .style(Style::default().bg(theme::get_background_panel()))
             .render(inner, buf);
     }
 }

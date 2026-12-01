@@ -20,7 +20,7 @@ impl<'a> DelegateBar<'a> {
         Self { agents, spinner_frame }
     }
 
-    pub fn total_lines(agents: &[SubAgentState]) -> usize {
+    pub fn count_lines(agents: &[SubAgentState]) -> usize {
         agents.iter().map(|a| a.display_lines()).sum()
     }
 }
@@ -39,16 +39,16 @@ impl<'a> Widget for DelegateBar<'a> {
             lines.push(Line::from(vec![
                 Span::styled(
                     format!("{pad}{spinner} "),
-                    Style::default().fg(theme::IRIS()).add_modifier(Modifier::BOLD),
+                    Style::default().fg(theme::get_iris()).add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(
                     agent.label.clone(),
-                    Style::default().fg(theme::FOAM()).add_modifier(Modifier::BOLD),
+                    Style::default().fg(theme::get_foam()).add_modifier(Modifier::BOLD),
                 ),
                 Span::styled("  ", Style::default()),
                 Span::styled(
                     format!("step {} · {}", agent.step, &agent.current),
-                    Style::default().fg(theme::SUBTLE()),
+                    Style::default().fg(theme::get_subtle()),
                 ),
             ]));
 
@@ -60,11 +60,11 @@ impl<'a> Widget for DelegateBar<'a> {
                     Span::raw(format!("{pad}  ")),
                     Span::styled(
                         "↪ ",
-                        Style::default().fg(theme::TEXT_MUTED()).add_modifier(dim),
+                        Style::default().fg(theme::get_text_muted()).add_modifier(dim),
                     ),
                     Span::styled(
                         truncate(entry, area.width.saturating_sub(8) as usize),
-                        Style::default().fg(theme::SUBTLE()).add_modifier(Modifier::ITALIC | dim),
+                        Style::default().fg(theme::get_subtle()).add_modifier(Modifier::ITALIC | dim),
                     ),
                 ]));
             }

@@ -82,7 +82,7 @@ impl McpTab {
     }
 }
 
-fn section(title: &'static str, palette: Palette) -> gpui_kit::Div {
+fn render_section(title: &'static str, palette: Palette) -> gpui_kit::Div {
     h_flex()
         .gap_1p5()
         .px_2()
@@ -94,18 +94,18 @@ fn section(title: &'static str, palette: Palette) -> gpui_kit::Div {
         .child(title)
 }
 
-fn note(text: impl Into<SharedString>, color: gpui_kit::Hsla) -> impl IntoElement {
+fn render_note(text: impl Into<SharedString>, color: gpui_kit::Hsla) -> impl IntoElement {
     div().px_2().py_1().text_xs().text_color(color).child(text.into())
 }
 
 impl Render for McpTab {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let installed: Vec<AnyElement> =
             self.installed.iter().map(|item| self.render_installed(item, palette, cx)).collect();
         let results: Vec<AnyElement> =
             self.results.iter().map(|listing| self.render_listing(listing, palette, cx)).collect();
-        let no_results = results.is_empty() && self.searched && !self.loading && self.error.is_none();
+        let is_search_empty = results.is_empty() && self.searched && !self.loading && self.error.is_none();
         v_flex()
             .size_full()
             .child(
@@ -139,15 +139,15 @@ impl Render for McpTab {
                         )
                     })
                     .when(self.workspace.is_none(), |list| {
-                        list.child(note("Open a folder to install MCP servers.", palette.tertiary))
+                        list.child(render_note("Open a folder to install MCP servers.", palette.tertiary))
                     })
-                    .when_some(self.error.clone(), |list, error| list.child(note(error, palette.red)))
-                    .when(!installed.is_empty(), |list| list.child(section("Installed", palette)).children(installed))
-                    .child(section("Registry", palette).when(self.loading, |title| {
+                    .when_some(self.error.clone(), |list, error| list.child(render_note(error, palette.red)))
+                    .when(!installed.is_empty(), |list| list.child(render_section("Installed", palette)).children(installed))
+                    .child(render_section("Registry", palette).when(self.loading, |title| {
                         title.child(Spinner::new().xsmall().color(palette.secondary))
                     }))
                     .children(results)
-                    .when(no_results, |list| list.child(note("No servers found.", palette.tertiary)))
+                    .when(is_search_empty, |list| list.child(render_note("No servers found.", palette.tertiary)))
                     .when(self.cursor.is_some(), |list| {
                         list.child(
                             div().px_1().pt_1().child(

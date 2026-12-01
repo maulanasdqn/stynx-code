@@ -1,8 +1,8 @@
 use super::environment::{
-    legacy_deepseek_intern, legacy_mimo_intern, legacy_qwen_intern, openrouter_env_interns,
-    qwen_env_interns,
+    resolve_legacy_deepseek, resolve_legacy_mimo, resolve_legacy_qwen, resolve_openrouter_interns,
+    resolve_qwen_interns,
 };
-use super::{ResolvedIntern, default_description};
+use super::{ResolvedIntern, build_tool_description};
 
 pub fn resolve_main_intern_candidates(config: &stynx_code_config::Settings) -> Vec<stynx_code_config::InternConfig> {
     let mut out: Vec<stynx_code_config::InternConfig> = Vec::new();
@@ -40,33 +40,33 @@ pub(super) fn resolve_interns(config: &stynx_code_config::Settings) -> Vec<Resol
     }
 
     if !names.contains("deepseek") {
-        if let Some(r) = legacy_deepseek_intern() {
+        if let Some(r) = resolve_legacy_deepseek() {
             names.insert(r.name.clone());
             out.push(r);
         }
     }
 
     if !names.contains("qwen") {
-        if let Some(r) = legacy_qwen_intern() {
+        if let Some(r) = resolve_legacy_qwen() {
             names.insert(r.name.clone());
             out.push(r);
         }
     }
 
     if !names.contains("mimo") {
-        if let Some(r) = legacy_mimo_intern() {
+        if let Some(r) = resolve_legacy_mimo() {
             names.insert(r.name.clone());
             out.push(r);
         }
     }
 
-    for r in openrouter_env_interns() {
+    for r in resolve_openrouter_interns() {
         if names.insert(r.name.clone()) {
             out.push(r);
         }
     }
 
-    for r in qwen_env_interns() {
+    for r in resolve_qwen_interns() {
         if names.insert(r.name.clone()) {
             out.push(r);
         }
@@ -116,7 +116,7 @@ fn resolve_one(cfg: &stynx_code_config::InternConfig) -> Option<ResolvedIntern> 
         }
     };
 
-    let description = cfg.description.clone().unwrap_or_else(|| default_description(name, &cfg.model));
+    let description = cfg.description.clone().unwrap_or_else(|| build_tool_description(name, &cfg.model));
 
     Some(ResolvedIntern {
         name: name.to_string(),

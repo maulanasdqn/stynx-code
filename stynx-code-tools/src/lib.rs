@@ -11,7 +11,7 @@ pub use infrastructure::{
     REPLTool, ReadMcpResourceTool, ReadTool, RemoteTriggerTool, SendMessageTool, SharedQuestionBridge,
     SkillTool, SleepTool, SyntheticOutputTool, TaskCreateTool, TaskGetTool, TaskListTool,
     TaskOutputTool, TaskStopTool, TaskUpdateTool, TeamCreateTool, TeamDeleteTool, TodoReadTool,
-    TodoWriteTool, ToolSearchTool, WebFetchTool, WebSearchTool, task_manager, todo_store,
+    TodoWriteTool, ToolSearchTool, WebFetchTool, WebSearchTool, task_store, todo_store,
 };
 
 pub async fn load_mcp_tools(cwd: &str) -> Vec<std::sync::Arc<dyn stynx_code_types::Tool>> {

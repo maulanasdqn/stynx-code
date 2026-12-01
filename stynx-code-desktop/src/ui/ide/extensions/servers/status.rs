@@ -1,6 +1,6 @@
-use crate::application::env_path::login_path;
+use crate::application::env_path::detect_login_path;
 use crate::application::lsp::catalog::{SERVERS, install_dir, resolve};
-use crate::domain::ide_lsp::ServerInfo;
+use crate::domain::ide_lsp::ServerListing;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Status<'a> {
@@ -10,7 +10,7 @@ pub(super) enum Status<'a> {
     Manual(&'a str),
 }
 
-pub(super) fn status(server: &ServerInfo) -> Status<'_> {
+pub(super) fn compute_status(server: &ServerListing) -> Status<'_> {
     match &server.location {
         Some(_) if server.managed => Status::Managed,
         Some(path) => Status::Found(path),
@@ -19,21 +19,21 @@ pub(super) fn status(server: &ServerInfo) -> Status<'_> {
     }
 }
 
-pub(super) fn matches_filter(server: &ServerInfo, needle: &str) -> bool {
+pub(super) fn is_filter_match(server: &ServerListing, needle: &str) -> bool {
     needle.is_empty()
         || server.name.to_lowercase().contains(needle)
         || server.extensions.iter().any(|ext| ext.contains(needle))
 }
 
-pub(super) fn scan() -> Vec<ServerInfo> {
-    let path_var = login_path();
+pub(super) fn detect_servers() -> Vec<ServerListing> {
+    let path_var = detect_login_path();
     let managed_root = install_dir();
     SERVERS
         .iter()
         .map(|spec| {
             let location = resolve(spec, path_var).map(|(path, _)| path);
             let managed = matches!((&location, &managed_root), (Some(path), Some(root)) if path.starts_with(root));
-            ServerInfo {
+            ServerListing {
                 id: spec.id.into(),
                 name: spec.name.into(),
                 extensions: spec.extensions.iter().map(|ext| ext.to_string()).collect(),
@@ -50,8 +50,8 @@ pub(super) fn scan() -> Vec<ServerInfo> {
 mod tests {
     use super::*;
 
-    fn server(location: Option<&str>, managed: bool, installable: bool) -> ServerInfo {
-        ServerInfo {
+    fn build_listing(location: Option<&str>, managed: bool, installable: bool) -> ServerListing {
+        ServerListing {
             id: "typescript".into(),
             name: "TypeScript".into(),
             extensions: vec!["ts".into(), "tsx".into()],
@@ -64,18 +64,18 @@ mod tests {
 
     #[test]
     fn test_status_reflects_location_and_ownership() {
-        assert_eq!(status(&server(Some("/home/u/.stynx/lsp/node_modules/.bin/vtsls"), true, true)), Status::Managed);
-        assert_eq!(status(&server(Some("/usr/local/bin/vtsls"), false, true)), Status::Found("/usr/local/bin/vtsls"));
-        assert_eq!(status(&server(None, false, true)), Status::Installable);
-        assert_eq!(status(&server(None, false, false)), Status::Manual("rustup component add rust-analyzer"));
+        assert_eq!(compute_status(&build_listing(Some("/home/u/.stynx/lsp/node_modules/.bin/vtsls"), true, true)), Status::Managed);
+        assert_eq!(compute_status(&build_listing(Some("/usr/local/bin/vtsls"), false, true)), Status::Found("/usr/local/bin/vtsls"));
+        assert_eq!(compute_status(&build_listing(None, false, true)), Status::Installable);
+        assert_eq!(compute_status(&build_listing(None, false, false)), Status::Manual("rustup component add rust-analyzer"));
     }
 
     #[test]
     fn test_filter_matches_name_or_extension() {
-        let ts = server(None, false, true);
-        assert!(matches_filter(&ts, ""));
-        assert!(matches_filter(&ts, "type"));
-        assert!(matches_filter(&ts, "tsx"));
-        assert!(!matches_filter(&ts, "rust"));
+        let ts = build_listing(None, false, true);
+        assert!(is_filter_match(&ts, ""));
+        assert!(is_filter_match(&ts, "type"));
+        assert!(is_filter_match(&ts, "tsx"));
+        assert!(!is_filter_match(&ts, "rust"));
     }
 }

@@ -5,7 +5,7 @@ use ratatui::style::Color;
 
 mod palettes;
 
-pub use palettes::{catppuccin_mocha, gruvbox_dark, rose_pine, stynx, tokyo_night};
+pub use palettes::{build_catppuccin_mocha, build_gruvbox_dark, build_rose_pine, build_stynx, build_tokyo_night};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Theme {
@@ -41,16 +41,16 @@ pub struct Theme {
 }
 
 pub const THEMES: &[Theme] = &[
-    stynx(),
-    rose_pine(),
-    catppuccin_mocha(),
-    tokyo_night(),
-    gruvbox_dark(),
+    build_stynx(),
+    build_rose_pine(),
+    build_catppuccin_mocha(),
+    build_tokyo_night(),
+    build_gruvbox_dark(),
 ];
 
-static CURRENT: LazyLock<RwLock<Theme>> = LazyLock::new(|| RwLock::new(stynx()));
+static CURRENT: LazyLock<RwLock<Theme>> = LazyLock::new(|| RwLock::new(build_stynx()));
 
-pub fn current() -> Theme { *CURRENT.read().unwrap() }
+pub fn get_current() -> Theme { *CURRENT.read().unwrap() }
 
 pub fn set_theme(id: &str) -> bool {
     for t in THEMES {
@@ -62,33 +62,33 @@ pub fn set_theme(id: &str) -> bool {
     false
 }
 
-#[allow(non_snake_case)] pub fn BASE()    -> Color { current().base }
-#[allow(non_snake_case)] pub fn SURFACE() -> Color { current().surface }
-#[allow(non_snake_case)] pub fn OVERLAY() -> Color { current().overlay }
-#[allow(non_snake_case)] pub fn MUTED()   -> Color { current().muted }
-#[allow(non_snake_case)] pub fn SUBTLE()  -> Color { current().subtle }
-#[allow(non_snake_case)] pub fn TEXT()    -> Color { current().text }
-#[allow(non_snake_case)] pub fn LOVE()    -> Color { current().love }
-#[allow(non_snake_case)] pub fn GOLD()    -> Color { current().gold }
-#[allow(non_snake_case)] pub fn ROSE()    -> Color { current().rose }
-#[allow(non_snake_case)] pub fn PINE()    -> Color { current().pine }
-#[allow(non_snake_case)] pub fn FOAM()    -> Color { current().foam }
-#[allow(non_snake_case)] pub fn IRIS()    -> Color { current().iris }
-#[allow(non_snake_case)] pub fn HL_MED()  -> Color { current().hl_med }
-#[allow(non_snake_case)] pub fn HL_HIGH() -> Color { current().hl_high }
+#[allow(non_snake_case)] pub fn get_base()    -> Color { get_current().base }
+#[allow(non_snake_case)] pub fn get_surface() -> Color { get_current().surface }
+#[allow(non_snake_case)] pub fn get_overlay() -> Color { get_current().overlay }
+#[allow(non_snake_case)] pub fn get_muted()   -> Color { get_current().muted }
+#[allow(non_snake_case)] pub fn get_subtle()  -> Color { get_current().subtle }
+#[allow(non_snake_case)] pub fn get_text()    -> Color { get_current().text }
+#[allow(non_snake_case)] pub fn get_love()    -> Color { get_current().love }
+#[allow(non_snake_case)] pub fn get_gold()    -> Color { get_current().gold }
+#[allow(non_snake_case)] pub fn get_rose()    -> Color { get_current().rose }
+#[allow(non_snake_case)] pub fn get_pine()    -> Color { get_current().pine }
+#[allow(non_snake_case)] pub fn get_foam()    -> Color { get_current().foam }
+#[allow(non_snake_case)] pub fn get_iris()    -> Color { get_current().iris }
+#[allow(non_snake_case)] pub fn get_highlight_medium()  -> Color { get_current().hl_med }
+#[allow(non_snake_case)] pub fn get_highlight_high() -> Color { get_current().hl_high }
 
-#[allow(non_snake_case)] pub fn BACKGROUND()         -> Color { current().background }
-#[allow(non_snake_case)] pub fn BACKGROUND_PANEL()   -> Color { current().background_panel }
-#[allow(non_snake_case)] pub fn BACKGROUND_ELEMENT() -> Color { current().background_element }
-#[allow(non_snake_case)] pub fn BACKGROUND_MENU()    -> Color { current().background_menu }
-#[allow(non_snake_case)] pub fn TEXT_MUTED()         -> Color { current().text_muted }
-#[allow(non_snake_case)] pub fn BORDER()             -> Color { current().border }
-#[allow(non_snake_case)] pub fn BORDER_ACTIVE()      -> Color { current().border_active }
-#[allow(non_snake_case)] pub fn PRIMARY()            -> Color { current().primary }
-#[allow(non_snake_case)] pub fn ACCENT()             -> Color { current().accent }
-#[allow(non_snake_case)] pub fn SUCCESS()            -> Color { current().success }
-#[allow(non_snake_case)] pub fn WARNING()            -> Color { current().warning }
-#[allow(non_snake_case)] pub fn ERROR()              -> Color { current().error }
+#[allow(non_snake_case)] pub fn get_background()         -> Color { get_current().background }
+#[allow(non_snake_case)] pub fn get_background_panel()   -> Color { get_current().background_panel }
+#[allow(non_snake_case)] pub fn get_background_element() -> Color { get_current().background_element }
+#[allow(non_snake_case)] pub fn get_background_menu()    -> Color { get_current().background_menu }
+#[allow(non_snake_case)] pub fn get_text_muted()         -> Color { get_current().text_muted }
+#[allow(non_snake_case)] pub fn get_border()             -> Color { get_current().border }
+#[allow(non_snake_case)] pub fn get_border_active()      -> Color { get_current().border_active }
+#[allow(non_snake_case)] pub fn get_primary()            -> Color { get_current().primary }
+#[allow(non_snake_case)] pub fn get_accent()             -> Color { get_current().accent }
+#[allow(non_snake_case)] pub fn get_success()            -> Color { get_current().success }
+#[allow(non_snake_case)] pub fn get_warning()            -> Color { get_current().warning }
+#[allow(non_snake_case)] pub fn get_error()              -> Color { get_current().error }
 
 pub fn blend(fg: Color, bg: Color, amount: f32) -> Color {
     match (fg, bg) {

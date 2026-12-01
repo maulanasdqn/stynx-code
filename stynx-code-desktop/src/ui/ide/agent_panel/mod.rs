@@ -12,12 +12,12 @@ use gpui_kit::{
 
 use crate::state::app_state::AppState;
 use crate::state::chat::ChatState;
-use crate::state::ide::{IdeState, build_context, name_of};
+use crate::state::ide::{IdeState, build_context, extract_name};
 use crate::ui::TooltipText as _;
 use crate::ui::chat::ChatView;
 use crate::ui::chat::composer::AgentHooks;
 use crate::ui::theme;
-use empty_state::agent_empty;
+use empty_state::render_agent_empty;
 
 pub struct AgentPanel {
     app: Entity<AppState>,
@@ -39,11 +39,11 @@ impl AgentPanel {
         let hooks = {
             let (context_ide, chip_ide, placeholder_ide) = (ide.clone(), ide.clone(), ide.clone());
             AgentHooks {
-                context: Rc::new(move |cx| context_ide.read(cx).agent_context(cx)),
-                above: Rc::new(move |_, cx| context_chip(&chip_ide, cx)),
+                context: Rc::new(move |cx| context_ide.read(cx).build_agent_context(cx)),
+                above: Rc::new(move |_, cx| render_context_chip(&chip_ide, cx)),
                 placeholder: Rc::new(move |cx| {
-                    match placeholder_ide.read(cx).editor_context(cx) {
-                        Some(context) => format!("Ask Stynx about {}…", name_of(&context.path)).into(),
+                    match placeholder_ide.read(cx).build_editor_context(cx) {
+                        Some(context) => format!("Ask Stynx about {}…", extract_name(&context.path)).into(),
                         None => "Ask Stynx anything about this project…".into(),
                     }
                 }),
@@ -55,7 +55,7 @@ impl AgentPanel {
             let ide = ide.clone();
             let panel_chat = chat.clone();
             chat_view.update(cx, |view, _| {
-                view.set_agent_empty(Box::new(move |_, cx| agent_empty(&ide, &panel_chat, cx)));
+                view.set_agent_empty(Box::new(move |_, cx| render_agent_empty(&ide, &panel_chat, cx)));
             });
         }
 
@@ -88,10 +88,10 @@ fn ask(ide: &Entity<IdeState>, chat: &Entity<ChatState>, prompt: Option<String>,
     });
 }
 
-fn context_chip(ide: &Entity<IdeState>, cx: &mut App) -> AnyElement {
-    let palette = *theme::palette(cx);
+fn render_context_chip(ide: &Entity<IdeState>, cx: &mut App) -> AnyElement {
+    let palette = *theme::get_palette(cx);
     let state = ide.read(cx);
-    let Some(context) = state.editor_context(cx) else { return div().into_any_element() };
+    let Some(context) = state.build_editor_context(cx) else { return div().into_any_element() };
     let built = build_context(&context);
     let has_selection = !context.text.trim().is_empty();
     let included = state.include_context();
@@ -109,7 +109,7 @@ fn context_chip(ide: &Entity<IdeState>, cx: &mut App) -> AnyElement {
     let chip = if included {
         chip.bg(palette.accent_soft)
             .text_color(palette.accent)
-            .tooltip_text(format!("Stynx will see this {}", if has_selection { "selection" } else { "file" }))
+            .with_tooltip(format!("Stynx will see this {}", if has_selection { "selection" } else { "file" }))
             .child(Icon::new(if has_selection { IconName::TextCursor } else { IconName::FileText }).xsmall())
             .child(div().truncate().font_family(cx.theme().mono_font_family.clone()).child(built.label))
             .child(Icon::new(IconName::X).xsmall())
@@ -125,7 +125,7 @@ fn context_chip(ide: &Entity<IdeState>, cx: &mut App) -> AnyElement {
 
 impl Render for AgentPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         v_flex()
             .size_full()
             .rounded(px(14.))
@@ -133,7 +133,7 @@ impl Render for AgentPanel {
             .border_1()
             .border_color(palette.agent_edge)
             .overflow_hidden()
-            .child(self.header(palette, cx))
+            .child(self.render_header(palette, cx))
             .child(div().flex_1().min_h_0().flex().child(self.chat_view.clone()))
     }
 }

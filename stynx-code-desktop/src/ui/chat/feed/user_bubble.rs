@@ -8,7 +8,7 @@ use gpui_kit::{
 
 use crate::ui::theme::Palette;
 
-pub(super) fn user_bubble(
+pub(super) fn render_user_bubble(
     id: u64,
     text: &str,
     images: &[crate::state::chat::Attachment],

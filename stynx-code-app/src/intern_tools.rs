@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
 use stynx_code_errors::{AppError, AppResult};
-use stynx_code_types::{PermissionLevel, SearchReadInfo, Tool};
+use stynx_code_types::{PermissionLevel, SearchReadFlags, Tool};
 use serde_json::{Value, json};
 
-use crate::intern_manager::{InternManager, InternStatus};
+use crate::intern_registry::{InternRegistry, InternStatus};
 
 pub struct InternStatusTool {
-    manager: Arc<InternManager>,
+    intern_registry: Arc<InternRegistry>,
 }
 
 impl InternStatusTool {
-    pub fn new(manager: Arc<InternManager>) -> Self { Self { manager } }
+    pub fn new(intern_registry: Arc<InternRegistry>) -> Self { Self { intern_registry } }
 }
 
 #[async_trait::async_trait]
@@ -33,13 +33,13 @@ impl Tool for InternStatusTool {
     fn permission_level(&self) -> PermissionLevel { PermissionLevel::ReadOnly }
     fn is_read_only(&self, _input: &Value) -> bool { true }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
-    fn is_search_or_read_command(&self, _input: &Value) -> SearchReadInfo {
-        SearchReadInfo { is_search: false, is_read: false, is_list: true }
+    fn get_search_read_flags(&self, _input: &Value) -> SearchReadFlags {
+        SearchReadFlags { is_search: false, is_read: false, is_list: true }
     }
 
     async fn run(&self, input: Value) -> AppResult<String> {
         if let Some(handle) = input.get("handle").and_then(|v| v.as_str()) {
-            let snap = self.manager.status_snapshot(handle)
+            let snap = self.intern_registry.find_record(handle)
                 .ok_or_else(|| AppError::Tool(format!("intern '{handle}' not found")))?;
             let status = match &snap.status {
                 InternStatus::Running => "running".to_string(),
@@ -57,16 +57,16 @@ impl Tool for InternStatusTool {
                 "last_action": snap.last_action,
             }).to_string())
         } else {
-            let snaps = self.manager.snapshot();
+            let snaps = self.intern_registry.snapshot();
             Ok(serde_json::to_string(&snaps).unwrap_or_else(|_| "[]".into()))
         }
     }
 }
 
-pub struct InternKillTool { manager: Arc<InternManager> }
+pub struct InternKillTool { intern_registry: Arc<InternRegistry> }
 
 impl InternKillTool {
-    pub fn new(manager: Arc<InternManager>) -> Self { Self { manager } }
+    pub fn new(intern_registry: Arc<InternRegistry>) -> Self { Self { intern_registry } }
 }
 
 #[async_trait::async_trait]
@@ -88,7 +88,7 @@ impl Tool for InternKillTool {
     async fn run(&self, input: Value) -> AppResult<String> {
         let handle = input.get("handle").and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Tool("intern_kill: 'handle' is required".into()))?;
-        let killed = self.manager.kill(handle);
+        let killed = self.intern_registry.stop(handle);
         if killed {
             Ok(json!({"handle": handle, "status": "killed"}).to_string())
         } else {
@@ -97,10 +97,10 @@ impl Tool for InternKillTool {
     }
 }
 
-pub struct InternWaitTool { manager: Arc<InternManager> }
+pub struct InternWaitTool { intern_registry: Arc<InternRegistry> }
 
 impl InternWaitTool {
-    pub fn new(manager: Arc<InternManager>) -> Self { Self { manager } }
+    pub fn new(intern_registry: Arc<InternRegistry>) -> Self { Self { intern_registry } }
 }
 
 #[async_trait::async_trait]
@@ -131,7 +131,7 @@ impl Tool for InternWaitTool {
         let max_wait_secs = input.get("max_wait_secs")
             .and_then(|v| v.as_u64())
             .unwrap_or(300);
-        match self.manager.wait_for(&handle, max_wait_secs).await {
+        match self.intern_registry.wait_for(&handle, max_wait_secs).await {
             Ok(output) => Ok(json!({"handle": handle, "status": "completed", "output": output}).to_string()),
             Err(e) if e.starts_with("wait timed out") => {
                 Ok(json!({

@@ -28,18 +28,18 @@ fn sanitize_tool_calls(messages: Vec<Value>) -> Vec<Value> {
     let mut i = 0;
 
     while i < messages.len() {
-        let msg = &messages[i];
-        let role = msg.get("role");
+        let message = &messages[i];
+        let role = message.get("role");
 
         if role == Some(&tool_role) {
             i += 1;
             continue;
         }
 
-        result.push(msg.clone());
+        result.push(message.clone());
 
         let calls = if role == Some(&assistant_role) {
-            msg.get("tool_calls").and_then(Value::as_array)
+            message.get("tool_calls").and_then(Value::as_array)
         } else {
             None
         };
@@ -139,15 +139,15 @@ fn push_assistant(msg: &Message, out: &mut Vec<Value>) {
     } else {
         Value::String(text_parts.join("\n"))
     };
-    let mut obj = serde_json::Map::new();
-    obj.insert("role".into(), json!("assistant"));
-    obj.insert("content".into(), content);
+    let mut assistant_json = serde_json::Map::new();
+    assistant_json.insert("role".into(), json!("assistant"));
+    assistant_json.insert("content".into(), content);
 
     if !reasoning_parts.is_empty() {
-        obj.insert("reasoning_content".into(), Value::String(reasoning_parts.join("\n")));
+        assistant_json.insert("reasoning_content".into(), Value::String(reasoning_parts.join("\n")));
     }
     if !tool_calls.is_empty() {
-        obj.insert("tool_calls".into(), Value::Array(tool_calls));
+        assistant_json.insert("tool_calls".into(), Value::Array(tool_calls));
     }
-    out.push(Value::Object(obj));
+    out.push(Value::Object(assistant_json));
 }

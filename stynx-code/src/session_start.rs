@@ -4,8 +4,8 @@ use stynx_code_memory::{FileSessionRepository, SessionRepository};
 use stynx_code_errors::AppError;
 use stynx_code_types::Conversation;
 
-use crate::infrastructure::app_display::print_session_history;
-use crate::infrastructure::terminal::{DIM, RESET, prompt_resume};
+use crate::infrastructure::app_display::show_session_history;
+use crate::infrastructure::terminal::{DIM, RESET, ask_resume};
 
 pub(crate) fn open_session_repo(cwd: &str) -> Arc<dyn SessionRepository> {
     match FileSessionRepository::new(cwd) {
@@ -23,11 +23,11 @@ pub(crate) async fn load_startup_conversation(
 ) -> Conversation {
     match stynx_code_memory::load_session(session_repo).await {
         Ok(Some(prev)) if !prev.messages.is_empty() => {
-            if prompt_resume() {
+            if ask_resume() {
                 let mut c = prev;
                 if c.system.is_none() { c.system = Some(system_prompt.to_string()); }
                 println!("  {DIM}↻ Session resumed ({} messages){RESET}\n", c.messages.len());
-                print_session_history(&c.messages);
+                show_session_history(&c.messages);
                 c
             } else {
                 start_fresh_session(session_repo).await;

@@ -23,25 +23,25 @@ pub(crate) fn resolve_main_provider(cli: &Cli, config: &Settings, has_credential
         );
         std::process::exit(1);
     }
-    let resolved_idx = crate::infrastructure::main_provider_picker::resolve_choice(
+    let resolved_index = crate::infrastructure::main_provider_picker::resolve_choice(
         cli.provider.as_deref(),
         config,
         &candidates,
     );
-    let pick_idx = match resolved_idx {
+    let picked_index = match resolved_index {
         Some(i) => i,
         None => read_provider_choice(&candidates),
     };
-    candidates.swap_remove(pick_idx)
+    candidates.swap_remove(picked_index)
 }
 
 fn read_provider_choice(candidates: &[MainProviderChoice]) -> usize {
-    let idx = crate::infrastructure::main_provider_picker::prompt_pick(candidates).unwrap_or(0);
-    let label = &candidates[idx].label;
-    if let Err(e) = crate::infrastructure::main_provider_picker::persist_choice(label) {
+    let index = crate::infrastructure::main_provider_picker::ask_choice(candidates).unwrap_or(0);
+    let label = &candidates[index].label;
+    if let Err(e) = crate::infrastructure::main_provider_picker::save_choice(label) {
         tracing::warn!("could not persist main_provider choice: {e}");
     }
-    idx
+    index
 }
 
 pub(crate) fn build_main_provider(

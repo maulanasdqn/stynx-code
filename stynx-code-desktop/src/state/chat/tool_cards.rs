@@ -1,6 +1,6 @@
 use gpui_kit::Context;
 
-use crate::state::tool_title::{input_field, title_for};
+use crate::state::tool_title::{extract_field, format_title};
 
 use super::{ChatState, FeedItem, FeedKind};
 
@@ -45,7 +45,7 @@ impl ChatState {
         });
     }
 
-    pub(super) fn accumulate_tool_input(&mut self, chunk: &str) {
+    pub(super) fn append_tool_input(&mut self, chunk: &str) {
         if self.current_tool_id.is_empty() {
             return;
         }
@@ -60,13 +60,13 @@ impl ChatState {
             return;
         };
         if tool.name == "message_workspace" {
-            if let Some(target) = input_field(&buffer, &["target"]) {
+            if let Some(target) = extract_field(&buffer, &["target"]) {
                 tool.title = target;
             }
-            if let Some(task) = input_field(&buffer, &["task"]) {
+            if let Some(task) = extract_field(&buffer, &["task"]) {
                 tool.subtitle = Some(task);
             }
-        } else if let Some(title) = title_for(&tool.name, &buffer) {
+        } else if let Some(title) = format_title(&tool.name, &buffer) {
             tool.title = title;
         }
     }
@@ -100,7 +100,7 @@ impl ChatState {
             && let Some(tool_id) = completed
         {
             let input = self.tool_inputs.get(&tool_id).cloned().unwrap_or_default();
-            self.record_file_change(name, &input, cx);
+            self.add_file_change(name, &input, cx);
         }
         self.stream_kind = None;
     }
@@ -121,7 +121,7 @@ pub(super) fn apply_badge(tool: &mut ToolCard, output: &str) {
     }
 }
 
-pub(super) fn tail(text: &mut String, max_chars: usize) {
+pub(super) fn truncate_front(text: &mut String, max_chars: usize) {
     let count = text.chars().count();
     if count > max_chars {
         let cut = text.char_indices().nth(count - max_chars).map(|(at, _)| at).unwrap_or(0);
@@ -136,7 +136,7 @@ mod tests {
     #[test]
     fn test_tail_keeps_the_last_characters() {
         let mut text = "abcdef".to_string();
-        tail(&mut text, 3);
+        truncate_front(&mut text, 3);
         assert_eq!(text, "def");
     }
 

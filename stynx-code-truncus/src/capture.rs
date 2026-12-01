@@ -2,9 +2,9 @@ use stynx_code_types::{ContentBlock, Conversation};
 
 use crate::client::ApiClient;
 use crate::config::Config;
-use crate::dto::{IngestRequest, Msg};
-use crate::project::project_from_cwd;
-use crate::util::{machine, now_ms, truncate};
+use crate::dto::{IngestRequest, IngestMessage};
+use crate::project::extract_project_name;
+use crate::util::{detect_machine_name, get_unix_time_ms, truncate};
 
 const DEFAULT_INTERVAL_SECS: u64 = 300;
 
@@ -16,21 +16,21 @@ pub async fn capture(session_id: Option<&str>, cwd: &str, conversation: &Convers
         Some(s) if !s.trim().is_empty() => s.to_string(),
         _ => return,
     };
-    let messages = conversation_to_msgs(conversation);
+    let messages = to_ingest_messages(conversation);
     if messages.is_empty() {
         return;
     }
-    if !force && !due(&session_id) {
+    if !force && !is_capture_due(&session_id) {
         return;
     }
 
-    let now = now_ms();
+    let now = get_unix_time_ms();
     let started_at = session_id.parse::<i64>().ok().unwrap_or(now);
     let request = IngestRequest {
         session_id: session_id.clone(),
-        project: project_from_cwd(cwd),
+        project: extract_project_name(cwd),
         cwd: cwd.to_string(),
-        machine: machine(),
+        machine: detect_machine_name(),
         started_at,
         ended_at: now,
         messages,
@@ -39,13 +39,13 @@ pub async fn capture(session_id: Option<&str>, cwd: &str, conversation: &Convers
     match ApiClient::new(&cfg).ingest(&request).await {
         Ok(resp) => {
             tracing::debug!("truncus captured session {} ({})", resp.id, resp.status);
-            mark(&session_id);
+            save_capture_state(&session_id);
         }
         Err(e) => tracing::warn!("truncus capture failed: {e}"),
     }
 }
 
-fn conversation_to_msgs(conversation: &Conversation) -> Vec<Msg> {
+fn to_ingest_messages(conversation: &Conversation) -> Vec<IngestMessage> {
     conversation
         .messages
         .iter()
@@ -69,7 +69,7 @@ fn conversation_to_msgs(conversation: &Conversation) -> Vec<Msg> {
             if text.trim().is_empty() {
                 None
             } else {
-                Some(Msg {
+                Some(IngestMessage {
                     role: message.role.to_string(),
                     text,
                 })
@@ -78,14 +78,14 @@ fn conversation_to_msgs(conversation: &Conversation) -> Vec<Msg> {
         .collect()
 }
 
-fn interval_secs() -> u64 {
+fn get_interval_secs() -> u64 {
     std::env::var("TRUNCUS_CAPTURE_INTERVAL_SECS")
         .ok()
         .and_then(|raw| raw.parse().ok())
         .unwrap_or(DEFAULT_INTERVAL_SECS)
 }
 
-fn state_path(session_id: &str) -> std::path::PathBuf {
+fn build_state_path(session_id: &str) -> std::path::PathBuf {
     let safe: String = session_id
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
@@ -93,25 +93,25 @@ fn state_path(session_id: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("stynx-truncus-capture-{safe}"))
 }
 
-fn due(session_id: &str) -> bool {
-    std::fs::metadata(state_path(session_id))
+fn is_capture_due(session_id: &str) -> bool {
+    std::fs::metadata(build_state_path(session_id))
         .and_then(|meta| meta.modified())
         .map(|modified| {
             modified
                 .elapsed()
-                .map(|age| age.as_secs() >= interval_secs())
+                .map(|age| age.as_secs() >= get_interval_secs())
                 .unwrap_or(true)
         })
         .unwrap_or(true)
 }
 
-fn mark(session_id: &str) {
-    let _ = std::fs::write(state_path(session_id), b"");
+fn save_capture_state(session_id: &str) {
+    let _ = std::fs::write(build_state_path(session_id), b"");
 }
 
 #[cfg(test)]
 mod tests {
-    use super::conversation_to_msgs;
+    use super::to_ingest_messages;
     use serde_json::json;
     use stynx_code_types::{ContentBlock, Conversation, Message, Role};
 
@@ -120,7 +120,7 @@ mod tests {
         let conv = Conversation {
             system: Some("sys".into()),
             messages: vec![
-                Message::user("fix the bug"),
+                Message::new_user("fix the bug"),
                 Message {
                     role: Role::Assistant,
                     content: vec![
@@ -144,14 +144,14 @@ mod tests {
             ],
         };
 
-        let msgs = conversation_to_msgs(&conv);
-        assert_eq!(msgs.len(), 3);
-        assert_eq!(msgs[0].role, "user");
-        assert_eq!(msgs[0].text, "fix the bug");
-        assert!(!msgs[1].text.contains("secret reasoning"));
-        assert!(msgs[1].text.contains("on it"));
-        assert!(msgs[1].text.contains("[tool: bash]"));
-        assert!(msgs[2].text.contains("[tool result]"));
+        let messages = to_ingest_messages(&conv);
+        assert_eq!(messages.len(), 3);
+        assert_eq!(messages[0].role, "user");
+        assert_eq!(messages[0].text, "fix the bug");
+        assert!(!messages[1].text.contains("secret reasoning"));
+        assert!(messages[1].text.contains("on it"));
+        assert!(messages[1].text.contains("[tool: bash]"));
+        assert!(messages[2].text.contains("[tool result]"));
     }
 
     #[test]
@@ -163,6 +163,6 @@ mod tests {
                 content: vec![ContentBlock::Thinking { thinking: "only thinking".into() }],
             }],
         };
-        assert!(conversation_to_msgs(&conv).is_empty());
+        assert!(to_ingest_messages(&conv).is_empty());
     }
 }

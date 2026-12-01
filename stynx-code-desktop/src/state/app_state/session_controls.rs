@@ -1,6 +1,6 @@
 use gpui_kit::Context;
 
-use crate::application::session::current_interns;
+use crate::application::session::list_interns;
 use crate::runtime;
 
 use super::{AppState, ModeChoice};
@@ -39,7 +39,7 @@ impl AppState {
         cx.notify();
     }
 
-    pub fn mode_changed_by_engine(&mut self, mode: &str, cx: &mut Context<Self>) {
+    pub fn on_mode_changed(&mut self, mode: &str, cx: &mut Context<Self>) {
         let mode = match mode {
             "Plan" => ModeChoice::Plan,
             "Bypass" => ModeChoice::Bypass,
@@ -65,7 +65,7 @@ impl AppState {
         }
         let Some(session) = &self.session else { return };
         let id = session.set_model(model);
-        if let Some(info) = &mut self.info {
+        if let Some(info) = &mut self.session_settings {
             info.model_id = id;
         }
         cx.notify();
@@ -77,10 +77,10 @@ impl AppState {
             return;
         }
         cx.spawn(async move |this, cx| {
-            let saved = runtime::blocking(move || {
+            let saved = runtime::run_blocking(move || {
                 stynx_code_app::save_provider_key(&env_name, &value)
                     .map_err(|error| error.to_string())?;
-                Ok(current_interns())
+                Ok(list_interns())
             })
             .await;
             this.update(cx, |app, cx| match saved {
@@ -96,7 +96,7 @@ impl AppState {
     }
 
     pub fn refresh_interns(&mut self, cx: &mut Context<Self>) {
-        self.interns = current_interns();
+        self.interns = list_interns();
         cx.notify();
     }
 }

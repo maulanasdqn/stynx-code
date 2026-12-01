@@ -14,7 +14,7 @@ use gpui_kit::{
 use crate::application::mcp::config;
 use crate::domain::ide_mcp::{McpInput, McpListing, McpPlan};
 use crate::runtime;
-use entry::{build_entry, missing_inputs};
+use entry::{build_mcp_entry, list_missing_inputs};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Scope {
@@ -98,7 +98,7 @@ impl McpInstallForm {
         }
     }
 
-    fn values(&self, cx: &App) -> HashMap<String, String> {
+    fn build_values(&self, cx: &App) -> HashMap<String, String> {
         self.fields
             .iter()
             .map(|field| (field.input.key.clone(), field.state.read(cx).value().to_string()))
@@ -106,19 +106,19 @@ impl McpInstallForm {
     }
 
     fn install(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let values = self.values(cx);
+        let values = self.build_values(cx);
         let name = self.name.read(cx).value().trim().to_string();
-        if self.busy || name.is_empty() || !missing_inputs(&self.plan, &values).is_empty() {
+        if self.busy || name.is_empty() || !list_missing_inputs(&self.plan, &values).is_empty() {
             return;
         }
-        let entry = build_entry(&self.plan, &values);
+        let entry = build_mcp_entry(&self.plan, &values);
         let scope = self.scope;
         let workspace = self.workspace.clone();
         self.busy = true;
         self.error = None;
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
-            let result = runtime::blocking(move || config::install(scope.id(), &workspace, &name, &entry)).await;
+            let result = runtime::run_blocking(move || config::install(scope.id(), &workspace, &name, &entry)).await;
             this.update_in(cx, |form, window, cx| {
                 form.busy = false;
                 match result {

@@ -6,8 +6,8 @@ pub struct PkceChallenge {
     pub code_challenge: String,
 }
 
-pub fn generate_pkce() -> PkceChallenge {
-    let verifier_bytes = generate_random_bytes();
+pub fn build_pkce_challenge() -> PkceChallenge {
+    let verifier_bytes = build_random_bytes();
     let code_verifier = URL_SAFE_NO_PAD.encode(&verifier_bytes);
 
     let mut hasher = Sha256::new();
@@ -21,7 +21,7 @@ pub fn generate_pkce() -> PkceChallenge {
     }
 }
 
-fn generate_random_bytes() -> [u8; 32] {
+fn build_random_bytes() -> [u8; 32] {
     let mut bytes = [0u8; 32];
     getrandom::getrandom(&mut bytes)
         .expect("OS CSPRNG unavailable — cannot generate PKCE verifier safely");

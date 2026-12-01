@@ -36,7 +36,7 @@ impl TerminalElement {
             move |event: &MouseDownEvent, phase, window, cx| {
                 if phase == DispatchPhase::Bubble && hitbox.is_hovered(window) {
                     focus.focus(window, cx);
-                    view.update(cx, |view, cx| view.mouse_down(event, &grid, cx));
+                    view.update(cx, |view, cx| view.on_mouse_down(event, &grid, cx));
                     cx.stop_propagation();
                 }
             }
@@ -46,7 +46,7 @@ impl TerminalElement {
             move |event: &MouseMoveEvent, phase, window, cx| {
                 if phase == DispatchPhase::Bubble {
                     let hovered = hitbox.is_hovered(window);
-                    view.update(cx, |view, cx| view.mouse_move(event, &grid, hovered, cx));
+                    view.update(cx, |view, cx| view.on_mouse_move(event, &grid, hovered, cx));
                 }
             }
         });
@@ -55,7 +55,7 @@ impl TerminalElement {
             move |event: &MouseUpEvent, phase, window, cx| {
                 if phase == DispatchPhase::Bubble {
                     let hovered = hitbox.is_hovered(window);
-                    view.update(cx, |view, cx| view.mouse_up(event, &grid, hovered, cx));
+                    view.update(cx, |view, cx| view.on_mouse_up(event, &grid, hovered, cx));
                 }
             }
         });
@@ -93,6 +93,7 @@ impl Element for TerminalElement {
         None
     }
 
+    // ste-ignore: C3.1
     fn request_layout(
         &mut self,
         _: Option<&GlobalElementId>,
@@ -106,6 +107,7 @@ impl Element for TerminalElement {
         (window.request_layout(style, [], cx), ())
     }
 
+    // ste-ignore: C3.1
     fn prepaint(
         &mut self,
         _: Option<&GlobalElementId>,
@@ -116,27 +118,27 @@ impl Element for TerminalElement {
         cx: &mut App,
     ) -> Self::PrepaintState {
         let typeface = Typeface::new(window, cx);
-        let colors = TerminalColors::for_appearance(theme::palette(cx).dark);
-        let grid = GridGeometry::fit(bounds, typeface.cell);
+        let colors = TerminalColors::from_appearance(theme::get_palette(cx).dark);
+        let grid = GridGeometry::from_bounds(bounds, typeface.cell);
         self.view.update(cx, |view, _| view.set_geometry(grid.size, grid.cell));
 
         let focused = self.focus.is_focused(window);
         let term = self.view.read(cx).term();
-        let cells = Cells::collect(term, colors);
+        let cells = Cells::from_term(term, colors);
         let cursor = CursorLayout::new(term, colors, &grid, focused, &typeface, window);
         let rects = cells
             .backgrounds
             .0
             .into_iter()
             .chain(cells.selection.0)
-            .map(|span| (grid.cell_bounds(span.line, span.column, span.columns), span.color))
+            .map(|span| (grid.compute_cell_bounds(span.line, span.column, span.columns), span.color))
             .collect();
         let lines = cells
             .text
             .0
             .into_iter()
             .map(|batch| {
-                let origin = grid.cell_bounds(batch.line, batch.column, batch.columns).origin;
+                let origin = grid.compute_cell_bounds(batch.line, batch.column, batch.columns).origin;
                 (origin, typeface.shape(batch.text.trim_end_matches(' ').to_string(), &batch.style, window))
             })
             .collect();

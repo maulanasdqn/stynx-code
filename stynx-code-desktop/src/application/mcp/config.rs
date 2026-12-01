@@ -4,7 +4,7 @@ use serde_json::{Map, Value};
 
 use crate::domain::ide_mcp::{McpEntry, McpInstalled};
 
-pub fn config_path(scope: &str, workspace: &Path) -> Result<PathBuf, String> {
+pub fn resolve_config_path(scope: &str, workspace: &Path) -> Result<PathBuf, String> {
     match scope {
         "workspace" => Ok(workspace.join(".mcp.json")),
         "user" => std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".claude").join("mcp.json")).ok_or("no home directory".into()),
@@ -32,10 +32,10 @@ fn write(path: &Path, map: Map<String, Value>) -> Result<(), String> {
     std::fs::write(path, text + "\n").map_err(|e| e.to_string())
 }
 
-pub fn installed(workspace: &Path) -> Vec<McpInstalled> {
+pub fn load_installed(workspace: &Path) -> Vec<McpInstalled> {
     let mut out = Vec::new();
     for scope in ["workspace", "user"] {
-        let Ok(path) = config_path(scope, workspace) else { continue };
+        let Ok(path) = resolve_config_path(scope, workspace) else { continue };
         let Ok(map) = read(&path) else { continue };
         for (name, value) in map.get("mcpServers").and_then(Value::as_object).cloned().unwrap_or_default() {
             if let Ok(entry) = serde_json::from_value::<McpEntry>(value) {
@@ -50,7 +50,7 @@ pub fn install(scope: &str, workspace: &Path, name: &str, entry: &McpEntry) -> R
     if name.trim().is_empty() || entry.command.trim().is_empty() {
         return Err("server name and command are required".into());
     }
-    let path = config_path(scope, workspace)?;
+    let path = resolve_config_path(scope, workspace)?;
     let mut map = read(&path)?;
     let servers = map.entry("mcpServers").or_insert_with(|| Value::Object(Map::new()));
     let servers = servers.as_object_mut().ok_or("mcpServers is not an object")?;
@@ -59,7 +59,7 @@ pub fn install(scope: &str, workspace: &Path, name: &str, entry: &McpEntry) -> R
 }
 
 pub fn uninstall(scope: &str, workspace: &Path, name: &str) -> Result<(), String> {
-    let path = config_path(scope, workspace)?;
+    let path = resolve_config_path(scope, workspace)?;
     let mut map = read(&path)?;
     if let Some(servers) = map.get_mut("mcpServers").and_then(Value::as_object_mut) {
         servers.remove(name);

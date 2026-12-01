@@ -1,4 +1,4 @@
-pub fn score(query: &str, candidate: &str) -> f32 {
+pub fn compute_score(query: &str, candidate: &str) -> f32 {
     if query.is_empty() {
         return 1.0;
     }
@@ -32,7 +32,7 @@ pub fn filter<'a>(query: &str, candidates: &'a [String], limit: usize) -> Vec<&'
     let query = query.trim();
     let mut scored: Vec<(f32, &String)> = candidates
         .iter()
-        .map(|path| (score(query, path), path))
+        .map(|path| (compute_score(query, path), path))
         .filter(|(score, _)| *score > 0.0)
         .collect();
     scored.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(b.1)));

@@ -78,7 +78,7 @@ impl FilesPanel {
 
 impl Render for FilesPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let changes = self.chat.read(cx).changes().to_vec();
         let last_id = changes.last().map(|change| change.id);
         let header = h_flex()

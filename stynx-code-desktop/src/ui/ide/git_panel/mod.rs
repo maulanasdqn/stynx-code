@@ -6,7 +6,7 @@ use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Window};
 
 use crate::application::git::ops;
-use crate::state::ide::{IdeState, name_of};
+use crate::state::ide::{IdeState, extract_name};
 use crate::ui::dialogs::confirm_destructive;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -45,22 +45,22 @@ impl GitPanel {
         }
         self.message.update(cx, |message, cx| message.set_value("", window, cx));
         self.ide.update(cx, |ide, cx| {
-            ide.git_action(move |root| ops::commit(root, &text), cx);
+            ide.run_git_action(move |root| ops::commit(root, &text), cx);
             ide.set_message("Committed", cx);
         });
     }
 
     fn stage(ide: &Entity<IdeState>, paths: Vec<String>, cx: &mut App) {
-        ide.update(cx, |ide, cx| ide.git_action(move |root| ops::stage(root, &paths), cx));
+        ide.update(cx, |ide, cx| ide.run_git_action(move |root| ops::stage(root, &paths), cx));
     }
 
     fn unstage(ide: &Entity<IdeState>, paths: Vec<String>, cx: &mut App) {
-        ide.update(cx, |ide, cx| ide.git_action(move |root| ops::unstage(root, &paths), cx));
+        ide.update(cx, |ide, cx| ide.run_git_action(move |root| ops::unstage(root, &paths), cx));
     }
 
     fn discard(ide: Entity<IdeState>, paths: Vec<String>, window: &mut Window, cx: &mut App) {
         let label = match paths.as_slice() {
-            [one] => format!("\"{}\"", name_of(one)),
+            [one] => format!("\"{}\"", extract_name(one)),
             many => format!("{} files", many.len()),
         };
         confirm_destructive(
@@ -69,11 +69,11 @@ impl GitPanel {
             &format!("Discard changes in {label}?"),
             "Your uncommitted changes will be lost. Untracked files are deleted.",
             "Discard",
-            move |cx| ide.update(cx, |ide, cx| ide.git_action(move |root| ops::discard(root, &paths), cx)),
+            move |cx| ide.update(cx, |ide, cx| ide.run_git_action(move |root| ops::discard(root, &paths), cx)),
         );
     }
 
-    fn workspace_path(prefix: &str, path: &str) -> Option<String> {
+    fn strip_workspace_prefix(prefix: &str, path: &str) -> Option<String> {
         if prefix.is_empty() {
             return Some(path.to_string());
         }

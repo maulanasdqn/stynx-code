@@ -20,8 +20,8 @@ impl QuestionBridge {
 
     pub async fn ask(&self, question: String) -> Option<String> {
         let (tx, rx) = oneshot::channel();
-        let req = QuestionRequest { question, responder: tx };
-        if self.sender.send(req).is_err() {
+        let request = QuestionRequest { question, responder: tx };
+        if self.sender.send(request).is_err() {
             return None;
         }
         rx.await.ok().flatten()

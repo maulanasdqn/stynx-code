@@ -28,7 +28,7 @@ pub struct Footer<'a> {
     pub elapsed_secs: u64,
 }
 
-pub(super) fn shrink_path(cwd: &str, max: usize) -> String {
+pub(super) fn format_cwd(cwd: &str, max: usize) -> String {
     let with_tilde = if let Some(home) = std::env::var_os("HOME") {
         if let Some(home) = home.to_str() {
             if cwd.starts_with(home) {
@@ -51,7 +51,7 @@ pub(super) fn shrink_path(cwd: &str, max: usize) -> String {
     format!("…{}", &with_tilde[start..])
 }
 
-pub(super) fn pretty_model(model: &str) -> String {
+pub(super) fn format_short_model_name(model: &str) -> String {
     let s = model.rsplit('/').next().unwrap_or(model);
     let s = s.trim_start_matches("claude-");
     s.split('-')
@@ -60,7 +60,7 @@ pub(super) fn pretty_model(model: &str) -> String {
         .join("·")
 }
 
-pub(super) fn fmt_elapsed_short(secs: u64) -> String {
+pub(super) fn format_elapsed(secs: u64) -> String {
     if secs >= 60 {
         format!("{}m {}s", secs / 60, secs % 60)
     } else {
@@ -115,10 +115,10 @@ fn build_left(segs: &[Seg], bar_bg: Color) -> Line<'static> {
 
 impl<'a> Widget for Footer<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let bar_bg = theme::BASE();
-        let block_bg = theme::OVERLAY();
-        let accent = theme::IRIS();
-        let base = theme::BASE();
+        let bar_bg = theme::get_base();
+        let block_bg = theme::get_overlay();
+        let accent = theme::get_iris();
+        let base = theme::get_base();
 
         for x in area.x..area.x + area.width {
             buf[(x, area.y)].set_style(Style::default().bg(bar_bg));
@@ -128,10 +128,10 @@ impl<'a> Widget for Footer<'a> {
 
         if self.mode != "Normal" {
             let (icon, color) = match self.mode {
-                "Auto-accept" => (AUTO_ACCEPT_ICON, theme::GOLD()),
-                "Plan" => (PLAN_ICON, theme::IRIS()),
-                "Bypass" => (BYPASS_ICON, theme::LOVE()),
-                _ => (OTHER_MODE_ICON, theme::FOAM()),
+                "Auto-accept" => (AUTO_ACCEPT_ICON, theme::get_gold()),
+                "Plan" => (PLAN_ICON, theme::get_iris()),
+                "Bypass" => (BYPASS_ICON, theme::get_love()),
+                _ => (OTHER_MODE_ICON, theme::get_foam()),
             };
             left_segs.push(Seg::new(format!("{icon} {}", self.mode), base, color).bold());
         }
@@ -139,7 +139,7 @@ impl<'a> Widget for Footer<'a> {
         let max_path = (area.width as usize).saturating_sub(46).max(10);
         left_segs.push(
             Seg::new(
-                format!("\u{F07C} {}", shrink_path(self.cwd, max_path)),
+                format!("\u{F07C} {}", format_cwd(self.cwd, max_path)),
                 base,
                 accent,
             )
@@ -149,7 +149,7 @@ impl<'a> Widget for Footer<'a> {
         if let Some(branch) = self.git_branch {
             left_segs.push(Seg::new(
                 format!("\u{E0A0} {branch}"),
-                theme::FOAM(),
+                theme::get_foam(),
                 block_bg,
             ));
         }
@@ -158,22 +158,22 @@ impl<'a> Widget for Footer<'a> {
 
         if self.is_paused {
             right_segs.push(
-                Seg::new("\u{23F8} paused", theme::GOLD(), block_bg)
+                Seg::new("\u{23F8} paused", theme::get_gold(), block_bg)
                     .bold()
                     .italic(),
             );
         } else if self.is_pending {
             let ch = FRAMES[self.spinner_frame % FRAMES.len()];
             right_segs.push(
-                Seg::new(format!("{ch} connecting…"), theme::SUBTLE(), block_bg).italic(),
+                Seg::new(format!("{ch} connecting…"), theme::get_subtle(), block_bg).italic(),
             );
         } else if self.is_streaming {
             let ch = FRAMES[self.spinner_frame % FRAMES.len()];
-            let elapsed = fmt_elapsed_short(self.elapsed_secs);
+            let elapsed = format_elapsed(self.elapsed_secs);
             right_segs.push(
                 Seg::new(
                     format!("{ch} generating  {elapsed}"),
-                    theme::FOAM(),
+                    theme::get_foam(),
                     block_bg,
                 )
                 .italic(),
@@ -182,8 +182,8 @@ impl<'a> Widget for Footer<'a> {
 
         right_segs.push(
             Seg::new(
-                format!("\u{25C7} {}", pretty_model(self.model)),
-                theme::TEXT(),
+                format!("\u{25C7} {}", format_short_model_name(self.model)),
+                theme::get_text(),
                 block_bg,
             )
             .bold(),

@@ -1,5 +1,5 @@
 use stynx_code_errors::AppResult;
-use stynx_code_types::{PermissionLevel, SearchReadInfo, Tool};
+use stynx_code_types::{PermissionLevel, SearchReadFlags, Tool};
 use serde_json::{Value, json};
 
 pub struct ListMcpResourcesTool;
@@ -40,8 +40,8 @@ impl Tool for ListMcpResourcesTool {
     fn is_mcp(&self) -> bool { true }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
 
-    fn is_search_or_read_command(&self, _input: &Value) -> SearchReadInfo {
-        SearchReadInfo { is_search: false, is_read: false, is_list: true }
+    fn get_search_read_flags(&self, _input: &Value) -> SearchReadFlags {
+        SearchReadFlags { is_search: false, is_read: false, is_list: true }
     }
 
     async fn run(&self, input: Value) -> AppResult<String> {

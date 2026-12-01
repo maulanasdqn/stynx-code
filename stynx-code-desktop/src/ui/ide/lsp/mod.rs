@@ -13,18 +13,18 @@ use gpui_kit::{Context, Entity, Subscription, Task};
 use tokio::sync::Mutex;
 
 use crate::application::env_path;
-use crate::application::lsp::manager::LspManager;
+use crate::application::lsp::manager::LspRegistry;
 use crate::domain::ide_lsp::LspEvent;
 use crate::runtime;
 use crate::state::ide::{Diagnostic, IdeEvent, IdeState, LspStatus};
 
 const CHANGE_DEBOUNCE: Duration = Duration::from_millis(300);
 
-type Manager = Arc<Mutex<Option<LspManager>>>;
+type Registry = Arc<Mutex<Option<LspRegistry>>>;
 
 pub struct LspBridge {
     ide: Entity<IdeState>,
-    manager: Manager,
+    registry: Registry,
     root: Option<PathBuf>,
     opened: HashSet<String>,
     pending_changes: HashMap<String, Task<()>>,
@@ -35,11 +35,11 @@ pub struct LspBridge {
 impl LspBridge {
     pub fn new(ide: Entity<IdeState>, cx: &mut Context<Self>) -> Self {
         let quit = cx.on_app_quit(|this: &mut Self, _| {
-            let manager = this.manager.clone();
+            let registry = this.registry.clone();
             async move {
                 let shutdown = runtime::spawn(async move {
-                    if let Some(manager) = manager.lock().await.as_mut() {
-                        manager.shutdown_all().await;
+                    if let Some(registry) = registry.lock().await.as_mut() {
+                        registry.shutdown_all().await;
                     }
                 });
                 let _ = shutdown.await;
@@ -61,7 +61,7 @@ impl LspBridge {
         })];
         let mut this = Self {
             ide,
-            manager: Arc::new(Mutex::new(None)),
+            registry: Arc::new(Mutex::new(None)),
             root: None,
             opened: HashSet::new(),
             pending_changes: HashMap::new(),
@@ -80,41 +80,41 @@ impl LspBridge {
         self.root = root.clone();
         self.opened.clear();
         self.pending_changes.clear();
-        let manager = self.manager.clone();
+        let registry = self.registry.clone();
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<LspEvent>();
         self._events = Some(cx.spawn(async move |this, cx| {
             while let Some(event) = rx.next().await {
-                if this.update(cx, |bridge, cx| bridge.handle_event(event, cx)).is_err() {
+                if this.update(cx, |bridge, cx| bridge.on_event(event, cx)).is_err() {
                     break;
                 }
             }
         }));
         runtime::spawn(async move {
-            let mut slot = manager.lock().await;
+            let mut slot = registry.lock().await;
             if let Some(previous) = slot.as_mut() {
                 previous.shutdown_all().await;
             }
             *slot = None;
             let Some(root) = root else { return };
-            let path_var = tokio::task::spawn_blocking(|| env_path::login_path().map(str::to_string))
+            let path_var = tokio::task::spawn_blocking(|| env_path::detect_login_path().map(str::to_string))
                 .await
                 .ok()
                 .flatten();
             let on_event: Arc<dyn Fn(LspEvent) + Send + Sync> = Arc::new(move |event| {
                 let _ = tx.unbounded_send(event);
             });
-            *slot = Some(LspManager::new(root, path_var, on_event));
+            *slot = Some(LspRegistry::new(root, path_var, on_event));
         });
     }
 
     pub fn restart_server(&mut self, id: &str, cx: &mut Context<Self>) {
-        let manager = self.manager.clone();
+        let registry = self.registry.clone();
         let id = id.to_string();
         let reopen: Vec<String> = self.opened.drain().collect();
         cx.spawn(async move |this, cx| {
             let _ = runtime::spawn(async move {
-                if let Some(manager) = manager.lock().await.as_mut() {
-                    manager.forget(&id).await;
+                if let Some(registry) = registry.lock().await.as_mut() {
+                    registry.stop_server(&id).await;
                 }
             })
             .await;
@@ -127,7 +127,7 @@ impl LspBridge {
         .detach();
     }
 
-    fn handle_event(&mut self, event: LspEvent, cx: &mut Context<Self>) {
+    fn on_event(&mut self, event: LspEvent, cx: &mut Context<Self>) {
         match event {
             LspEvent::Status { server, state, message } => {
                 self.ide.update(cx, |ide, cx| ide.set_lsp_status(server, LspStatus { state, message }, cx));
@@ -135,7 +135,7 @@ impl LspBridge {
             LspEvent::Diagnostics { path, diagnostics } => {
                 let parsed: Vec<lsp_types::Diagnostic> = serde_json::from_value(diagnostics).unwrap_or_default();
                 let summary = parsed.iter().map(summarize).collect();
-                let editor = self.ide.read(cx).document(&path).map(|document| document.editor.clone());
+                let editor = self.ide.read(cx).find_document(&path).map(|document| document.editor.clone());
                 if let Some(editor) = editor {
                     editor.update(cx, |editor, cx| {
                         let text = editor.text().clone();

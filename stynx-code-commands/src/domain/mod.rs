@@ -4,7 +4,7 @@ pub mod input_preprocessor;
 
 pub use command::{CommandResult, SlashCommand};
 pub use command_definition::{
-    CommandAvailability, CommandDefinition, CommandHandler, CommandOutput, CommandSource,
+    CommandAvailability, CommandDefinition, CommandCallback, CommandOutput, CommandSource,
     CommandType,
 };
 pub use input_preprocessor::InputPreprocessor;

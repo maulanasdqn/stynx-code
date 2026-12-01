@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use super::EditorArea;
-use crate::state::ide::{TabContent, name_of};
+use crate::state::ide::{TabContent, extract_name};
 use crate::ui::dialogs::confirm_destructive;
 use crate::ui::theme::Palette;
 
@@ -20,7 +20,7 @@ impl EditorArea {
         confirm_destructive(
             window,
             cx,
-            &format!("Close \"{}\"?", name_of(&key)),
+            &format!("Close \"{}\"?", extract_name(&key)),
             "Your unsaved changes will be lost.",
             "Discard",
             move |cx| ide.update(cx, |ide, cx| ide.remove_tab(&key, cx)),

@@ -3,12 +3,12 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::dialogs::{open_command_palette, open_file_mention, open_model_picker, open_session_list};
 use crate::state::AppState;
 
-use super::paste::handle_ctrl_v;
+use super::paste::paste_clipboard;
 use super::slash_commands::update_suggestion;
-use super::{EventHandler, UiAction, scroll_down, scroll_up};
+use super::{EventRouter, UiAction, scroll_down, scroll_up};
 
-impl EventHandler {
-    pub(super) fn input_key(key: KeyEvent, state: &mut AppState) -> UiAction {
+impl EventRouter {
+    pub(super) fn apply_input_key(key: KeyEvent, state: &mut AppState) -> UiAction {
         match (key.code, key.modifiers) {
             (KeyCode::Char('c'), KeyModifiers::CONTROL) => {
                 state.modal.open_quit_confirm();
@@ -31,7 +31,7 @@ impl EventHandler {
                 UiAction::None
             }
             (KeyCode::Char('v'), KeyModifiers::CONTROL) => {
-                handle_ctrl_v(state);
+                paste_clipboard(state);
                 update_suggestion(state);
                 UiAction::None
             }
@@ -109,7 +109,7 @@ impl EventHandler {
             (KeyCode::Char('w'), KeyModifiers::CONTROL) => {
                 state.input.move_word_left(); update_suggestion(state); UiAction::None
             }
-            (KeyCode::Up, KeyModifiers::SHIFT) => { state.input.history_prev(); UiAction::None }
+            (KeyCode::Up, KeyModifiers::SHIFT) => { state.input.history_previous(); UiAction::None }
             (KeyCode::Down, KeyModifiers::SHIFT) => { state.input.history_next(); UiAction::None }
             (KeyCode::Char('u'), m) if m.contains(KeyModifiers::CONTROL) && m.contains(KeyModifiers::ALT) => {
                 scroll_up(state, 10); UiAction::None
@@ -130,7 +130,7 @@ impl EventHandler {
                 } else if state.input.line_count() > 1 && state.input.cursor_up_line() {
 
                 } else {
-                    state.input.history_prev();
+                    state.input.history_previous();
                 }
                 UiAction::None
             }

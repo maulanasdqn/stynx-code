@@ -52,14 +52,14 @@ pub fn strip_ansi(input: &str) -> String {
             continue;
         }
 
-        let char_end = utf8_char_end(bytes, i);
+        let char_end = compute_char_end(bytes, i);
         out.push_str(&input[i..char_end]);
         i = char_end;
     }
     out
 }
 
-fn utf8_char_end(bytes: &[u8], i: usize) -> usize {
+fn compute_char_end(bytes: &[u8], i: usize) -> usize {
     let b = bytes[i];
     let width = if b < 0x80 {
         1

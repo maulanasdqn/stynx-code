@@ -24,7 +24,7 @@ pub struct LspServer {
     child: Mutex<Child>,
 }
 
-fn capabilities() -> Value {
+fn build_capabilities() -> Value {
     json!({
         "textDocument": {
             "synchronization": { "didSave": true, "dynamicRegistration": false },
@@ -84,8 +84,8 @@ impl LspServer {
         let uri = to_uri(root);
         let name = root.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         let initialized = server
-            .request("initialize", json!({
-                "processId": std::process::id(), "rootUri": uri, "capabilities": capabilities(),
+            .send_request("initialize", json!({
+                "processId": std::process::id(), "rootUri": uri, "capabilities": build_capabilities(),
                 "workspaceFolders": [{ "uri": uri, "name": name }], "clientInfo": { "name": "Stynx" },
                 "initializationOptions": init_options
             }))
@@ -136,7 +136,7 @@ impl LspServer {
         self.send(&json!({ "jsonrpc": "2.0", "method": method, "params": params })).await
     }
 
-    pub async fn request(&self, method: &str, params: Value) -> Result<Value, String> {
+    pub async fn send_request(&self, method: &str, params: Value) -> Result<Value, String> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         self.pending.lock().map_err(|e| e.to_string())?.insert(id, tx);
@@ -152,7 +152,7 @@ impl LspServer {
     }
 
     pub async fn shutdown(&self) {
-        let _ = tokio::time::timeout(Duration::from_secs(2), self.request("shutdown", Value::Null)).await;
+        let _ = tokio::time::timeout(Duration::from_secs(2), self.send_request("shutdown", Value::Null)).await;
         let _ = self.notify("exit", Value::Null).await;
         let _ = self.child.lock().await.kill().await;
     }

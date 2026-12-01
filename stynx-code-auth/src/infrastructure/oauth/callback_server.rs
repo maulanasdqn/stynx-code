@@ -3,7 +3,7 @@ use stynx_code_errors::{AppError, AppResult};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-pub fn generate_state() -> String {
+pub fn build_state_token() -> String {
     let mut bytes = [0u8; 32];
     getrandom::getrandom(&mut bytes)
         .expect("OS CSPRNG unavailable — cannot generate OAuth state safely");
@@ -36,7 +36,7 @@ pub async fn run_callback_server(port: u16, expected_state: &str) -> AppResult<S
             "missing `state` parameter in OAuth callback (CSRF protection violated)".to_string()
         ))?;
 
-    if !constant_time_eq(returned_state.as_bytes(), expected_state.as_bytes()) {
+    if !is_constant_time_equal(returned_state.as_bytes(), expected_state.as_bytes()) {
         return Err(AppError::Provider(
             "OAuth `state` mismatch — possible CSRF attack, refusing to continue".to_string(),
         ));
@@ -63,12 +63,12 @@ fn parse_query_params(request: &str) -> Vec<(String, String)> {
         .split('&')
         .filter_map(|pair| {
             let (k, v) = pair.split_once('=')?;
-            Some((k.to_string(), url_decode(v)))
+            Some((k.to_string(), decode_url_value(v)))
         })
         .collect()
 }
 
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+fn is_constant_time_equal(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() { return false; }
     let mut acc = 0u8;
     for (x, y) in a.iter().zip(b.iter()) {
@@ -77,7 +77,7 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     acc == 0
 }
 
-fn url_decode(s: &str) -> String {
+fn decode_url_value(s: &str) -> String {
     let mut result = String::with_capacity(s.len());
     let mut chars = s.chars().peekable();
     while let Some(ch) = chars.next() {

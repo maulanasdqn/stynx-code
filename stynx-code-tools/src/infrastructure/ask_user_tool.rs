@@ -97,7 +97,7 @@ impl Tool for AskUserTool {
 
         let answer = tokio::task::spawn_blocking(move || {
             paused.store(true, Ordering::Relaxed);
-            let result = prompt_interactive(&question);
+            let result = ask_in_terminal(&question);
             paused.store(false, Ordering::Relaxed);
             result
         })
@@ -108,7 +108,7 @@ impl Tool for AskUserTool {
     }
 }
 
-fn prompt_interactive(question: &str) -> AppResult<String> {
+fn ask_in_terminal(question: &str) -> AppResult<String> {
     use std::io::Write;
     use crossterm::terminal;
 

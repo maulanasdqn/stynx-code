@@ -10,7 +10,7 @@ use super::McpTab;
 use crate::domain::ide_mcp::McpListing;
 use crate::ui::theme::Palette;
 
-fn kind_label(kind: &str) -> &str {
+fn format_kind(kind: &str) -> &str {
     match kind {
         "npm" => "npm",
         "pypi" => "PyPI",
@@ -66,7 +66,7 @@ impl McpTab {
                 h_flex()
                     .gap_1p5()
                     .child(div().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(listing.title.clone()))
-                    .when_some(listing.plan.as_ref(), |row, plan| row.child(badge(kind_label(&plan.kind).to_string(), palette))),
+                    .when_some(listing.plan.as_ref(), |row, plan| row.child(render_badge(format_kind(&plan.kind).to_string(), palette))),
             )
             .when(!listing.description.is_empty(), |card| {
                 card.child(div().line_clamp(2).text_xs().text_color(palette.secondary).child(listing.description.clone()))
@@ -83,7 +83,7 @@ impl McpTab {
     }
 }
 
-pub(super) fn badge(text: String, palette: Palette) -> impl IntoElement {
+pub(super) fn render_badge(text: String, palette: Palette) -> impl IntoElement {
     div()
         .flex_shrink_0()
         .px_1p5()
@@ -101,8 +101,8 @@ mod tests {
 
     #[test]
     fn test_kinds_have_display_names() {
-        assert_eq!(kind_label("pypi"), "PyPI");
-        assert_eq!(kind_label("oci"), "Docker");
-        assert_eq!(kind_label("cargo"), "cargo");
+        assert_eq!(format_kind("pypi"), "PyPI");
+        assert_eq!(format_kind("oci"), "Docker");
+        assert_eq!(format_kind("cargo"), "cargo");
     }
 }

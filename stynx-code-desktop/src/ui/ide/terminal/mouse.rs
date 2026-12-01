@@ -11,7 +11,7 @@ pub enum MouseReport {
     WheelDown,
 }
 
-pub fn mouse_report(
+pub fn encode_mouse_report(
     report: MouseReport,
     column: usize,
     line: usize,
@@ -28,8 +28,8 @@ pub fn mouse_report(
     }
     let held = 4 * modifiers.shift as u8 + 8 * modifiers.alt as u8 + 16 * modifiers.control as u8;
     let code = match report {
-        MouseReport::Press(button) | MouseReport::Release(button) => button_code(button)?,
-        MouseReport::Drag(button) => button_code(button)? + 32,
+        MouseReport::Press(button) | MouseReport::Release(button) => encode_button(button)?,
+        MouseReport::Drag(button) => encode_button(button)? + 32,
         MouseReport::Motion => 35,
         MouseReport::WheelUp => 64,
         MouseReport::WheelDown => 65,
@@ -48,7 +48,7 @@ pub fn mouse_report(
     Some(bytes)
 }
 
-fn button_code(button: MouseButton) -> Option<u8> {
+fn encode_button(button: MouseButton) -> Option<u8> {
     match button {
         MouseButton::Left => Some(0),
         MouseButton::Middle => Some(1),
@@ -73,7 +73,7 @@ mod tests {
     use super::*;
 
     fn report(report: MouseReport, column: usize, line: usize, mode: TermMode) -> Option<Vec<u8>> {
-        mouse_report(report, column, line, Modifiers::default(), mode)
+        encode_mouse_report(report, column, line, Modifiers::default(), mode)
     }
 
     #[test]
@@ -88,8 +88,8 @@ mod tests {
         assert_eq!(report(MouseReport::Press(MouseButton::Left), 0, 0, mode).unwrap(), b"\x1b[<0;1;1M");
         assert_eq!(report(MouseReport::Release(MouseButton::Right), 4, 2, mode).unwrap(), b"\x1b[<2;5;3m");
         assert_eq!(report(MouseReport::WheelDown, 9, 9, mode).unwrap(), b"\x1b[<65;10;10M");
-        let ctrl = mouse_report(MouseReport::Press(MouseButton::Middle), 0, 0, Modifiers::control(), mode);
-        assert_eq!(ctrl.unwrap(), b"\x1b[<17;1;1M");
+        let control = encode_mouse_report(MouseReport::Press(MouseButton::Middle), 0, 0, Modifiers::control(), mode);
+        assert_eq!(control.unwrap(), b"\x1b[<17;1;1M");
     }
 
     #[test]

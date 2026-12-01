@@ -50,14 +50,14 @@ pub struct Message {
 }
 
 impl Message {
-    pub fn user(text: impl Into<String>) -> Self {
+    pub fn new_user(text: impl Into<String>) -> Self {
         Self {
             role: Role::User,
             content: vec![ContentBlock::Text { text: text.into() }],
         }
     }
 
-    pub fn assistant(blocks: Vec<ContentBlock>) -> Self {
+    pub fn new_assistant(blocks: Vec<ContentBlock>) -> Self {
         Self {
             role: Role::Assistant,
             content: blocks,

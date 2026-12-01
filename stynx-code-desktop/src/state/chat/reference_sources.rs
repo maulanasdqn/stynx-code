@@ -22,7 +22,7 @@ impl ChatState {
         });
         cx.spawn(async move |this, cx| {
             let paths = picked.await.ok().and_then(Result::ok).flatten().unwrap_or_default();
-            let docs = runtime::blocking(move || {
+            let docs = runtime::run_blocking(move || {
                 Ok(paths
                     .iter()
                     .map(|path| {
@@ -30,7 +30,7 @@ impl ChatState {
                         let text = read_capped(&path)
                             .map(|text| references::truncate(&text))
                             .unwrap_or_default();
-                        let text = if references::looks_binary(&text) { String::new() } else { text };
+                        let text = if references::is_binary(&text) { String::new() } else { text };
                         (path, text)
                     })
                     .collect::<Vec<_>>())

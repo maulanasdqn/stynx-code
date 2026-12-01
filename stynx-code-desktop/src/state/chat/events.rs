@@ -4,7 +4,7 @@ use stynx_code_permission::PromptChoice;
 use crate::domain::ui_event::UiEvent;
 use crate::state::qa::{self, QaQuestion};
 
-use super::tool_cards::{TOOL_DETAIL_CHARS, tail};
+use super::tool_cards::{TOOL_DETAIL_CHARS, truncate_front};
 use super::{ChatState, FeedItem, FeedKind, StreamKind};
 
 #[derive(Clone, Debug)]
@@ -40,7 +40,7 @@ impl ChatState {
             )
     }
 
-    pub(super) fn reduce(&mut self, event: UiEvent, cx: &mut Context<Self>) {
+    pub(super) fn apply_event(&mut self, event: UiEvent, cx: &mut Context<Self>) {
         if !matches!(event, UiEvent::RetryNotice { .. })
             && self.app.read(cx).status().starts_with("Overloaded")
         {
@@ -50,11 +50,11 @@ impl ChatState {
             UiEvent::TextDelta { text } => self.append_delta(StreamKind::Assistant, &text),
             UiEvent::ThinkingDelta { text } => self.append_delta(StreamKind::Thinking, &text),
             UiEvent::ToolStart { name, id } => self.start_tool(name, id),
-            UiEvent::ToolInput { json_chunk } => self.accumulate_tool_input(&json_chunk),
+            UiEvent::ToolInput { json_chunk } => self.append_tool_input(&json_chunk),
             UiEvent::ToolOutput { name, chunk } => {
                 self.update_tool(&name, |tool| {
                     tool.detail.push_str(&chunk);
-                    tail(&mut tool.detail, TOOL_DETAIL_CHARS);
+                    truncate_front(&mut tool.detail, TOOL_DETAIL_CHARS);
                 });
             }
             UiEvent::ToolResult { name, output, is_error } => {
@@ -96,9 +96,9 @@ impl ChatState {
                 self.feed.push(FeedItem { id, kind: FeedKind::Compact { original_turns } });
             }
             UiEvent::ModeChanged { mode } => {
-                self.app.update(cx, |app, cx| app.mode_changed_by_engine(&mode, cx))
+                self.app.update(cx, |app, cx| app.on_mode_changed(&mode, cx))
             }
-            UiEvent::Idle => self.handle_idle(cx),
+            UiEvent::Idle => self.on_idle(cx),
             UiEvent::TurnComplete
             | UiEvent::HookOutput { .. }
             | UiEvent::SubAgentProgress { .. }
@@ -106,7 +106,7 @@ impl ChatState {
         }
     }
 
-    pub(super) fn handle_idle(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn on_idle(&mut self, cx: &mut Context<Self>) {
         self.streaming = false;
         self.stream_kind = None;
         if self.app.read(cx).status() == "Thinking…" {

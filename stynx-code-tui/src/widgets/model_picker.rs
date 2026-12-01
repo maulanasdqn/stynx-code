@@ -19,7 +19,7 @@ impl<'a> ModelPicker<'a> {
     }
 }
 
-fn centered_rect(pct_x: u16, pct_y: u16, area: Rect) -> Rect {
+fn compute_centered_rect(pct_x: u16, pct_y: u16, area: Rect) -> Rect {
     let v = Layout::vertical([
         Constraint::Percentage((100 - pct_y) / 2),
         Constraint::Percentage(pct_y),
@@ -34,20 +34,20 @@ fn centered_rect(pct_x: u16, pct_y: u16, area: Rect) -> Rect {
 
 impl<'a> Widget for ModelPicker<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let dialog = centered_rect(40, 50, area);
+        let dialog = compute_centered_rect(40, 50, area);
         Clear.render(dialog, buf);
 
         let block = Block::default()
-            .title(Span::styled(" Select Model ", Style::default().fg(theme::IRIS()).add_modifier(Modifier::BOLD)))
+            .title(Span::styled(" Select Model ", Style::default().fg(theme::get_iris()).add_modifier(Modifier::BOLD)))
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(theme::IRIS()))
-            .style(Style::default().bg(theme::SURFACE()));
+            .border_style(Style::default().fg(theme::get_iris()))
+            .style(Style::default().bg(theme::get_surface()));
 
         let items: Vec<ListItem<'_>> = self.options.iter().enumerate().map(|(i, opt)| {
             let (prefix, style) = if i == self.selected {
-                ("› ", Style::default().fg(theme::BASE()).bg(theme::IRIS()).add_modifier(Modifier::BOLD))
+                ("› ", Style::default().fg(theme::get_base()).bg(theme::get_iris()).add_modifier(Modifier::BOLD))
             } else {
-                ("  ", Style::default().fg(theme::TEXT()))
+                ("  ", Style::default().fg(theme::get_text()))
             };
             ListItem::new(Line::from(Span::styled(format!("{prefix}{opt}"), style)))
         }).collect();

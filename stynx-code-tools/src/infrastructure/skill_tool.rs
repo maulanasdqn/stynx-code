@@ -1,5 +1,5 @@
 use stynx_code_errors::AppResult;
-use stynx_code_types::{PermissionLevel, SearchReadInfo, Tool};
+use stynx_code_types::{PermissionLevel, SearchReadFlags, Tool};
 use serde_json::{Value, json};
 
 pub struct SkillTool;
@@ -44,8 +44,8 @@ impl Tool for SkillTool {
     fn is_read_only(&self, _input: &Value) -> bool { true }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
 
-    fn is_search_or_read_command(&self, _input: &Value) -> SearchReadInfo {
-        SearchReadInfo { is_search: false, is_read: true, is_list: false }
+    fn get_search_read_flags(&self, _input: &Value) -> SearchReadFlags {
+        SearchReadFlags { is_search: false, is_read: true, is_list: false }
     }
 
     async fn run(&self, input: Value) -> AppResult<String> {
@@ -61,7 +61,7 @@ impl Tool for SkillTool {
 
         tracing::info!(skill, args, "invoking skill");
 
-        let home = stynx_code_config::home_dir()
+        let home = stynx_code_config::resolve_home_dir()
             .map(|p| p.to_string_lossy().to_string())
             .ok_or_else(|| stynx_code_errors::AppError::Tool("cannot determine home directory".into()))?;
 

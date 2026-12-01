@@ -4,21 +4,21 @@ use lsp_types::{DocumentSymbolResponse, TextEdit};
 use serde_json::{Value, json};
 
 use super::symbols::{flatten_symbols, show_symbols};
-use super::{LspBridge, Manager};
+use super::{LspBridge, Registry};
 use crate::runtime;
 
 impl LspBridge {
-    fn active_document(&self, cx: &App) -> Option<(String, Entity<EditorState>)> {
+    fn find_active_document(&self, cx: &App) -> Option<(String, Entity<EditorState>)> {
         let tab = self.ide.read(cx).active_tab()?;
         Some((tab.path.clone(), tab.document()?.editor.clone()))
     }
 
     pub fn format_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((path, editor)) = self.active_document(cx) else { return };
+        let Some((path, editor)) = self.find_active_document(cx) else { return };
         self.send_change(&path, cx);
-        let manager = self.manager.clone();
+        let registry = self.registry.clone();
         let params = json!({ "options": { "tabSize": 4, "insertSpaces": true } });
-        let request = runtime::spawn(request_doc(manager, path, "textDocument/formatting", params));
+        let request = runtime::spawn(send_document_request(registry, path, "textDocument/formatting", params));
         let ide = self.ide.clone();
         cx.spawn_in(window, async move |_, cx| {
             let result = request.await.map_err(|error| error.to_string()).and_then(|result| result);
@@ -37,11 +37,11 @@ impl LspBridge {
         .detach();
     }
 
-    pub fn go_to_symbol(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((path, _)) = self.active_document(cx) else { return };
+    pub fn show_document_symbols(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((path, _)) = self.find_active_document(cx) else { return };
         self.send_change(&path, cx);
-        let manager = self.manager.clone();
-        let request = runtime::spawn(request_doc(manager, path.clone(), "textDocument/documentSymbol", json!({})));
+        let registry = self.registry.clone();
+        let request = runtime::spawn(send_document_request(registry, path.clone(), "textDocument/documentSymbol", json!({})));
         let ide = self.ide.clone();
         cx.spawn_in(window, async move |_, cx| {
             let result = request.await.map_err(|error| error.to_string()).and_then(|result| result);
@@ -58,13 +58,13 @@ impl LspBridge {
     }
 }
 
-async fn request_doc(manager: Manager, path: String, method: &'static str, params: Value) -> Result<Value, String> {
-    let target = match manager.lock().await.as_mut() {
-        Some(manager) => manager.target(&path).await,
+async fn send_document_request(registry: Registry, path: String, method: &'static str, params: Value) -> Result<Value, String> {
+    let target = match registry.lock().await.as_mut() {
+        Some(registry) => registry.resolve_target(&path).await,
         None => None,
     };
     match target {
-        Some(target) => target.request_doc(method, params).await,
+        Some(target) => target.send_document_request(method, params).await,
         None => Ok(Value::Null),
     }
 }

@@ -1,13 +1,13 @@
 use crate::client::ApiClient;
 use crate::config::Config;
 use crate::dto::ContextBundle;
-use crate::project::project_from_cwd;
-use crate::util::fmt_date;
+use crate::project::extract_project_name;
+use crate::util::format_date;
 
 pub async fn recall_section(cwd: &str) -> Option<String> {
-    let cfg = Config::load()?;
-    let project = project_from_cwd(cwd);
-    let bundle = match ApiClient::new(&cfg).context(&project).await {
+    let config = Config::load()?;
+    let project = extract_project_name(cwd);
+    let bundle = match ApiClient::new(&config).fetch_context(&project).await {
         Ok(bundle) => bundle,
         Err(e) => {
             tracing::debug!("truncus recall skipped: {e}");
@@ -33,7 +33,7 @@ fn render(project: &str, bundle: &ContextBundle) -> String {
         for brief in &bundle.project_sessions {
             text.push_str(&format!(
                 "\n### {} (session {})\n{}\n",
-                fmt_date(brief.ended_at),
+                format_date(brief.ended_at),
                 brief.id,
                 brief.summary
             ));
@@ -45,7 +45,7 @@ fn render(project: &str, bundle: &ContextBundle) -> String {
         for brief in &bundle.other_sessions {
             text.push_str(&format!(
                 "\n### {} — {} (session {})\n{}\n",
-                fmt_date(brief.ended_at),
+                format_date(brief.ended_at),
                 brief.project,
                 brief.id,
                 brief.summary

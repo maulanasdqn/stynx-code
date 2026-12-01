@@ -13,7 +13,7 @@ pub fn start(this: WeakEntity<StynxWindow>, window: &mut gpui_kit::Window, cx: &
         .spawn(cx, async move |cx: &mut AsyncWindowContext| {
             cx.background_executor().timer(Duration::from_secs(6)).await;
             for step in steps {
-                let _ = this.update_in(cx, |root, window, cx| root.dev_step(&step, window, cx));
+                let _ = this.update_in(cx, |root, window, cx| root.run_dev_step(&step, window, cx));
                 cx.background_executor().timer(Duration::from_millis(1500)).await;
                 let path = format!("{dir}/{step}.png");
                 let _ = cx.update(|window, _| match window.render_to_image() {
@@ -28,7 +28,7 @@ pub fn start(this: WeakEntity<StynxWindow>, window: &mut gpui_kit::Window, cx: &
         .detach();
 }
 
-pub fn view_mode_for(step: &str) -> Option<ViewMode> {
+pub fn parse_view_mode(step: &str) -> Option<ViewMode> {
     match step {
         "chat" => Some(ViewMode::Chat),
         "code" => Some(ViewMode::Code),

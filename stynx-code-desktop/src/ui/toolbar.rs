@@ -20,7 +20,7 @@ pub fn render(
     _window: &mut Window,
     cx: &mut App,
 ) -> impl IntoElement {
-    let palette = *theme::palette(cx);
+    let palette = *theme::get_palette(cx);
     let state = app.read(cx);
     let streaming = chat.read(cx).is_streaming();
     let mode = state.view_mode();
@@ -29,7 +29,7 @@ pub fn render(
     let failed = state.status() == "Init failed";
     let status = state.status().clone();
     let subtitle = state
-        .info()
+        .session_settings()
         .map(|info| if info.project_name.is_empty() { info.model_id.clone() } else { info.project_name.clone() })
         .unwrap_or_default();
 

@@ -6,8 +6,8 @@ pub mod infrastructure;
 mod tests;
 
 pub use application::{
-    CommandRegistry, execute_command, expand_file_references, expand_message_content,
-    local_handler, parse_command, prompt_handler, register_builtin_commands,
+    CommandRegistry, run_command, expand_file_references, expand_message_content,
+    build_local_callback, parse_command, build_prompt_callback, register_builtin_commands,
 };
 pub use domain::{
     CommandAvailability, CommandDefinition, CommandOutput, CommandResult, CommandSource,

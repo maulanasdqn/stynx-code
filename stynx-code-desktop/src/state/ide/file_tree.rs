@@ -8,10 +8,10 @@ use crate::domain::ide_fs::FileNode;
 use crate::runtime;
 
 use super::workspace_root::open_in_window;
-use super::{IdeState, parent_of};
+use super::{IdeState, extract_parent};
 
 impl IdeState {
-    pub fn children(&self, dir: &str) -> Option<&[FileNode]> {
+    pub fn find_children(&self, dir: &str) -> Option<&[FileNode]> {
         self.tree.get(dir).map(Vec::as_slice)
     }
 
@@ -24,7 +24,7 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let listing = {
                 let dir = dir.clone();
-                runtime::blocking(move || fs_ops::list_dir(&root, &dir)).await
+                runtime::run_blocking(move || fs_ops::list_dir(&root, &dir)).await
             };
             this.update(cx, |ide, cx| match listing {
                 Ok(nodes) => {
@@ -54,7 +54,7 @@ impl IdeState {
     }
 
     pub fn refresh_dirs(&mut self, paths: &[String], cx: &mut Context<Self>) {
-        let dirs: HashSet<String> = paths.iter().map(|path| parent_of(path).to_string()).collect();
+        let dirs: HashSet<String> = paths.iter().map(|path| extract_parent(path).to_string()).collect();
         for dir in dirs {
             if self.tree.contains_key(&dir) {
                 self.load_dir(dir, cx);
@@ -69,7 +69,7 @@ impl IdeState {
         }
         let Some(root) = self.root.clone() else { return };
         cx.spawn(async move |this, cx| {
-            let files = runtime::blocking(move || Ok(index::index_files(&root))).await.unwrap_or_default();
+            let files = runtime::run_blocking(move || Ok(index::list_files(&root))).await.unwrap_or_default();
             this.update(cx, |ide, cx| {
                 ide.file_index = Arc::new(files);
                 cx.notify();
@@ -81,12 +81,12 @@ impl IdeState {
 
     pub fn create_entry(&mut self, path: String, is_dir: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.root.clone() else { return };
-        let dir = parent_of(&path).to_string();
+        let dir = extract_parent(&path).to_string();
         let window_handle = window.window_handle();
         cx.spawn(async move |this, cx| {
             let created = {
                 let path = path.clone();
-                runtime::blocking(move || fs_ops::create(&root, &path, is_dir)).await
+                runtime::run_blocking(move || fs_ops::create(&root, &path, is_dir)).await
             };
             let ok = this
                 .update(cx, |ide, cx| match created {
@@ -115,12 +115,12 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let renamed = {
                 let (from, to) = (from.clone(), to.clone());
-                runtime::blocking(move || fs_ops::rename(&root, &from, &to)).await
+                runtime::run_blocking(move || fs_ops::rename(&root, &from, &to)).await
             };
             this.update(cx, |ide, cx| match renamed {
                 Ok(()) => {
                     ide.refresh_dirs(&[from.clone(), to.clone()], cx);
-                    ide.retarget_tab(&from, &to, cx);
+                    ide.rename_tab(&from, &to, cx);
                 }
                 Err(error) => ide.set_message(error, cx),
             })
@@ -134,7 +134,7 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let deleted = {
                 let path = path.clone();
-                runtime::blocking(move || fs_ops::delete(&root, &path)).await
+                runtime::run_blocking(move || fs_ops::delete(&root, &path)).await
             };
             this.update(cx, |ide, cx| match deleted {
                 Ok(()) => {

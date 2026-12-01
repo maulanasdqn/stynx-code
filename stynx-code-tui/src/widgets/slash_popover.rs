@@ -51,8 +51,8 @@ impl<'a> Widget for SlashPopover<'a> {
 
         let block = Block::default()
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(theme::BORDER_ACTIVE()))
-            .style(Style::default().bg(theme::BACKGROUND_PANEL()));
+            .border_style(Style::default().fg(theme::get_border_active()))
+            .style(Style::default().bg(theme::get_background_panel()));
         let inner = block.inner(rect);
         block.render(rect, buf);
 
@@ -60,25 +60,25 @@ impl<'a> Widget for SlashPopover<'a> {
         let selected = self.state.slash_selected.min(self.state.slash_matches.len().saturating_sub(1));
         for (i, (cmd, desc)) in self.state.slash_matches.iter().take(max_show).enumerate() {
             let is_sel = i == selected;
-            let bg = if is_sel { theme::BACKGROUND_MENU() } else { theme::BACKGROUND_PANEL() };
+            let bg = if is_sel { theme::get_background_menu() } else { theme::get_background_panel() };
             let cmd_padded = format!("{:width$}", cmd, width = max_cmd);
             lines.push(Line::from(vec![
                 Span::styled(
                     format!(" {cmd_padded}  "),
                     Style::default()
-                        .fg(if is_sel { theme::ACCENT() } else { theme::TEXT() })
+                        .fg(if is_sel { theme::get_accent() } else { theme::get_text() })
                         .bg(bg)
                         .add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(
                     desc.clone(),
-                    Style::default().fg(theme::TEXT_MUTED()).bg(bg),
+                    Style::default().fg(theme::get_text_muted()).bg(bg),
                 ),
             ]));
         }
 
         Paragraph::new(lines)
-            .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+            .style(Style::default().bg(theme::get_background_panel()))
             .render(inner, buf);
     }
 }

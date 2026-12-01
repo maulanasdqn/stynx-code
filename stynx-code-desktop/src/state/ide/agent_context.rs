@@ -1,6 +1,6 @@
 use crate::state::chat::MessageContext;
 
-use super::{IdeState, language_for, name_of};
+use super::{IdeState, detect_language, extract_name};
 
 const MAX_SELECTION: usize = 12_000;
 
@@ -14,7 +14,7 @@ pub struct EditorContext {
 }
 
 impl IdeState {
-    pub fn editor_context(&self, cx: &gpui_kit::App) -> Option<EditorContext> {
+    pub fn build_editor_context(&self, cx: &gpui_kit::App) -> Option<EditorContext> {
         let tab = self.active_tab()?;
         let document = tab.document()?;
         let editor = document.editor.read(cx);
@@ -32,16 +32,16 @@ impl IdeState {
         })
     }
 
-    pub fn agent_context(&self, cx: &gpui_kit::App) -> Option<MessageContext> {
+    pub fn build_agent_context(&self, cx: &gpui_kit::App) -> Option<MessageContext> {
         if !self.include_context {
             return None;
         }
-        self.editor_context(cx).map(|context| build_context(&context))
+        self.build_editor_context(cx).map(|context| build_context(&context))
     }
 }
 
 pub fn build_context(context: &EditorContext) -> MessageContext {
-    let name = name_of(&context.path);
+    let name = extract_name(&context.path);
     let has_selection = !context.text.trim().is_empty();
     let label = if has_selection {
         if context.start_line == context.end_line {
@@ -54,7 +54,7 @@ pub fn build_context(context: &EditorContext) -> MessageContext {
     };
     let mut prompt = format!("[Context: the user is working in `{}`", context.path);
     if has_selection {
-        let fence = language_for(&context.path);
+        let fence = detect_language(&context.path);
         let fence = if fence == "text" { "" } else { fence };
         let code = if context.text.chars().count() > MAX_SELECTION {
             format!("{}\n…(truncated)", context.text.chars().take(MAX_SELECTION).collect::<String>())

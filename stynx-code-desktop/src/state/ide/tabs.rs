@@ -4,7 +4,7 @@ use gpui_kit::{AppContext as _, Context, Window};
 use crate::application::workspace::fs_ops;
 use crate::runtime;
 
-use super::{Document, IdeEvent, IdeState, Tab, TabContent, language_for, name_of};
+use super::{Document, IdeEvent, IdeState, Tab, TabContent, detect_language, extract_name};
 
 impl IdeState {
     pub fn set_active(&mut self, key: &str, cx: &mut Context<Self>) {
@@ -14,13 +14,13 @@ impl IdeState {
         }
     }
 
-    pub(super) fn retarget_tab(&mut self, from: &str, to: &str, cx: &mut Context<Self>) {
+    pub(super) fn rename_tab(&mut self, from: &str, to: &str, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.key == from) else { return };
         tab.key = to.to_string();
         tab.path = to.to_string();
-        tab.name = name_of(to).to_string();
+        tab.name = extract_name(to).to_string();
         if let TabContent::Text(document) = &tab.content {
-            let language = language_for(to);
+            let language = detect_language(to);
             document.editor.update(cx, |editor, cx| editor.set_highlighter(language, cx));
             cx.emit(IdeEvent::DocumentClosed { path: from.to_string() });
             cx.emit(IdeEvent::DocumentOpened { path: to.to_string() });
@@ -55,7 +55,7 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let read = {
                 let path = path.clone();
-                runtime::blocking(move || fs_ops::read(&root, &path)).await
+                runtime::run_blocking(move || fs_ops::read(&root, &path)).await
             };
             let _ = window_handle.update(cx, |_, window, cx| {
                 this.update(cx, |ide, cx| match read {
@@ -90,7 +90,7 @@ impl IdeState {
             TabContent::Binary
         } else {
             let text = file.content.unwrap_or_default();
-            let language = language_for(&path);
+            let language = detect_language(&path);
             let editor = cx.new(|cx| {
                 let mut editor = EditorState::new(window, cx).language(language);
                 editor.set_value(text, window, cx);
@@ -100,7 +100,7 @@ impl IdeState {
                 let path = path.clone();
                 cx.subscribe(&editor, move |ide, _, event: &InputEvent, cx| {
                     if let InputEvent::Change = event {
-                        ide.document_changed(&path, cx);
+                        ide.on_document_changed(&path, cx);
                     }
                 })
             };
@@ -115,7 +115,7 @@ impl IdeState {
         let is_text = matches!(content, TabContent::Text(_));
         self.tabs.push(Tab {
             key: path.clone(),
-            name: name_of(&path).to_string(),
+            name: extract_name(&path).to_string(),
             path: path.clone(),
             content,
             dirty: false,
@@ -128,7 +128,7 @@ impl IdeState {
         cx.notify();
     }
 
-    fn document_changed(&mut self, path: &str, cx: &mut Context<Self>) {
+    fn on_document_changed(&mut self, path: &str, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.key == path) else { return };
         if let TabContent::Text(document) = &mut tab.content {
             document.version += 1;

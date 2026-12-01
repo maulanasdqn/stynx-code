@@ -15,8 +15,8 @@ use gpui_kit::{
 
 use crate::state::chat::{FeedItem, FeedKind};
 use crate::ui::theme::{self, Palette};
-use tool_cards::{action_card, cross_workspace};
-use user_bubble::user_bubble;
+use tool_cards::{render_action_card, render_cross_workspace};
+use user_bubble::render_user_bubble;
 
 #[derive(Default)]
 pub struct FeedUi {
@@ -32,11 +32,11 @@ pub fn render_item(
     streaming_last: bool,
     cx: &mut App,
 ) -> AnyElement {
-    let palette = *theme::palette(cx);
+    let palette = *theme::get_palette(cx);
     let expanded = ui.read(cx).expanded.contains(&item.id);
     match &item.kind {
         FeedKind::User { text, images, reference_count, context } => {
-            user_bubble(item.id, text, images, *reference_count, context.as_deref(), palette, cx)
+            render_user_bubble(item.id, text, images, *reference_count, context.as_deref(), palette, cx)
         }
         FeedKind::Assistant { text } => v_flex()
             .gap_1()
@@ -53,14 +53,14 @@ pub fn render_item(
                     .stream_fade(streaming_last),
             )
             .into_any_element(),
-        FeedKind::Thinking { text } => thinking(item.id, text, expanded, toggle, palette),
+        FeedKind::Thinking { text } => render_thinking(item.id, text, expanded, toggle, palette),
         FeedKind::Tool(tool) if tool.name == "message_workspace" => {
-            cross_workspace(tool, false, palette)
+            render_cross_workspace(tool, false, palette)
         }
         FeedKind::Tool(tool) if tool.name == "incoming_workspace" => {
-            cross_workspace(tool, true, palette)
+            render_cross_workspace(tool, true, palette)
         }
-        FeedKind::Tool(tool) => action_card(item.id, tool, expanded, toggle, palette, cx),
+        FeedKind::Tool(tool) => render_action_card(item.id, tool, expanded, toggle, palette, cx),
         FeedKind::Compact { original_turns } => h_flex()
             .gap_3()
             .py_1()
@@ -78,7 +78,7 @@ pub fn render_item(
     }
 }
 
-fn thinking(id: u64, text: &str, expanded: bool, toggle: ToggleRow, palette: Palette) -> AnyElement {
+fn render_thinking(id: u64, text: &str, expanded: bool, toggle: ToggleRow, palette: Palette) -> AnyElement {
     v_flex()
         .id(SharedString::from(format!("thinking-{id}")))
         .gap_1()
@@ -108,7 +108,7 @@ fn thinking(id: u64, text: &str, expanded: bool, toggle: ToggleRow, palette: Pal
         .into_any_element()
 }
 
-pub fn typing_indicator(palette: Palette) -> AnyElement {
+pub fn render_typing_indicator(palette: Palette) -> AnyElement {
     h_flex()
         .gap_2()
         .px_3()

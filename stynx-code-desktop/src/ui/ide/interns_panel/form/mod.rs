@@ -9,8 +9,8 @@ use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, SharedString
 use crate::application::interns::{InternEntry, save_at};
 use crate::runtime;
 use crate::state::app_state::AppState;
-pub use presets::settings_file;
-use presets::{PROVIDERS, is_valid, key_env, key_env_placeholder};
+pub use presets::resolve_settings_path;
+use presets::{PROVIDERS, is_valid, resolve_key_env, get_key_env_placeholder};
 pub use view::open;
 
 type Choices = Vec<SharedString>;
@@ -60,12 +60,12 @@ impl InternForm {
         let name = field("netra", Some(&draft.name), false);
         let model = field("deepseek/deepseek-v4-flash", Some(&draft.model), false);
         let base_url = field("https://api.example.com/v1", draft.base_url.as_deref(), false);
-        let key_env = field(key_env_placeholder(&draft.provider), draft.api_key_env.as_deref(), false);
+        let key_env = field(get_key_env_placeholder(&draft.provider), draft.api_key_env.as_deref(), false);
         let api_key = field("Leave empty to keep the current key", None, true);
         let description = field("What the agent should use it for", draft.description.as_deref(), false);
 
         let mut subscriptions = vec![cx.subscribe_in(&provider, window, |form, _, _: &SelectEvent<Choices>, window, cx| {
-            let placeholder = key_env_placeholder(&form.provider_id(cx));
+            let placeholder = get_key_env_placeholder(&form.get_provider_id(cx));
             form.key_env.update(cx, |input, cx| input.set_placeholder(placeholder, window, cx));
             cx.notify();
         })];
@@ -94,7 +94,7 @@ impl InternForm {
         }
     }
 
-    fn provider_id(&self, cx: &App) -> String {
+    fn get_provider_id(&self, cx: &App) -> String {
         let selected = self.provider.read(cx).selected_value();
         self.providers
             .iter()
@@ -103,12 +103,12 @@ impl InternForm {
             .unwrap_or_default()
     }
 
-    fn entry(&self, cx: &App) -> InternEntry {
+    fn build_intern_entry(&self, cx: &App) -> InternEntry {
         let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_string();
         let optional = |input: &Entity<InputState>| Some(text(input)).filter(|value| !value.is_empty());
         InternEntry {
             name: text(&self.name),
-            provider: self.provider_id(cx),
+            provider: self.get_provider_id(cx),
             model: text(&self.model),
             description: optional(&self.description),
             base_url: optional(&self.base_url),
@@ -117,11 +117,11 @@ impl InternForm {
     }
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let entry = self.entry(cx);
+        let entry = self.build_intern_entry(cx);
         if self.busy || !is_valid(&entry) {
             return;
         }
-        let path = match settings_file() {
+        let path = match resolve_settings_path() {
             Ok(path) => path,
             Err(error) => {
                 self.error = Some(error);
@@ -131,12 +131,12 @@ impl InternForm {
         };
         let previous = self.previous.clone();
         let api_key = self.api_key.read(cx).value().to_string();
-        let key_env = key_env(&entry);
+        let key_env = resolve_key_env(&entry);
         self.busy = true;
         self.error = None;
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
-            let result = runtime::blocking(move || save_at(&path, &entry, previous.as_deref())).await;
+            let result = runtime::run_blocking(move || save_at(&path, &entry, previous.as_deref())).await;
             this.update_in(cx, |form, window, cx| {
                 form.busy = false;
                 match result {

@@ -31,7 +31,7 @@ pub struct Palette {
 impl Global for Palette {}
 
 impl Palette {
-    pub fn light() -> Self {
+    pub fn new_light() -> Self {
         Self {
             dark: false,
             text_bg: rgb(0xffffff).into(),
@@ -59,7 +59,7 @@ impl Palette {
         }
     }
 
-    pub fn dark() -> Self {
+    pub fn new_dark() -> Self {
         Self {
             dark: true,
             text_bg: rgb(0x1e1e1e).into(),
@@ -88,7 +88,7 @@ impl Palette {
     }
 }
 
-pub fn palette(cx: &App) -> &Palette {
+pub fn get_palette(cx: &App) -> &Palette {
     cx.global::<Palette>()
 }
 
@@ -98,14 +98,14 @@ pub fn apply(window: &mut Window, cx: &mut App) {
 }
 
 #[cfg(feature = "dev-screenshot")]
-pub fn force(dark: bool, window: &mut Window, cx: &mut App) {
+pub fn set_appearance(dark: bool, window: &mut Window, cx: &mut App) {
     use gpui_kit::component::ThemeMode;
     Theme::change(if dark { ThemeMode::Dark } else { ThemeMode::Light }, Some(window), cx);
     push_palette(cx);
 }
 
 fn push_palette(cx: &mut App) {
-    let palette = if Theme::global(cx).is_dark() { Palette::dark() } else { Palette::light() };
+    let palette = if Theme::global(cx).is_dark() { Palette::new_dark() } else { Palette::new_light() };
     cx.set_global(palette);
     Theme::update(cx, |theme| {
         theme.font_size = px(14.);

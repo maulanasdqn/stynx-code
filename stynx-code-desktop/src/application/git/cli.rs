@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 static GIT_LOCK: Mutex<()> = Mutex::new(());
 
-pub fn git(dir: &Path, args: &[&str]) -> Result<Output, String> {
+pub fn run_git(dir: &Path, args: &[&str]) -> Result<Output, String> {
     let _guard = GIT_LOCK.lock().map_err(|e| e.to_string())?;
     let mut command = std::process::Command::new("git");
     crate::application::env_path::apply(&mut command);
@@ -18,19 +18,19 @@ pub fn git(dir: &Path, args: &[&str]) -> Result<Output, String> {
         .map_err(|error| format!("failed to run git: {error}"))
 }
 
-pub fn failure(output: &Output, fallback: &str) -> String {
+pub fn format_failure(output: &Output, fallback: &str) -> String {
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
     let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
     [stderr, stdout].into_iter().find(|text| !text.is_empty()).unwrap_or_else(|| fallback.to_string())
 }
 
 pub fn run(dir: &Path, args: &[&str], fallback: &str) -> Result<Output, String> {
-    let output = git(dir, args)?;
-    if output.status.success() { Ok(output) } else { Err(failure(&output, fallback)) }
+    let output = run_git(dir, args)?;
+    if output.status.success() { Ok(output) } else { Err(format_failure(&output, fallback)) }
 }
 
-pub fn repo_root(workspace: &Path) -> Option<PathBuf> {
-    let output = git(workspace, &["rev-parse", "--show-toplevel"]).ok()?;
+pub fn find_repo_root(workspace: &Path) -> Option<PathBuf> {
+    let output = run_git(workspace, &["rev-parse", "--show-toplevel"]).ok()?;
     if !output.status.success() {
         return None;
     }
@@ -39,5 +39,5 @@ pub fn repo_root(workspace: &Path) -> Option<PathBuf> {
 }
 
 pub fn has_head(root: &Path) -> bool {
-    git(root, &["rev-parse", "--verify", "-q", "HEAD"]).is_ok_and(|output| output.status.success())
+    run_git(root, &["rev-parse", "--verify", "-q", "HEAD"]).is_ok_and(|output| output.status.success())
 }

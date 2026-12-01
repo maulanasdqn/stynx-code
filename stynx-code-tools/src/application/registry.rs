@@ -23,7 +23,7 @@ impl ToolRegistry {
         self.tools.get(name)
     }
 
-    fn make_tool_def(t: &dyn Tool) -> Value {
+    fn build_tool_definition(t: &dyn Tool) -> Value {
         let mut def = json!({
             "name": t.name(),
             "description": t.description(),
@@ -35,14 +35,14 @@ impl ToolRegistry {
         def
     }
 
-    pub fn tool_definitions_filtered<F>(&self, predicate: F) -> Vec<Value>
+    pub fn list_tool_definitions<F>(&self, predicate: F) -> Vec<Value>
     where
         F: Fn(&dyn Tool) -> bool,
     {
         self.tools
             .values()
             .filter(|t| predicate(t.as_ref()))
-            .map(|t| Self::make_tool_def(t.as_ref()))
+            .map(|t| Self::build_tool_definition(t.as_ref()))
             .collect()
     }
 
@@ -52,7 +52,7 @@ impl ToolRegistry {
         names
     }
 
-    pub fn clone_excluding(&self, exclude: &[&str]) -> Self {
+    pub fn copy_without(&self, exclude: &[&str]) -> Self {
         let tools = self
             .tools
             .iter()
@@ -62,7 +62,7 @@ impl ToolRegistry {
         Self { tools }
     }
 
-    pub fn keep_only(&self, keep: &[&str]) -> Self {
+    pub fn copy_with_only(&self, keep: &[&str]) -> Self {
         let tools = self
             .tools
             .iter()

@@ -23,11 +23,11 @@ impl Widget for QuitConfirmDialog {
         for dy in 0..dialog.height {
             for dx in 0..dialog.width {
                 buf[(dialog.x + dx, dialog.y + dy)]
-                    .set_style(Style::default().bg(theme::BACKGROUND_PANEL()));
+                    .set_style(Style::default().bg(theme::get_background_panel()));
             }
             buf[(dialog.x, dialog.y + dy)]
                 .set_char('▌')
-                .set_style(Style::default().fg(theme::ERROR()).bg(theme::BACKGROUND_PANEL()));
+                .set_style(Style::default().fg(theme::get_error()).bg(theme::get_background_panel()));
         }
 
         let inner = Rect {
@@ -40,13 +40,13 @@ impl Widget for QuitConfirmDialog {
         let lines = vec![
             Line::from(Span::styled(
                 "Quit stynx?",
-                Style::default().fg(theme::TEXT()).add_modifier(Modifier::BOLD),
+                Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD),
             )),
             Line::from(vec![
-                Span::styled("y", Style::default().fg(theme::SUCCESS()).add_modifier(Modifier::BOLD)),
-                Span::styled(" confirm  ", Style::default().fg(theme::MUTED())),
-                Span::styled("any key", Style::default().fg(theme::ERROR()).add_modifier(Modifier::BOLD)),
-                Span::styled(" cancel", Style::default().fg(theme::MUTED())),
+                Span::styled("y", Style::default().fg(theme::get_success()).add_modifier(Modifier::BOLD)),
+                Span::styled(" confirm  ", Style::default().fg(theme::get_muted())),
+                Span::styled("any key", Style::default().fg(theme::get_error()).add_modifier(Modifier::BOLD)),
+                Span::styled(" cancel", Style::default().fg(theme::get_muted())),
             ]),
         ];
 

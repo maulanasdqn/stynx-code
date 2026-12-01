@@ -1,4 +1,4 @@
-pub fn project_from_cwd(cwd: &str) -> String {
+pub fn extract_project_name(cwd: &str) -> String {
     std::path::Path::new(cwd)
         .file_name()
         .map(|name| name.to_string_lossy().to_string())

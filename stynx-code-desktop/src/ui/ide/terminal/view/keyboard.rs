@@ -9,7 +9,7 @@ use super::super::keys::{self, ClipboardShortcut};
 use super::TerminalView;
 
 impl TerminalView {
-    fn input(&mut self, bytes: &[u8], cx: &mut Context<Self>) {
+    fn write_input(&mut self, bytes: &[u8], cx: &mut Context<Self>) {
         if self.exited {
             return;
         }
@@ -18,14 +18,14 @@ impl TerminalView {
         cx.notify();
     }
 
-    pub(super) fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        match keys::clipboard_shortcut(&event.keystroke) {
+    pub(super) fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match keys::match_clipboard_shortcut(&event.keystroke) {
             Some(ClipboardShortcut::Copy) => {
                 self.copy_selection(cx);
             }
             Some(ClipboardShortcut::Paste) => self.paste_clipboard(cx),
-            None => match keys::key_bytes(&event.keystroke, *self.term.mode(), window.capslock().on) {
-                Some(bytes) => self.input(&bytes, cx),
+            None => match keys::encode_key(&event.keystroke, *self.term.mode(), window.capslock().on) {
+                Some(bytes) => self.write_input(&bytes, cx),
                 None => return,
             },
         }
@@ -53,7 +53,7 @@ impl TerminalView {
     fn paste_clipboard(&mut self, cx: &mut Context<Self>) {
         let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else { return };
         let bytes = keys::paste_bytes(&text, self.term.mode().contains(TermMode::BRACKETED_PASTE));
-        self.input(&bytes, cx);
+        self.write_input(&bytes, cx);
     }
 
     pub(super) fn select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {

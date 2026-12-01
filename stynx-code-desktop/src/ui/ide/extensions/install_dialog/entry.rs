@@ -8,13 +8,13 @@ use crate::domain::ide_mcp::{McpEntry, McpPlan};
 static PLACEHOLDER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\{([^}]+)\}").expect("placeholder pattern is valid"));
 
-fn fill(template: &str, values: &HashMap<String, String>) -> String {
+fn replace_placeholders(template: &str, values: &HashMap<String, String>) -> String {
     PLACEHOLDER
         .replace_all(template, |caps: &Captures| values.get(&caps[1]).cloned().unwrap_or_default())
         .into_owned()
 }
 
-pub(super) fn build_entry(plan: &McpPlan, values: &HashMap<String, String>) -> McpEntry {
+pub(super) fn build_mcp_entry(plan: &McpPlan, values: &HashMap<String, String>) -> McpEntry {
     let env = plan
         .inputs
         .iter()
@@ -24,10 +24,10 @@ pub(super) fn build_entry(plan: &McpPlan, values: &HashMap<String, String>) -> M
             (!value.is_empty()).then(|| (input.key.clone(), value.to_string()))
         })
         .collect();
-    McpEntry { command: plan.command.clone(), args: plan.args.iter().map(|arg| fill(arg, values)).collect(), env }
+    McpEntry { command: plan.command.clone(), args: plan.args.iter().map(|arg| replace_placeholders(arg, values)).collect(), env }
 }
 
-pub(super) fn missing_inputs<'a>(plan: &'a McpPlan, values: &HashMap<String, String>) -> Vec<&'a str> {
+pub(super) fn list_missing_inputs<'a>(plan: &'a McpPlan, values: &HashMap<String, String>) -> Vec<&'a str> {
     plan.inputs
         .iter()
         .filter(|input| input.required && values.get(&input.key).is_none_or(|value| value.trim().is_empty()))
@@ -35,7 +35,7 @@ pub(super) fn missing_inputs<'a>(plan: &'a McpPlan, values: &HashMap<String, Str
         .collect()
 }
 
-pub(super) fn preview(plan: &McpPlan, values: &HashMap<String, String>) -> String {
+pub(super) fn format_preview(plan: &McpPlan, values: &HashMap<String, String>) -> String {
     let shown: HashMap<String, String> = plan
         .inputs
         .iter()
@@ -49,7 +49,7 @@ pub(super) fn preview(plan: &McpPlan, values: &HashMap<String, String>) -> Strin
             (input.key.clone(), display)
         })
         .collect();
-    let entry = build_entry(plan, &shown);
+    let entry = build_mcp_entry(plan, &shown);
     entry
         .env
         .iter()
@@ -65,7 +65,7 @@ mod tests {
     use super::*;
     use crate::domain::ide_mcp::McpInput;
 
-    fn input(key: &str, target: &str, required: bool, secret: bool) -> McpInput {
+    fn build_input(key: &str, target: &str, required: bool, secret: bool) -> McpInput {
         McpInput {
             key: key.into(),
             label: key.into(),
@@ -77,26 +77,26 @@ mod tests {
         }
     }
 
-    fn plan() -> McpPlan {
+    fn build_plan() -> McpPlan {
         McpPlan {
             kind: "npm".into(),
             command: "npx".into(),
             args: vec!["-y".into(), "@acme/mcp@1.0.0".into(), "--root".into(), "{root}".into(), "{}".into(), "x-{unknown}".into()],
             inputs: vec![
-                input("API_TOKEN", "env", true, true),
-                input("REGION", "env", false, false),
-                input("root", "arg", true, false),
+                build_input("API_TOKEN", "env", true, true),
+                build_input("REGION", "env", false, false),
+                build_input("root", "arg", true, false),
             ],
         }
     }
 
-    fn values(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+    fn build_values(pairs: &[(&str, &str)]) -> HashMap<String, String> {
         pairs.iter().map(|(key, value)| (key.to_string(), value.to_string())).collect()
     }
 
     #[test]
     fn test_entry_fills_args_and_keeps_only_set_env_inputs() {
-        let entry = build_entry(&plan(), &values(&[("API_TOKEN", "  secret  "), ("REGION", "   "), ("root", "/srv")]));
+        let entry = build_mcp_entry(&build_plan(), &build_values(&[("API_TOKEN", "  secret  "), ("REGION", "   "), ("root", "/srv")]));
         assert_eq!(entry.command, "npx");
         assert_eq!(entry.args, ["-y", "@acme/mcp@1.0.0", "--root", "/srv", "{}", "x-"]);
         assert_eq!(entry.env.len(), 1);
@@ -109,26 +109,26 @@ mod tests {
             kind: "remote".into(),
             command: "npx".into(),
             args: vec!["-y".into(), "mcp-remote".into(), "https://x".into(), "--header".into(), "Authorization: Bearer {token}".into()],
-            inputs: vec![input("token", "arg", true, true)],
+            inputs: vec![build_input("token", "arg", true, true)],
         };
-        let entry = build_entry(&plan, &values(&[("token", "abc")]));
+        let entry = build_mcp_entry(&plan, &build_values(&[("token", "abc")]));
         assert_eq!(entry.args[4], "Authorization: Bearer abc");
         assert!(entry.env.is_empty());
     }
 
     #[test]
     fn test_required_inputs_must_not_be_blank() {
-        let plan = plan();
-        assert_eq!(missing_inputs(&plan, &values(&[])), ["API_TOKEN", "root"]);
-        assert_eq!(missing_inputs(&plan, &values(&[("API_TOKEN", " "), ("root", "/srv")])), ["API_TOKEN"]);
-        assert!(missing_inputs(&plan, &values(&[("API_TOKEN", "t"), ("root", "/srv")])).is_empty());
+        let plan = build_plan();
+        assert_eq!(list_missing_inputs(&plan, &build_values(&[])), ["API_TOKEN", "root"]);
+        assert_eq!(list_missing_inputs(&plan, &build_values(&[("API_TOKEN", " "), ("root", "/srv")])), ["API_TOKEN"]);
+        assert!(list_missing_inputs(&plan, &build_values(&[("API_TOKEN", "t"), ("root", "/srv")])).is_empty());
     }
 
     #[test]
     fn test_preview_masks_secrets_and_names_blank_inputs() {
-        let shown = preview(&plan(), &values(&[("API_TOKEN", "secret"), ("root", "/srv")]));
+        let shown = format_preview(&build_plan(), &build_values(&[("API_TOKEN", "secret"), ("root", "/srv")]));
         assert_eq!(shown, "API_TOKEN=•••• REGION=<REGION> npx -y @acme/mcp@1.0.0 --root /srv {} x-");
-        let blank = preview(&plan(), &values(&[]));
+        let blank = format_preview(&build_plan(), &build_values(&[]));
         assert!(blank.starts_with("API_TOKEN=<API_TOKEN> REGION=<REGION> npx"));
         assert!(blank.contains("--root <root>"));
     }

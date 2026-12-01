@@ -52,7 +52,7 @@ impl Tool for TeamCreateTool {
             .and_then(|v| v.as_str())
             .ok_or_else(|| stynx_code_errors::AppError::Tool("missing 'description' field".into()))?;
 
-        let team_id = format!("team-{:08x}", rand_id());
+        let team_id = format!("team-{:08x}", compute_random_id());
 
         tracing::info!(name, description, team_id, "creating team (stub)");
 
@@ -60,7 +60,7 @@ impl Tool for TeamCreateTool {
     }
 }
 
-fn rand_id() -> u32 {
+fn compute_random_id() -> u32 {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
     let mut h = DefaultHasher::new();

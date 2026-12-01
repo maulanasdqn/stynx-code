@@ -30,7 +30,7 @@ impl ChatState {
         &self.changes
     }
 
-    pub(super) fn record_file_change(&mut self, tool: &str, input: &str, cx: &mut Context<Self>) {
+    pub(super) fn add_file_change(&mut self, tool: &str, input: &str, cx: &mut Context<Self>) {
         let Ok(args) = serde_json::from_str::<serde_json::Value>(input) else { return };
         let Some(path) = args["file_path"].as_str().or_else(|| args["path"].as_str()) else {
             return;
@@ -53,7 +53,7 @@ impl ChatState {
         if tool == "file_write" {
             let read_path = path.clone();
             cx.spawn(async move |this, cx| {
-                let content = runtime::blocking(move || read_capped(&read_path)).await;
+                let content = runtime::run_blocking(move || read_capped(&read_path)).await;
                 this.update(cx, |chat, cx| {
                     let lines: Vec<String> = match content {
                         Ok(text) => text.split('\n').map(str::to_string).collect(),

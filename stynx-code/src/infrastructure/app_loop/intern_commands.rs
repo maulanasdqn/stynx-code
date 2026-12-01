@@ -28,8 +28,8 @@ or set DEEPSEEK_API_KEY / OPENROUTER_API_KEY in .env and restart.",
         ));
         self.tui.draw().ok();
 
-        let prev_mode = PermissionMode::load(&self.mode_flag);
-        PermissionMode::AutoAccept.store(&self.mode_flag);
+        let previous_mode = PermissionMode::load(&self.mode_flag);
+        PermissionMode::AutoAccept.apply_to(&self.mode_flag);
 
         let (summary, markdown) = intern_bench::run_intern_bench(
             &self.intern_tools,
@@ -40,7 +40,7 @@ or set DEEPSEEK_API_KEY / OPENROUTER_API_KEY in .env and restart.",
             filter,
         ).await;
 
-        prev_mode.store(&self.mode_flag);
+        previous_mode.apply_to(&self.mode_flag);
 
         self.write_bench_report(&markdown);
         self.tui.state.push_system_message(summary);

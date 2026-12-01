@@ -7,7 +7,7 @@ pub enum ClipboardShortcut {
     Paste,
 }
 
-pub fn clipboard_shortcut(keystroke: &Keystroke) -> Option<ClipboardShortcut> {
+pub fn match_clipboard_shortcut(keystroke: &Keystroke) -> Option<ClipboardShortcut> {
     let m = &keystroke.modifiers;
     let chord = if cfg!(target_os = "macos") {
         m.platform && !m.control && !m.alt && !m.shift
@@ -21,7 +21,7 @@ pub fn clipboard_shortcut(keystroke: &Keystroke) -> Option<ClipboardShortcut> {
     }
 }
 
-pub fn key_bytes(keystroke: &Keystroke, mode: TermMode, capslock: bool) -> Option<Vec<u8>> {
+pub fn encode_key(keystroke: &Keystroke, mode: TermMode, capslock: bool) -> Option<Vec<u8>> {
     let m = &keystroke.modifiers;
     if m.platform {
         return None;
@@ -37,32 +37,32 @@ pub fn key_bytes(keystroke: &Keystroke, mode: TermMode, capslock: bool) -> Optio
         "escape" => meta(b"\x1b"),
         "space" if m.control => meta(b"\0"),
         "space" => meta(b" "),
-        "up" => cursor_key(b'A', param, app_cursor),
-        "down" => cursor_key(b'B', param, app_cursor),
+        "up" => encode_cursor_key(b'A', param, app_cursor),
+        "down" => encode_cursor_key(b'B', param, app_cursor),
         "right" if cfg!(target_os = "macos") && param == 3 => b"\x1bf".to_vec(),
-        "right" => cursor_key(b'C', param, app_cursor),
+        "right" => encode_cursor_key(b'C', param, app_cursor),
         "left" if cfg!(target_os = "macos") && param == 3 => b"\x1bb".to_vec(),
-        "left" => cursor_key(b'D', param, app_cursor),
-        "home" => cursor_key(b'H', param, app_cursor),
-        "end" => cursor_key(b'F', param, app_cursor),
-        "insert" => tilde_key(2, param),
-        "delete" => tilde_key(3, param),
-        "pageup" => tilde_key(5, param),
-        "pagedown" => tilde_key(6, param),
-        "f1" => function_key(b'P', param),
-        "f2" => function_key(b'Q', param),
-        "f3" => function_key(b'R', param),
-        "f4" => function_key(b'S', param),
-        "f5" => tilde_key(15, param),
-        "f6" => tilde_key(17, param),
-        "f7" => tilde_key(18, param),
-        "f8" => tilde_key(19, param),
-        "f9" => tilde_key(20, param),
-        "f10" => tilde_key(21, param),
-        "f11" => tilde_key(23, param),
-        "f12" => tilde_key(24, param),
-        key if m.control => meta(&[control_byte(key)?]),
-        key if m.alt && key.chars().count() == 1 => meta(shifted(key, m.shift).as_bytes()),
+        "left" => encode_cursor_key(b'D', param, app_cursor),
+        "home" => encode_cursor_key(b'H', param, app_cursor),
+        "end" => encode_cursor_key(b'F', param, app_cursor),
+        "insert" => encode_tilde_key(2, param),
+        "delete" => encode_tilde_key(3, param),
+        "pageup" => encode_tilde_key(5, param),
+        "pagedown" => encode_tilde_key(6, param),
+        "f1" => encode_function_key(b'P', param),
+        "f2" => encode_function_key(b'Q', param),
+        "f3" => encode_function_key(b'R', param),
+        "f4" => encode_function_key(b'S', param),
+        "f5" => encode_tilde_key(15, param),
+        "f6" => encode_tilde_key(17, param),
+        "f7" => encode_tilde_key(18, param),
+        "f8" => encode_tilde_key(19, param),
+        "f9" => encode_tilde_key(20, param),
+        "f10" => encode_tilde_key(21, param),
+        "f11" => encode_tilde_key(23, param),
+        "f12" => encode_tilde_key(24, param),
+        key if m.control => meta(&[encode_control_key(key)?]),
+        key if m.alt && key.chars().count() == 1 => meta(apply_shift(key, m.shift).as_bytes()),
         _ => {
             let text = keystroke.key_char.as_ref()?;
             let text =
@@ -93,7 +93,7 @@ pub fn scroll_arrow(up: bool, mode: TermMode) -> &'static [u8] {
     }
 }
 
-fn cursor_key(code: u8, param: u8, app_cursor: bool) -> Vec<u8> {
+fn encode_cursor_key(code: u8, param: u8, app_cursor: bool) -> Vec<u8> {
     if param > 1 {
         format!("\x1b[1;{param}{}", code as char).into_bytes()
     } else if app_cursor {
@@ -103,15 +103,15 @@ fn cursor_key(code: u8, param: u8, app_cursor: bool) -> Vec<u8> {
     }
 }
 
-fn function_key(code: u8, param: u8) -> Vec<u8> {
+fn encode_function_key(code: u8, param: u8) -> Vec<u8> {
     if param > 1 { format!("\x1b[1;{param}{}", code as char).into_bytes() } else { vec![0x1b, b'O', code] }
 }
 
-fn tilde_key(number: u8, param: u8) -> Vec<u8> {
+fn encode_tilde_key(number: u8, param: u8) -> Vec<u8> {
     if param > 1 { format!("\x1b[{number};{param}~").into_bytes() } else { format!("\x1b[{number}~").into_bytes() }
 }
 
-fn control_byte(key: &str) -> Option<u8> {
+fn encode_control_key(key: &str) -> Option<u8> {
     let [byte] = key.as_bytes() else { return None };
     match byte {
         b'a'..=b'z' => Some(byte - b'a' + 1),
@@ -126,7 +126,7 @@ fn control_byte(key: &str) -> Option<u8> {
     }
 }
 
-fn shifted(key: &str, shift: bool) -> String {
+fn apply_shift(key: &str, shift: bool) -> String {
     if shift { key.to_uppercase() } else { key.to_string() }
 }
 

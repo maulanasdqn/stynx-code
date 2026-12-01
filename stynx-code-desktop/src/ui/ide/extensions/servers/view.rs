@@ -10,13 +10,13 @@ use gpui_kit::{
 };
 
 use super::ServersTab;
-use super::status::{Status, matches_filter, status};
-use crate::domain::ide_lsp::ServerInfo;
+use super::status::{Status, is_filter_match, compute_status};
+use crate::domain::ide_lsp::ServerListing;
 use crate::ui::TooltipText as _;
 use crate::ui::theme::{self, Palette};
 
 impl ServersTab {
-    fn render_server(&self, server: &ServerInfo, palette: Palette, cx: &mut Context<Self>) -> AnyElement {
+    fn render_server(&self, server: &ServerListing, palette: Palette, cx: &mut Context<Self>) -> AnyElement {
         let id = server.id.clone();
         let busy = self.busy.contains(&id);
         let mono = cx.theme().mono_font_family.clone();
@@ -51,12 +51,12 @@ impl ServersTab {
             None
         };
 
-        let detail = match status(server) {
+        let detail = match compute_status(server) {
             Status::Managed => div().child("Installed by Stynx").into_any_element(),
             Status::Found(path) => div()
                 .id(SharedString::from(format!("lsp-path-{id}")))
                 .truncate()
-                .tooltip_text(path.to_string())
+                .with_tooltip(path.to_string())
                 .child(path.to_string())
                 .into_any_element(),
             Status::Installable => div().child("Not installed — installs into ~/.stynx/lsp with npm").into_any_element(),
@@ -121,12 +121,12 @@ impl ServersTab {
 
 impl Render for ServersTab {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let needle = self.filter.read(cx).value().trim().to_lowercase();
         let rows: Vec<AnyElement> = self
             .servers
             .iter()
-            .filter(|server| matches_filter(server, &needle))
+            .filter(|server| is_filter_match(server, &needle))
             .map(|server| self.render_server(server, palette, cx))
             .collect();
         let empty = rows.is_empty() && !self.servers.is_empty();

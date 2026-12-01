@@ -92,7 +92,7 @@ impl ChatState {
                 let alive = this
                     .update(cx, |chat, cx| {
                         for event in batch {
-                            chat.reduce(event, cx);
+                            chat.apply_event(event, cx);
                         }
                         cx.notify();
                     })

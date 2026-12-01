@@ -1,18 +1,18 @@
 use crate::prompt_sections::{
-    EnvInfo, actions_section, caveman_section, doing_tasks_section, efficiency_section,
-    engineering_section, environment_section, intro_section, system_section, tone_section,
-    using_tools_section,
+    Environment, build_actions_section, build_caveman_section, build_tasks_section, build_efficiency_section,
+    build_engineering_section, build_environment_section, build_intro_section, build_system_section, build_tone_section,
+    build_tools_section,
 };
 
 mod environment;
 mod intern_guidance;
 
-pub use environment::build_env_info;
+pub use environment::build_environment;
 
 use environment::{is_rust_project, load_claude_md};
 use intern_guidance::{build_intercept_section, build_mentor_section, build_session_section};
 
-fn today_date() -> String {
+fn format_today_date() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -40,28 +40,28 @@ fn is_leap(y: u32) -> bool {
     (y.is_multiple_of(4) && !y.is_multiple_of(100)) || y.is_multiple_of(400)
 }
 
-pub fn make_system_prompt(
-    env: &EnvInfo,
+pub fn build_system_prompt(
+    env: &Environment,
     tool_names: &[String],
     skills: &[(String, String, Option<String>)],
     commit_attribution: bool,
 ) -> String {
-    let today = today_date();
+    let today = format_today_date();
 
     let mut sections = vec![
-        intro_section(),
-        system_section(),
-        doing_tasks_section(),
-        engineering_section(),
-        actions_section(),
-        using_tools_section(tool_names),
-        tone_section(),
-        efficiency_section(),
-        caveman_section(),
+        build_intro_section(),
+        build_system_section(),
+        build_tasks_section(),
+        build_engineering_section(),
+        build_actions_section(),
+        build_tools_section(tool_names),
+        build_tone_section(),
+        build_efficiency_section(),
+        build_caveman_section(),
     ];
 
     if is_rust_project(&env.cwd) {
-        sections.push(rust_section());
+        sections.push(build_rust_section());
     }
 
     sections.push(build_session_section());
@@ -95,7 +95,7 @@ pub fn make_system_prompt(
  - Single-responsibility files. Low coupling, high cohesion."
     ));
 
-    sections.push(environment_section(env));
+    sections.push(build_environment_section(env));
 
     if let Some(ref gs) = env.git_status {
         sections.push(format!("gitStatus: {gs}"));
@@ -111,7 +111,7 @@ pub fn make_system_prompt(
     sections.join("\n\n")
 }
 
-fn rust_section() -> String {
+fn build_rust_section() -> String {
     "# Rust Project Context
  - Use `cargo check` (not build) for fast feedback. `cargo clippy -- -D warnings` for lints. `cargo fmt` for formatting.
  - Respect the borrow checker. Prefer `?` over `unwrap`. Use `-p <crate>` for workspace targets.

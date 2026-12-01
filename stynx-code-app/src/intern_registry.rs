@@ -24,14 +24,14 @@ pub struct InternRecord {
     pub last_action: Option<String>,
 }
 
-pub struct InternManager {
+pub struct InternRegistry {
     records: Mutex<HashMap<String, InternRecord>>,
     channels: Mutex<HashMap<String, oneshot::Receiver<Result<String, String>>>>,
     handles: Mutex<HashMap<String, JoinHandle<()>>>,
     counter: Mutex<u64>,
 }
 
-impl InternManager {
+impl InternRegistry {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             records: Mutex::new(HashMap::new()),
@@ -79,7 +79,7 @@ impl InternManager {
         }
     }
 
-    pub fn status_snapshot(&self, id: &str) -> Option<InternRecord> {
+    pub fn find_record(&self, id: &str) -> Option<InternRecord> {
         self.records.lock().unwrap().get(id).map(|r| InternRecord {
             id: r.id.clone(),
             intern: r.intern.clone(),
@@ -91,7 +91,7 @@ impl InternManager {
         })
     }
 
-    pub fn kill(&self, id: &str) -> bool {
+    pub fn stop(&self, id: &str) -> bool {
         let handle = self.handles.lock().unwrap().remove(id);
         if let Some(h) = handle {
             h.abort();

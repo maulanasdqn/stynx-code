@@ -6,11 +6,11 @@ use tokio::process::Command;
 
 static HOOK_WARN_ONCE: AtomicBool = AtomicBool::new(false);
 
-fn hooks_trusted() -> bool {
+fn can_run_hooks() -> bool {
     if std::env::var("STYNX_TRUST_HOOKS").ok().is_some_and(|v| matches!(v.as_str(), "1" | "true" | "yes")) {
         return true;
     }
-    if let Some(home) = stynx_code_config::home_dir() {
+    if let Some(home) = stynx_code_config::resolve_home_dir() {
         let cwd = std::env::current_dir().ok();
         if let Some(cwd) = cwd {
             let marker = home.join(".stynx").join("trusted_hook_projects");
@@ -25,7 +25,7 @@ fn hooks_trusted() -> bool {
     false
 }
 
-fn warn_hooks_blocked_once(hook_kind: &str) {
+fn log_hooks_blocked_once(hook_kind: &str) {
     if HOOK_WARN_ONCE.swap(true, Ordering::Relaxed) { return; }
     tracing::warn!(
         "blocked {hook_kind} hook from project .claude/settings.json — set STYNX_TRUST_HOOKS=1 or add the cwd to ~/.stynx/trusted_hook_projects to allow."
@@ -38,7 +38,7 @@ struct Outcome {
 }
 
 async fn run_cmd(command: &str, env_vars: &[(&str, &str)]) -> Outcome {
-    let (shell, flag) = stynx_code_config::shell_command();
+    let (shell, flag) = stynx_code_config::detect_shell_command();
     let mut cmd = Command::new(shell);
     cmd.arg(flag).arg(command);
     for (k, v) in env_vars {
@@ -53,7 +53,7 @@ async fn run_cmd(command: &str, env_vars: &[(&str, &str)]) -> Outcome {
     }
 }
 
-fn tool_matches(entry: &HookEntry, tool_name: &str) -> bool {
+fn is_tool_matched(entry: &HookEntry, tool_name: &str) -> bool {
     match &entry.matcher {
         None => true,
         Some(m) if m.is_empty() => true,
@@ -68,12 +68,12 @@ pub struct PreToolDecision {
 }
 
 pub async fn run_pre_tool_use(hooks: &HooksConfig, tool_name: &str, input_json: &str) -> PreToolDecision {
-    if !hooks.pre_tool_use.is_empty() && !hooks_trusted() {
-        warn_hooks_blocked_once("pre_tool_use");
+    if !hooks.pre_tool_use.is_empty() && !can_run_hooks() {
+        log_hooks_blocked_once("pre_tool_use");
         return PreToolDecision { blocked: false, reason: String::new(), output: String::new() };
     }
     let env = [("CLAUDE_TOOL_NAME", tool_name), ("CLAUDE_TOOL_INPUT", input_json)];
-    for entry in hooks.pre_tool_use.iter().filter(|e| tool_matches(e, tool_name)) {
+    for entry in hooks.pre_tool_use.iter().filter(|e| is_tool_matched(e, tool_name)) {
         let out = run_cmd(&entry.command, &env).await;
         if out.exit_code != 0 {
             let reason = if out.stdout.is_empty() {
@@ -96,8 +96,8 @@ pub async fn run_post_tool_use(
     input_json: &str,
     tool_output: &str,
 ) -> String {
-    if !hooks.post_tool_use.is_empty() && !hooks_trusted() {
-        warn_hooks_blocked_once("post_tool_use");
+    if !hooks.post_tool_use.is_empty() && !can_run_hooks() {
+        log_hooks_blocked_once("post_tool_use");
         return String::new();
     }
     let env = [
@@ -106,7 +106,7 @@ pub async fn run_post_tool_use(
         ("CLAUDE_TOOL_OUTPUT", tool_output),
     ];
     let mut out = String::new();
-    for entry in hooks.post_tool_use.iter().filter(|e| tool_matches(e, tool_name)) {
+    for entry in hooks.post_tool_use.iter().filter(|e| is_tool_matched(e, tool_name)) {
         let result = run_cmd(&entry.command, &env).await;
         if !result.stdout.is_empty() {
             if !out.is_empty() { out.push('\n'); }
@@ -117,8 +117,8 @@ pub async fn run_post_tool_use(
 }
 
 pub async fn run_stop_hooks(hooks: &HooksConfig) -> String {
-    if !hooks.stop.is_empty() && !hooks_trusted() {
-        warn_hooks_blocked_once("stop");
+    if !hooks.stop.is_empty() && !can_run_hooks() {
+        log_hooks_blocked_once("stop");
         return String::new();
     }
     let env: [(&str, &str); 0] = [];
@@ -134,8 +134,8 @@ pub async fn run_stop_hooks(hooks: &HooksConfig) -> String {
 }
 
 pub async fn run_session_start_hooks(hooks: &HooksConfig) -> String {
-    if !hooks.session_start.is_empty() && !hooks_trusted() {
-        warn_hooks_blocked_once("session_start");
+    if !hooks.session_start.is_empty() && !can_run_hooks() {
+        log_hooks_blocked_once("session_start");
         return String::new();
     }
     let env: [(&str, &str); 0] = [];

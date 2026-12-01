@@ -79,7 +79,7 @@ impl ChatView {
 
 impl Render for ChatView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let feed_len = self.chat.read(cx).feed().len();
         let streaming = self.chat.read(cx).is_streaming();
         let is_empty = self.rows == 0;
@@ -108,7 +108,7 @@ impl Render for ChatView {
                 Some(Trailing::Typing) => div()
                     .px_5()
                     .py_1p5()
-                    .child(h_flex().child(feed::typing_indicator(*theme::palette(cx))))
+                    .child(h_flex().child(feed::render_typing_indicator(*theme::get_palette(cx))))
                     .into_any_element(),
                 None => div().into_any_element(),
             }
@@ -119,7 +119,7 @@ impl Render for ChatView {
 
         let empty = is_empty.then(|| match self.agent_empty.as_ref().filter(|_| in_agent_panel) {
             Some(render) => render(window, cx),
-            None => default_empty(palette).into_any_element(),
+            None => render_default_empty(palette).into_any_element(),
         });
 
         v_flex()
@@ -135,7 +135,7 @@ impl Render for ChatView {
     }
 }
 
-fn default_empty(palette: theme::Palette) -> impl IntoElement {
+fn render_default_empty(palette: theme::Palette) -> impl IntoElement {
     v_flex()
         .flex_1()
         .items_center()

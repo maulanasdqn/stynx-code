@@ -24,7 +24,7 @@ pub trait ToolUI: Send + Sync {
 
     async fn ask_input(&self, prompt: &str, options: &[&str]) -> AppResult<String>;
 
-    fn display_message(&self, message: &str);
+    fn show_message(&self, message: &str);
 
     fn terminal_width(&self) -> usize;
 }

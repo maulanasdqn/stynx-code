@@ -40,7 +40,7 @@ impl EventListener for EventQueue {
 }
 
 impl TerminalView {
-    pub(super) fn pump(mut output: UnboundedReceiver<Vec<u8>>, cx: &mut Context<Self>) -> Task<()> {
+    pub(super) fn spawn_output_task(mut output: UnboundedReceiver<Vec<u8>>, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             while let Some(mut bytes) = output.next().await {
                 while bytes.len() < MAX_BATCH
@@ -48,45 +48,45 @@ impl TerminalView {
                 {
                     bytes.extend_from_slice(&more);
                 }
-                if this.update(cx, |view, cx| view.advance(&bytes, cx)).is_err() {
+                if this.update(cx, |view, cx| view.parse_output(&bytes, cx)).is_err() {
                     return;
                 }
                 cx.background_executor().timer(BATCH_WINDOW).await;
             }
-            let _ = this.update(cx, |view, cx| view.exit(cx));
+            let _ = this.update(cx, |view, cx| view.on_exited(cx));
         })
     }
 
-    fn advance(&mut self, bytes: &[u8], cx: &mut Context<Self>) {
+    fn parse_output(&mut self, bytes: &[u8], cx: &mut Context<Self>) {
         self.parser.advance(&mut self.term, bytes);
-        self.after_parse(cx);
+        self.on_parsed(cx);
     }
 
-    fn after_parse(&mut self, cx: &mut Context<Self>) {
+    fn on_parsed(&mut self, cx: &mut Context<Self>) {
         for event in self.events.take() {
-            self.handle_event(event, cx);
+            self.on_event(event, cx);
         }
         self.sync_flush = self.parser.sync_timeout().sync_timeout().map(|deadline| {
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(deadline.saturating_duration_since(Instant::now())).await;
                 let _ = this.update(cx, |view, cx| {
                     view.parser.stop_sync(&mut view.term);
-                    view.after_parse(cx);
+                    view.on_parsed(cx);
                 });
             })
         });
         cx.notify();
     }
 
-    fn handle_event(&mut self, event: Event, cx: &mut Context<Self>) {
+    fn on_event(&mut self, event: Event, cx: &mut Context<Self>) {
         match event {
             Event::PtyWrite(text) => self.pty.write(text.as_bytes()),
             Event::Title(title) => self.set_title(Some(title), cx),
             Event::ResetTitle => self.set_title(None, cx),
             Event::ClipboardStore(_, text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
             Event::ColorRequest(index, format) => {
-                let colors = TerminalColors::for_appearance(theme::palette(cx).dark);
-                self.pty.write(format(colors.indexed(index, self.term.colors())).as_bytes());
+                let colors = TerminalColors::from_appearance(theme::get_palette(cx).dark);
+                self.pty.write(format(colors.resolve_indexed(index, self.term.colors())).as_bytes());
             }
             Event::TextAreaSizeRequest(format) => {
                 let size = WindowSize {
@@ -108,7 +108,7 @@ impl TerminalView {
         }
     }
 
-    fn exit(&mut self, cx: &mut Context<Self>) {
+    fn on_exited(&mut self, cx: &mut Context<Self>) {
         self.exited = true;
         cx.emit(TerminalEvent::Exited);
         cx.notify();

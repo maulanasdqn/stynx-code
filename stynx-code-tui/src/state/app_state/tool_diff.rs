@@ -63,7 +63,7 @@ pub fn build_diff_for(tool: &str, input_json: &str) -> Vec<DiffLine> {
     out
 }
 
-pub fn excerpt_lines(text: &str, max_lines: usize, max_width: usize) -> Vec<String> {
+pub fn build_excerpt(text: &str, max_lines: usize, max_width: usize) -> Vec<String> {
     let mut lines: Vec<String> = text
         .lines()
         .filter(|l| !l.trim().is_empty())

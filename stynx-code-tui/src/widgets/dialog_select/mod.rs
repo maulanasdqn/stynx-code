@@ -47,7 +47,7 @@ impl<'a> DialogSelect<'a> {
         self
     }
 
-    fn dialog_rect(area: Rect) -> Rect {
+    fn compute_dialog_rect(area: Rect) -> Rect {
         let target_w = 78.min(area.width.saturating_sub(4));
         let target_h = 22.min(area.height.saturating_sub(4));
         let x = area.x + (area.width.saturating_sub(target_w)) / 2;
@@ -59,48 +59,48 @@ impl<'a> DialogSelect<'a> {
         Paragraph::new(Line::from(Span::styled(
             format!(" {} ", self.title),
             Style::default()
-                .fg(theme::TEXT())
-                .bg(theme::BACKGROUND_PANEL())
+                .fg(theme::get_text())
+                .bg(theme::get_background_panel())
                 .add_modifier(Modifier::BOLD),
         )))
-        .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+        .style(Style::default().bg(theme::get_background_panel()))
         .render(area, buf);
     }
 
     fn render_query(&self, area: Rect, buf: &mut Buffer) {
         let query_display = if self.query.is_empty() {
             Line::from(vec![
-                Span::styled("  › ", Style::default().fg(theme::ACCENT()).bg(theme::BACKGROUND_PANEL())),
+                Span::styled("  › ", Style::default().fg(theme::get_accent()).bg(theme::get_background_panel())),
                 Span::styled(
                     "type to filter…",
                     Style::default()
-                        .fg(theme::TEXT_MUTED())
-                        .bg(theme::BACKGROUND_PANEL())
+                        .fg(theme::get_text_muted())
+                        .bg(theme::get_background_panel())
                         .add_modifier(Modifier::ITALIC),
                 ),
             ])
         } else {
             Line::from(vec![
-                Span::styled("  › ", Style::default().fg(theme::ACCENT()).bg(theme::BACKGROUND_PANEL())),
+                Span::styled("  › ", Style::default().fg(theme::get_accent()).bg(theme::get_background_panel())),
                 Span::styled(
                     self.query.to_string(),
-                    Style::default().fg(theme::TEXT()).bg(theme::BACKGROUND_PANEL()),
+                    Style::default().fg(theme::get_text()).bg(theme::get_background_panel()),
                 ),
-                Span::styled("▏", Style::default().fg(theme::ACCENT()).bg(theme::BACKGROUND_PANEL())),
+                Span::styled("▏", Style::default().fg(theme::get_accent()).bg(theme::get_background_panel())),
             ])
         };
         Paragraph::new(query_display)
-            .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+            .style(Style::default().bg(theme::get_background_panel()))
             .render(area, buf);
     }
 
     fn render_footer(&self, area: Rect, buf: &mut Buffer) {
         let footer = build_footer_line(self.footer_hint);
         for x in area.x..area.x + area.width {
-            buf[(x, area.y)].set_style(Style::default().bg(theme::BACKGROUND_ELEMENT()));
+            buf[(x, area.y)].set_style(Style::default().bg(theme::get_background_element()));
         }
         Paragraph::new(footer)
-            .style(Style::default().bg(theme::BACKGROUND_ELEMENT()))
+            .style(Style::default().bg(theme::get_background_element()))
             .render(area, buf);
     }
 }
@@ -109,14 +109,14 @@ fn render_divider(area: Rect, buf: &mut Buffer) {
     let divider_line = "─".repeat(area.width as usize);
     Paragraph::new(Line::from(Span::styled(
         divider_line,
-        Style::default().fg(theme::BORDER()).bg(theme::BACKGROUND_PANEL()),
+        Style::default().fg(theme::get_border()).bg(theme::get_background_panel()),
     )))
     .render(area, buf);
 }
 
 fn build_footer_line(footer_hint: Option<&str>) -> Line<'static> {
-    let key_style = Style::default().fg(theme::TEXT()).bg(theme::BACKGROUND_PANEL());
-    let label_style = Style::default().fg(theme::TEXT_MUTED()).bg(theme::BACKGROUND_PANEL());
+    let key_style = Style::default().fg(theme::get_text()).bg(theme::get_background_panel());
+    let label_style = Style::default().fg(theme::get_text_muted()).bg(theme::get_background_panel());
     let close_label = match footer_hint {
         Some(hint) => format!("close   {hint}"),
         None => "close".to_string(),
@@ -133,13 +133,13 @@ fn build_footer_line(footer_hint: Option<&str>) -> Line<'static> {
 
 impl<'a> Widget for DialogSelect<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let dialog = Self::dialog_rect(area);
+        let dialog = Self::compute_dialog_rect(area);
         Clear.render(dialog, buf);
 
         let block = Block::default()
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(theme::BORDER_ACTIVE()))
-            .style(Style::default().bg(theme::BACKGROUND_PANEL()));
+            .border_style(Style::default().fg(theme::get_border_active()))
+            .style(Style::default().bg(theme::get_background_panel()));
         let inner = block.inner(dialog);
         block.render(dialog, buf);
 

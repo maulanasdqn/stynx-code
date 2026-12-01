@@ -4,15 +4,15 @@ use stynx_code_errors::{AppError, AppResult};
 use stynx_code_types::{PermissionLevel, Tool};
 use serde_json::{Value, json};
 
-use super::task_manager::TaskManager;
+use super::task_store::TaskStore;
 
 pub struct TaskGetTool {
-    manager: Arc<dyn TaskManager>,
+    store: Arc<dyn TaskStore>,
 }
 
 impl TaskGetTool {
-    pub fn new(manager: Arc<dyn TaskManager>) -> Self {
-        Self { manager }
+    pub fn new(store: Arc<dyn TaskStore>) -> Self {
+        Self { store }
     }
 }
 
@@ -52,7 +52,7 @@ impl Tool for TaskGetTool {
             .and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Tool("missing 'task_id' field".into()))?;
 
-        let task = self.manager.get(task_id).await?;
+        let task = self.store.get(task_id).await?;
 
         serde_json::to_string_pretty(&task)
             .map_err(|e| AppError::Tool(format!("failed to serialize task: {e}")))

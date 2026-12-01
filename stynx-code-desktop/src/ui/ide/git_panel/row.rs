@@ -8,7 +8,7 @@ use gpui_kit::{
 
 use super::{GitPanel, Section};
 use crate::domain::ide_git::GitEntry;
-use crate::state::ide::{name_of, parent_of};
+use crate::state::ide::{extract_name, extract_parent};
 use crate::ui::TooltipText as _;
 use crate::ui::theme::Palette;
 
@@ -23,7 +23,7 @@ impl GitPanel {
             _ => palette.secondary,
         };
         let path = entry.path.clone();
-        let workspace_path = Self::workspace_path(prefix, &path);
+        let workspace_path = Self::strip_workspace_prefix(prefix, &path);
         let deleted = status == 'D';
         let title = match &entry.orig_path {
             Some(orig) => format!("{orig} → {path}"),
@@ -87,7 +87,7 @@ impl GitPanel {
             .py_0p5()
             .cursor_pointer()
             .hover(move |style| style.bg(palette.hover))
-            .tooltip_text(title)
+            .with_tooltip(title)
             .on_click(move |_, window, cx| {
                 let conflicted = section == Section::Conflicted;
                 if conflicted || deleted {
@@ -104,9 +104,9 @@ impl GitPanel {
                     .text_sm()
                     .truncate()
                     .when(deleted, |name| name.line_through())
-                    .child(name_of(&path).to_string()),
+                    .child(extract_name(&path).to_string()),
             )
-            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.tertiary).child(parent_of(&path).to_string()))
+            .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.tertiary).child(extract_parent(&path).to_string()))
             .child(actions)
             .child(
                 div()

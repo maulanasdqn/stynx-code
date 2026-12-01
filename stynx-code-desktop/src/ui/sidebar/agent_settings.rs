@@ -12,13 +12,13 @@ use gpui_kit::{
 use crate::ui::dialogs::TextPrompt;
 use crate::ui::theme::Palette;
 
-use super::{Choices, SidebarView, empty_note, field, section, stat_row};
+use super::{Choices, SidebarView, render_empty_note, render_field, render_section, render_stat_row};
 
 impl SidebarView {
     pub(super) fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let app = self.app.read(cx);
         let mode_label: SharedString = app.mode().label().into();
-        let Some(info) = app.info().cloned() else { return };
+        let Some(info) = app.session_settings().cloned() else { return };
         let key = (info.current_provider.clone(), info.model_id.clone(), info.workspace_path.clone());
         self.mode.update(cx, |select, cx| select.set_selected_value(&mode_label, window, cx));
         if self.synced_info.as_ref() == Some(&key) {
@@ -33,7 +33,7 @@ impl SidebarView {
             select.set_selected_value(&current, window, cx);
         });
 
-        let presets = model_presets(&info.current_provider, &info.claude_models, &info.deepseek_models, &info.model_id);
+        let presets = build_model_presets(&info.current_provider, &info.claude_models, &info.deepseek_models, &info.model_id);
         let model_id: SharedString = info.model_id.clone().into();
         self.model.update(cx, |select, cx| {
             select.set_items(presets, window, cx);
@@ -42,22 +42,22 @@ impl SidebarView {
         self.model_input.update(cx, |input, cx| input.set_value(info.model_id.clone(), window, cx));
     }
 
-    pub(super) fn model_section(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_model_section(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let app = self.app.read(cx);
         let streaming = self.chat.read(cx).is_streaming();
         let (input_tokens, output_tokens) = self.chat.read(cx).tokens();
         let has_presets = app
-            .info()
+            .session_settings()
             .is_some_and(|info| matches!(info.current_provider.as_str(), "claude" | "deepseek"));
-        section("Model", palette)
-            .when(app.info().is_some(), |section| {
+        render_section("Model", palette)
+            .when(app.session_settings().is_some(), |section| {
                 section
-                    .child(field(
+                    .child(render_field(
                         "Main agent",
                         Select::new(&self.provider).small().disabled(streaming).into_any_element(),
                         palette,
                     ))
-                    .child(field(
+                    .child(render_field(
                         "Model",
                         if has_presets {
                             Select::new(&self.model).small().into_any_element()
@@ -67,15 +67,15 @@ impl SidebarView {
                         palette,
                     ))
             })
-            .child(stat_row("Status", app.status().to_string(), palette))
-            .child(stat_row("Tokens", format!("in {input_tokens} · out {output_tokens}"), palette))
+            .child(render_stat_row("Status", app.status().to_string(), palette))
+            .child(render_stat_row("Tokens", format!("in {input_tokens} · out {output_tokens}"), palette))
     }
 
-    pub(super) fn permission_section(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_permission_section(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let thinking = self.app.read(cx).thinking();
         let app = self.app.clone();
-        section("Permission", palette)
-            .child(field("Mode", Select::new(&self.mode).small().into_any_element(), palette))
+        render_section("Permission", palette)
+            .child(render_field("Mode", Select::new(&self.mode).small().into_any_element(), palette))
             .child(
                 div().px_2().py_1().child(
                     Switch::new("thinking")
@@ -90,7 +90,7 @@ impl SidebarView {
             )
     }
 
-    pub(super) fn interns_section(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_interns_section(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let interns = self.app.read(cx).interns().to_vec();
         let rows = interns.iter().map(|intern| {
             let key_button = (!intern.available).then(|| {
@@ -106,8 +106,8 @@ impl SidebarView {
                         let app = app.clone();
                         let env = key_env.clone();
                         TextPrompt::new(format!("API key · {provider}"))
-                            .hint(format!("Stored to ~/.stynx/keys.json and exported as {key_env}"))
-                            .placeholder("Paste API key…")
+                            .with_hint(format!("Stored to ~/.stynx/keys.json and exported as {key_env}"))
+                            .with_placeholder("Paste API key…")
                             .masked()
                             .open(window, cx, move |value, _, cx| {
                                 let env = env.clone();
@@ -151,13 +151,13 @@ impl SidebarView {
                 )
                 .into_any_element()
         });
-        section("Interns", palette)
+        render_section("Interns", palette)
             .children(rows)
-            .when(interns.is_empty(), |section| section.child(empty_note("No interns configured", palette)))
+            .when(interns.is_empty(), |section| section.child(render_empty_note("No interns configured", palette)))
     }
 }
 
-fn model_presets(provider: &str, claude: &[String], deepseek: &[String], current: &str) -> Choices {
+fn build_model_presets(provider: &str, claude: &[String], deepseek: &[String], current: &str) -> Choices {
     let base = match provider {
         "claude" => claude,
         "deepseek" => deepseek,

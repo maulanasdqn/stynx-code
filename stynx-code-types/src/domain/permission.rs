@@ -74,21 +74,21 @@ impl PermissionMode {
         Self::from_u8(atomic.load(Ordering::Relaxed))
     }
 
-    pub fn store(self, atomic: &AtomicU8) {
+    pub fn apply_to(self, atomic: &AtomicU8) {
         atomic.store(self as u8, Ordering::Relaxed);
     }
 }
 
 #[async_trait::async_trait]
 pub trait PermissionChecker: Send + Sync {
-    async fn check(&self, tool_name: &str, input: &Value) -> AppResult<PermissionDecision>;
+    async fn validate(&self, tool_name: &str, input: &Value) -> AppResult<PermissionDecision>;
 }
 
 pub struct AllowAll;
 
 #[async_trait::async_trait]
 impl PermissionChecker for AllowAll {
-    async fn check(&self, _tool_name: &str, _input: &Value) -> AppResult<PermissionDecision> {
+    async fn validate(&self, _tool_name: &str, _input: &Value) -> AppResult<PermissionDecision> {
         Ok(PermissionDecision::Allow)
     }
 }

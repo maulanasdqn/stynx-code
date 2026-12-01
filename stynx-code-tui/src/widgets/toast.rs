@@ -42,16 +42,16 @@ impl<'a> Widget for ToastStack<'a> {
         if max_box_w < 14 {
             return;
         }
-        let bg = theme::BACKGROUND_ELEMENT();
+        let bg = theme::get_background_element();
         let right_edge = area.x + area.width.saturating_sub(1);
         let mut y = area.y + 1;
 
         for toast in &self.state.items {
             let (icon, color) = match toast.kind {
-                ToastKind::Info => (NOTICE_ICON, theme::ACCENT()),
-                ToastKind::Success => (SUCCESS_ICON, theme::SUCCESS()),
-                ToastKind::Warning => (WARNING_ICON, theme::WARNING()),
-                ToastKind::Error => (ERROR_ICON, theme::ERROR()),
+                ToastKind::Notice => (NOTICE_ICON, theme::get_accent()),
+                ToastKind::Success => (SUCCESS_ICON, theme::get_success()),
+                ToastKind::Warning => (WARNING_ICON, theme::get_warning()),
+                ToastKind::Error => (ERROR_ICON, theme::get_error()),
             };
 
             let (title, body) = match toast.message.split_once('\n') {
@@ -94,9 +94,9 @@ impl<'a> Widget for ToastStack<'a> {
                         Span::styled("  ".to_string(), fill)
                     };
                     let text_style = if line.is_title {
-                        Style::default().fg(theme::TEXT()).bg(bg).add_modifier(Modifier::BOLD)
+                        Style::default().fg(theme::get_text()).bg(bg).add_modifier(Modifier::BOLD)
                     } else {
-                        Style::default().fg(theme::SUBTLE()).bg(bg)
+                        Style::default().fg(theme::get_subtle()).bg(bg)
                     };
                     spans.push(gutter);
                     spans.push(Span::styled(line.text.clone(), text_style));
@@ -112,30 +112,30 @@ impl<'a> Widget for ToastStack<'a> {
 pub(crate) fn wrap_plain(s: &str, width: usize) -> Vec<String> {
     let width = width.max(1);
     let mut lines: Vec<String> = Vec::new();
-    let mut cur = String::new();
+    let mut current_line = String::new();
 
     for word in s.split_whitespace() {
-        if cur.is_empty() {
+        if current_line.is_empty() {
             if word.chars().count() > width {
                 let mut chars: Vec<char> = word.chars().collect();
                 while chars.len() > width {
                     lines.push(chars[..width].iter().collect());
                     chars.drain(..width);
                 }
-                cur = chars.into_iter().collect();
+                current_line = chars.into_iter().collect();
             } else {
-                cur = word.to_string();
+                current_line = word.to_string();
             }
-        } else if cur.chars().count() + 1 + word.chars().count() <= width {
-            cur.push(' ');
-            cur.push_str(word);
+        } else if current_line.chars().count() + 1 + word.chars().count() <= width {
+            current_line.push(' ');
+            current_line.push_str(word);
         } else {
-            lines.push(std::mem::take(&mut cur));
-            cur = word.to_string();
+            lines.push(std::mem::take(&mut current_line));
+            current_line = word.to_string();
         }
     }
-    if !cur.is_empty() || lines.is_empty() {
-        lines.push(cur);
+    if !current_line.is_empty() || lines.is_empty() {
+        lines.push(current_line);
     }
     lines
 }

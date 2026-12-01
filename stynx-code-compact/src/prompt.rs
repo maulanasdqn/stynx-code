@@ -1,5 +1,5 @@
 
-pub fn compaction_system_prompt() -> String {
+pub fn build_compaction_system_prompt() -> String {
     "You are a summarization assistant. Your job is to produce a concise summary of a \
      conversation between a user and an AI assistant. Focus on:\n\
      - Key decisions made\n\
@@ -11,7 +11,7 @@ pub fn compaction_system_prompt() -> String {
         .to_string()
 }
 
-pub fn compaction_user_prompt(conversation_text: &str) -> String {
+pub fn build_compaction_user_prompt(conversation_text: &str) -> String {
     format!(
         "Please provide a concise summary of the following conversation so far. \
          Focus on key decisions, facts, and context that would be needed to continue \

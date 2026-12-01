@@ -96,7 +96,7 @@ prefer `background: true` for anything that legitimately runs longer."
         }
 
         if let Some(handle) = input.get("kill").and_then(|v| v.as_str()) {
-            return self.shells.kill_background(handle).await;
+            return self.shells.stop_background(handle).await;
         }
 
         if let Some(handle) = input.get("status").and_then(|v| v.as_str()) {

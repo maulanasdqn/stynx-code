@@ -17,7 +17,7 @@ pub struct InternEntry {
     pub api_key_env: Option<String>,
 }
 
-pub fn settings_path() -> Option<PathBuf> {
+pub fn find_settings_path() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".stynx").join("settings.json"))
 }
 

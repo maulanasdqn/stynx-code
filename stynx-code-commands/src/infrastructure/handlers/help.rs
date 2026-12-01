@@ -5,7 +5,7 @@ const BOLD: &str = "\x1b[1m";
 const RESET: &str = "\x1b[0m";
 const CYAN: &str = "\x1b[36m";
 
-pub fn handle_help() -> CommandResult {
+pub fn run_help_command() -> CommandResult {
     let text = format!(
         "  {BOLD}{CYAN}Commands{RESET}\n\
          \n\

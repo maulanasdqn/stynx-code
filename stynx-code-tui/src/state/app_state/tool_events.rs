@@ -1,8 +1,8 @@
 use stynx_code_types::EngineEvent;
 
 use super::AppState;
-use super::tool_diff::{build_diff_for, excerpt_lines};
-use super::tool_summary::{first_line, shorten, summarize_tool_input};
+use super::tool_diff::{build_diff_for, build_excerpt};
+use super::tool_summary::{extract_first_line, truncate_text, summarize_tool_input};
 use crate::state::{DisplayMessage, DisplayToolUse, MessagePart, ToolUseStatus};
 
 impl AppState {
@@ -62,7 +62,7 @@ impl AppState {
                     .chars()
                     .take(80)
                     .collect();
-                t.output_excerpt = excerpt_lines(&clean, 6, 200);
+                t.output_excerpt = build_excerpt(&clean, 6, 200);
             }
         }
     }
@@ -81,7 +81,7 @@ impl AppState {
                 if t.input_summary.is_empty() {
                     t.input_summary = summarize_tool_input(&t.name, &t.input_json, &self.cwd);
                 }
-                t.output_excerpt = excerpt_lines(&clean_output, 6, 200);
+                t.output_excerpt = build_excerpt(&clean_output, 6, 200);
                 if t.name == "file_edit" || t.name == "file_write" {
                     t.diff = build_diff_for(&t.name, &t.input_json);
                 }
@@ -112,12 +112,12 @@ fn append_line_count(tool: &mut DisplayToolUse, clean_output: &str, is_error: bo
 
 fn append_question_answer(tool: &mut DisplayToolUse, clean_output: &str, is_error: bool) {
     if tool.name == "ask_user_question" && !is_error {
-        let answer = first_line(clean_output.trim());
+        let answer = extract_first_line(clean_output.trim());
         if !answer.is_empty() {
             tool.input_summary = if tool.input_summary.is_empty() {
-                shorten(answer, 80)
+                truncate_text(answer, 80)
             } else {
-                format!("{} → {}", tool.input_summary, shorten(answer, 80))
+                format!("{} → {}", tool.input_summary, truncate_text(answer, 80))
             };
         }
     }

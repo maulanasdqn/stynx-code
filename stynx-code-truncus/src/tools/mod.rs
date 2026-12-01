@@ -7,8 +7,8 @@ use stynx_code_types::Tool;
 use crate::client::ApiClient;
 use crate::config::Config;
 use crate::dto::{Lesson, SearchHit, SessionMeta};
-use crate::project::project_from_cwd;
-use crate::util::{fmt_date, truncate};
+use crate::project::extract_project_name;
+use crate::util::{format_date, truncate};
 
 mod search_tools;
 mod session_tools;
@@ -16,12 +16,12 @@ mod session_tools;
 use search_tools::{KnowledgeSearchTool, MemorySearchTool};
 use session_tools::{GetSessionTool, LessonsTool, RecentSessionsTool};
 
-pub fn memory_tools(cwd: &str) -> Vec<Arc<dyn Tool>> {
+pub fn build_memory_tools(cwd: &str) -> Vec<Arc<dyn Tool>> {
     let Some(cfg) = Config::load() else {
         return Vec::new();
     };
     let client = Arc::new(ApiClient::new(&cfg));
-    let project = project_from_cwd(cwd);
+    let project = extract_project_name(cwd);
     vec![
         Arc::new(MemorySearchTool { client: client.clone(), project: project.clone() }),
         Arc::new(RecentSessionsTool { client: client.clone(), project: project.clone() }),
@@ -31,7 +31,7 @@ pub fn memory_tools(cwd: &str) -> Vec<Arc<dyn Tool>> {
     ]
 }
 
-fn api_err(e: String) -> AppError {
+fn to_tool_error(e: String) -> AppError {
     AppError::Tool(format!("truncus: {e}"))
 }
 
@@ -45,7 +45,7 @@ fn resolve_project(input: &Value, default: &str) -> Option<String> {
     }
 }
 
-fn limit_of(input: &Value, default: usize) -> usize {
+fn get_limit(input: &Value, default: usize) -> usize {
     input
         .get("limit")
         .and_then(Value::as_u64)
@@ -53,7 +53,7 @@ fn limit_of(input: &Value, default: usize) -> usize {
         .unwrap_or(default)
 }
 
-fn required_str<'a>(input: &'a Value, key: &str) -> AppResult<&'a str> {
+fn get_required_text<'a>(input: &'a Value, key: &str) -> AppResult<&'a str> {
     input
         .get(key)
         .and_then(Value::as_str)
@@ -81,7 +81,7 @@ fn render_hits(hits: &[SearchHit]) -> String {
                 "[{} · {} · {} · score {:.2}]\n{}",
                 h.project,
                 h.kind,
-                fmt_date(h.ended_at),
+                format_date(h.ended_at),
                 h.score,
                 truncate(&h.text, 800)
             )
@@ -113,7 +113,7 @@ fn render_session(m: &SessionMeta) -> String {
         m.id,
         m.project,
         m.machine,
-        fmt_date(m.ended_at),
+        format_date(m.ended_at),
         m.status,
         m.chunk_count,
         summary

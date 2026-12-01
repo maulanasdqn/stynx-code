@@ -1,5 +1,5 @@
 use crate::application::interns::InternEntry;
-use crate::domain::models::InternInfo;
+use crate::domain::models::InternSummary;
 
 pub struct InternRow {
     pub name: String,
@@ -40,7 +40,7 @@ impl InternRow {
     }
 }
 
-pub fn rows(status: &[InternInfo], configs: &[InternEntry]) -> Vec<InternRow> {
+pub fn build_rows(status: &[InternSummary], configs: &[InternEntry]) -> Vec<InternRow> {
     let live = status.iter().map(|info| InternRow {
         name: info.name.clone(),
         provider: info.provider.clone(),
@@ -68,8 +68,8 @@ pub fn rows(status: &[InternInfo], configs: &[InternEntry]) -> Vec<InternRow> {
 mod tests {
     use super::*;
 
-    fn info(name: &str, available: bool) -> InternInfo {
-        InternInfo {
+    fn build_summary(name: &str, available: bool) -> InternSummary {
+        InternSummary {
             name: name.into(),
             provider: "deepseek".into(),
             model: "deepseek-v4-flash".into(),
@@ -79,13 +79,13 @@ mod tests {
         }
     }
 
-    fn config(name: &str) -> InternEntry {
+    fn build_config(name: &str) -> InternEntry {
         InternEntry { name: name.into(), provider: "openai".into(), model: "gpt".into(), ..Default::default() }
     }
 
     #[test]
     fn test_rows_merge_status_with_settings() {
-        let merged = rows(&[info("netra", true), info("legacy", false)], &[config("netra"), config("draft")]);
+        let merged = build_rows(&[build_summary("netra", true), build_summary("legacy", false)], &[build_config("netra"), build_config("draft")]);
         let names: Vec<_> = merged.iter().map(|row| row.name.as_str()).collect();
         assert_eq!(names, ["netra", "legacy", "draft"]);
         assert_eq!(merged[0].config.as_ref().map(|c| c.provider.as_str()), Some("openai"));
@@ -98,9 +98,9 @@ mod tests {
 
     #[test]
     fn test_drafts_edit_the_saved_entry_or_adopt_a_listed_one() {
-        let saved = rows(&[], &[config("draft")]).remove(0).draft();
-        assert_eq!(saved, (config("draft"), Some("draft".to_string())));
-        let (adopted, previous) = rows(&[info("legacy", false)], &[]).remove(0).draft();
+        let saved = build_rows(&[], &[build_config("draft")]).remove(0).draft();
+        assert_eq!(saved, (build_config("draft"), Some("draft".to_string())));
+        let (adopted, previous) = build_rows(&[build_summary("legacy", false)], &[]).remove(0).draft();
         assert_eq!(previous, None);
         assert_eq!(adopted.api_key_env.as_deref(), Some("DEEPSEEK_API_KEY"));
         assert_eq!(adopted.description.as_deref(), Some("fast"));

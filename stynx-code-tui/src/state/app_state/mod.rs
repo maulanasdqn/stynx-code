@@ -8,7 +8,7 @@ mod transcript;
 use super::{ConversationState, InputState, ModalState, ToastState};
 
 pub use sub_agents::SubAgentState;
-pub use tool_diff::{build_diff_for, excerpt_lines};
+pub use tool_diff::{build_diff_for, build_excerpt};
 pub use tool_summary::summarize_tool_input;
 
 #[derive(Clone)]

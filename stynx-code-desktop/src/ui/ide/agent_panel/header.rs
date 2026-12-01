@@ -11,11 +11,11 @@ use crate::state::app_state::ViewMode;
 use crate::ui::theme::Palette;
 
 impl AgentPanel {
-    pub(super) fn header(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_header(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let app = self.app.read(cx);
         let streaming = self.chat.read(cx).is_streaming();
         let model = app
-            .info()
+            .session_settings()
             .map(|info| info.model_id.trim_start_matches("claude-").replace("[1m]", " · 1M"))
             .unwrap_or_else(|| "Starting…".into());
         let status = if streaming { app.status().to_string() } else { "Ready".into() };

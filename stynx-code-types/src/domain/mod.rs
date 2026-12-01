@@ -10,5 +10,5 @@ pub use engine_event::EngineEvent;
 pub use message::{ContentBlock, Conversation, Message, Role};
 pub use permission::{AllowAll, PermissionChecker, PermissionDecision, PermissionMode};
 pub use provider::{Provider, StopReason, StreamEvent, UsageStats};
-pub use tool::{InterruptBehavior, PermissionLevel, SearchReadInfo, Tool, ValidationResult};
+pub use tool::{InterruptBehavior, PermissionLevel, SearchReadFlags, Tool, ValidationResult};
 pub use tool_ui::{ConfirmResponse, ToolUI};

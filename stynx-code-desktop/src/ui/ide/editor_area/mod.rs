@@ -32,7 +32,7 @@ impl EditorArea {
     }
 
     fn reveal(&mut self, path: &str, line: u32, column: u32, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(editor) = self.ide.read(cx).document(path).map(|document| document.editor.clone()) else {
+        let Some(editor) = self.ide.read(cx).find_document(path).map(|document| document.editor.clone()) else {
             return;
         };
         let position = Position::new(line.saturating_sub(1), column.saturating_sub(1));
@@ -74,7 +74,7 @@ impl EditorArea {
             )
     }
 
-    fn placeholder(icon: IconName, title: String, hint: Option<&'static str>, palette: Palette) -> AnyElement {
+    fn render_placeholder(icon: IconName, title: String, hint: Option<&'static str>, palette: Palette) -> AnyElement {
         v_flex()
             .flex_1()
             .items_center()
@@ -89,7 +89,7 @@ impl EditorArea {
 
 impl Render for EditorArea {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let ide = self.ide.read(cx);
         let has_tabs = !ide.tabs().is_empty();
         let active = ide.active_tab();
@@ -119,10 +119,10 @@ impl Render for EditorArea {
                 div().flex_1().min_h_0().child(Diff::new(state)).into_any_element()
             }
             Some((TabContent::Binary, name)) => {
-                Self::placeholder(IconName::File, name, Some("Binary file — not shown in the editor."), palette)
+                Self::render_placeholder(IconName::File, name, Some("Binary file — not shown in the editor."), palette)
             }
             Some((TabContent::Large, name)) => {
-                Self::placeholder(IconName::File, name, Some("File is larger than 5 MB."), palette)
+                Self::render_placeholder(IconName::File, name, Some("File is larger than 5 MB."), palette)
             }
         };
 

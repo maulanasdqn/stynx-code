@@ -8,14 +8,14 @@ use gpui_kit::{
 };
 
 use super::InternsPanel;
-use super::rows::rows;
+use super::rows::build_rows;
 use crate::application::interns::InternEntry;
 use crate::ui::theme;
 
 impl Render for InternsPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
-        let rows = rows(self.app.read(cx).interns(), &self.configs);
+        let palette = *theme::get_palette(cx);
+        let rows = build_rows(self.app.read(cx).interns(), &self.configs);
         let cards: Vec<AnyElement> = rows.iter().map(|row| self.render_row(row, palette, cx)).collect();
         v_flex()
             .size_full()
@@ -42,7 +42,7 @@ impl Render for InternsPanel {
                             .tooltip("Add Intern")
                             .on_click(cx.listener(|panel, _, window, cx| {
                                 let draft = InternEntry { provider: "deepseek".into(), ..Default::default() };
-                                panel.edit(draft, None, window, cx)
+                                panel.open_form(draft, None, window, cx)
                             })),
                     )
                     .child(
@@ -79,7 +79,7 @@ impl Render for InternsPanel {
                                 .xsmall()
                                 .primary()
                                 .label("Reload Agent")
-                                .on_click(cx.listener(|panel, _, _, cx| panel.reload_agent(cx))),
+                                .on_click(cx.listener(|panel, _, _, cx| panel.restart_agent(cx))),
                         ),
                 )
             })

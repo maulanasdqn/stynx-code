@@ -6,7 +6,7 @@ use crate::infrastructure::command_types::CommandAction;
 use crate::infrastructure::skills::Skill;
 use crate::infrastructure::terminal::{BOLD, CYAN, DIM, RED, RESET, select_from_list};
 
-pub fn handle_memory(cwd: &str) -> String {
+pub fn load_memory_files(cwd: &str) -> String {
     let names = ["CLAUDE.md", "MEMORY.md"];
     let mut found = false;
     let mut out = String::new();
@@ -24,7 +24,7 @@ pub fn handle_memory(cwd: &str) -> String {
     out
 }
 
-pub fn handle_export(conversation: &stynx_code_types::Conversation, cwd: &str) -> String {
+pub fn export_conversation(conversation: &stynx_code_types::Conversation, cwd: &str) -> String {
     let ts = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let path = format!("{cwd}/conversation-{ts}.md");
@@ -45,29 +45,29 @@ pub fn handle_export(conversation: &stynx_code_types::Conversation, cwd: &str) -
     }
 }
 
-pub fn handle_rewind(conversation: &stynx_code_types::Conversation, system_prompt: &str, n: usize) -> stynx_code_types::Conversation {
-    let mut msgs = conversation.messages.clone();
-    let remove = (n * 2).min(msgs.len());
-    msgs.truncate(msgs.len() - remove);
-    let mut new_conv = stynx_code_types::Conversation { messages: msgs, ..Default::default() };
+pub fn truncate_conversation(conversation: &stynx_code_types::Conversation, system_prompt: &str, n: usize) -> stynx_code_types::Conversation {
+    let mut messages = conversation.messages.clone();
+    let remove = (n * 2).min(messages.len());
+    messages.truncate(messages.len() - remove);
+    let mut new_conv = stynx_code_types::Conversation { messages, ..Default::default() };
     new_conv.system = Some(system_prompt.to_string());
     new_conv
 }
 
-pub fn git_diff(cwd: &str, args: &[&str]) -> String {
+pub fn run_git(cwd: &str, args: &[&str]) -> String {
     std::process::Command::new("git").args(args).current_dir(cwd).output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
 }
 
-pub fn handle_review_prompt(cwd: &str) -> Option<String> {
-    let diff = git_diff(cwd, &["diff", "HEAD"]);
+pub fn build_review_prompt(cwd: &str) -> Option<String> {
+    let diff = run_git(cwd, &["diff", "HEAD"]);
     if diff.is_empty() { return None; }
     Some(format!("Please review these git changes and provide feedback on code quality, potential bugs, and improvements:\n\n```diff\n{diff}\n```"))
 }
 
-pub fn handle_commit_prompt(cwd: &str) -> Option<String> {
-    let staged = git_diff(cwd, &["diff", "--staged"]);
-    let diff = if staged.is_empty() { git_diff(cwd, &["diff", "HEAD"]) } else { staged };
+pub fn build_commit_prompt(cwd: &str) -> Option<String> {
+    let staged = run_git(cwd, &["diff", "--staged"]);
+    let diff = if staged.is_empty() { run_git(cwd, &["diff", "HEAD"]) } else { staged };
     if diff.is_empty() { return None; }
     Some(format!("Generate a concise git commit message for these changes. Output only the commit message, no explanation:\n\n```diff\n{diff}\n```"))
 }
@@ -96,7 +96,7 @@ pub fn expand_at_mentions(input: &str) -> String {
     result
 }
 
-pub fn try_skill(input: &str, skills: &[Skill]) -> Option<CommandAction> {
+pub fn try_expand_skill(input: &str, skills: &[Skill]) -> Option<CommandAction> {
     let without_slash = input.strip_prefix('/')?;
     let (cmd_name, args) = without_slash
         .split_once(char::is_whitespace).map(|(n, a)| (n, a.trim()))
@@ -110,7 +110,7 @@ pub fn try_skill(input: &str, skills: &[Skill]) -> Option<CommandAction> {
     Some(CommandAction::SendToEngine(prompt, skill.allowed_tools.clone()))
 }
 
-pub fn handle_model_cmd(name: &str, provider: &dyn Provider, mode_flag: &std::sync::Arc<std::sync::atomic::AtomicU8>) -> Option<CommandAction> {
+pub fn select_model(name: &str, provider: &dyn Provider, mode_flag: &std::sync::Arc<std::sync::atomic::AtomicU8>) -> Option<CommandAction> {
     if name.is_empty() {
         let current = provider.model_name();
         let items: Vec<(String, String)> = vec![
@@ -143,7 +143,7 @@ pub fn handle_model_cmd(name: &str, provider: &dyn Provider, mode_flag: &std::sy
     }
 }
 
-pub fn handle_effort_cmd(level: &str, provider: &dyn Provider) -> CommandAction {
+pub fn select_effort(level: &str, provider: &dyn Provider) -> CommandAction {
     if level.is_empty() {
         let current = provider.get_effort().unwrap_or_else(|| "auto".to_string());
         return CommandAction::Output(format!(
@@ -169,8 +169,8 @@ pub fn handle_effort_cmd(level: &str, provider: &dyn Provider) -> CommandAction 
     CommandAction::Output(format!("\n  {DIM}Effort →{RESET} {BOLD}{CYAN}{level}{RESET}\n"))
 }
 
-pub fn handle_plan_task(task: &str, mode_flag: &std::sync::Arc<std::sync::atomic::AtomicU8>) -> CommandAction {
-    PermissionMode::Plan.store(mode_flag);
+pub fn start_plan_task(task: &str, mode_flag: &std::sync::Arc<std::sync::atomic::AtomicU8>) -> CommandAction {
+    PermissionMode::Plan.apply_to(mode_flag);
     let prompt = format!(
         "You are now in plan mode. Use read-only tools to explore the codebase, then write a detailed step-by-step plan for this task:\n\n{task}\n\nPresent the complete plan as text, then call exit_plan_mode to submit it for review."
     );

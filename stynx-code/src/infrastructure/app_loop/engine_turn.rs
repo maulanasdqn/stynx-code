@@ -7,7 +7,7 @@ use stynx_code_tui::UiAction;
 use crate::infrastructure::app_actions::save_session;
 
 use super::AppLoop;
-use super::display::{fmt_elapsed, fmt_tokens};
+use super::display::{format_elapsed, format_tokens};
 use super::sidebar::{refresh_sidebar_sessions, spawn_engine};
 
 struct TurnUsage {
@@ -39,7 +39,7 @@ impl AppLoop {
             let silence = self.last_event_at.map(|t| t.elapsed()).unwrap_or(Duration::ZERO);
             if silence > Duration::from_secs(30) {
                 self.tui.state.stale_warned = true;
-                self.tui.state.toasts.warn("model silent for 30s — press Esc to interrupt");
+                self.tui.state.toasts.show_warning("model silent for 30s — press Esc to interrupt");
             }
         }
 
@@ -65,7 +65,7 @@ impl AppLoop {
             Ok(Ok(updated)) => self.save_completed_turn(updated, usage).await,
             Ok(Err(e)) => {
                 self.tui.state.push_system_message(format!("Error: {e}"));
-                self.tui.state.toasts.error(format!("failed · {}", fmt_elapsed(usage.elapsed)));
+                self.tui.state.toasts.show_error(format!("failed · {}", format_elapsed(usage.elapsed)));
                 self.conversation = pre;
             }
             Err(_) => { self.conversation = pre; }
@@ -107,8 +107,8 @@ impl AppLoop {
         self.conversation = pre;
         if let Some(m) = self.tui.state.conversation.messages.last_mut() { m.is_streaming = false; }
         self.tui.state.live_thinking.clear();
-        let model = stynx_code_tui::widgets::status_line::display_model(&self.tui.state.model_name);
-        self.tui.state.set_turn_footer(format!("{model} · {} · interrupted", fmt_elapsed(elapsed)));
+        let model = stynx_code_tui::widgets::status_line::format_model_name(&self.tui.state.model_name);
+        self.tui.state.set_turn_footer(format!("{model} · {} · interrupted", format_elapsed(elapsed)));
     }
 
     async fn save_completed_turn(&mut self, updated: Conversation, usage: TurnUsage) {
@@ -126,10 +126,10 @@ impl AppLoop {
         stynx_code_truncus::capture(sid.as_deref(), &self.cwd, &self.conversation, false).await;
         let footer = format!(
             "{} · {} · {} in / {} out",
-            stynx_code_tui::widgets::status_line::display_model(&self.tui.state.model_name),
-            fmt_elapsed(usage.elapsed),
-            fmt_tokens(usage.input_tokens),
-            fmt_tokens(usage.output_tokens),
+            stynx_code_tui::widgets::status_line::format_model_name(&self.tui.state.model_name),
+            format_elapsed(usage.elapsed),
+            format_tokens(usage.input_tokens),
+            format_tokens(usage.output_tokens),
         );
         self.tui.state.set_turn_footer(footer);
     }

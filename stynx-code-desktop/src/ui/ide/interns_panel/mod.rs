@@ -8,7 +8,7 @@ use gpui_kit::{Context, Entity, Subscription, Task, Window};
 use crate::application::interns::{InternEntry, delete_at, list_at};
 use crate::runtime;
 use crate::state::app_state::{AppEvent, AppState};
-use form::{Saved, settings_file};
+use form::{Saved, resolve_settings_path};
 
 pub struct InternsPanel {
     app: Entity<AppState>,
@@ -46,7 +46,7 @@ impl InternsPanel {
 
     fn load(&mut self, cx: &mut Context<Self>) {
         self._load = Some(cx.spawn(async move |this, cx| {
-            let configs = runtime::blocking(|| list_at(&settings_file()?)).await;
+            let configs = runtime::run_blocking(|| list_at(&resolve_settings_path()?)).await;
             this.update(cx, |panel, cx| {
                 match configs {
                     Ok(configs) => {
@@ -66,21 +66,21 @@ impl InternsPanel {
         self.load(cx);
     }
 
-    fn changed(&mut self, cx: &mut Context<Self>) {
+    fn on_interns_changed(&mut self, cx: &mut Context<Self>) {
         self.pending_reload = true;
         self.refresh(cx);
     }
 
-    fn edit(&mut self, draft: InternEntry, previous: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_form(&mut self, draft: InternEntry, previous: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let form = form::open(self.app.clone(), draft, previous, window, cx);
-        self._form = Some(cx.subscribe(&form, |panel, _, _: &Saved, cx| panel.changed(cx)));
+        self._form = Some(cx.subscribe(&form, |panel, _, _: &Saved, cx| panel.on_interns_changed(cx)));
     }
 
     fn delete(&mut self, name: String, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let result = runtime::blocking(move || delete_at(&settings_file()?, &name)).await;
+            let result = runtime::run_blocking(move || delete_at(&resolve_settings_path()?, &name)).await;
             this.update(cx, |panel, cx| match result {
-                Ok(()) => panel.changed(cx),
+                Ok(()) => panel.on_interns_changed(cx),
                 Err(error) => {
                     panel.error = Some(error);
                     cx.notify();
@@ -91,9 +91,9 @@ impl InternsPanel {
         .detach();
     }
 
-    fn reload_agent(&mut self, cx: &mut Context<Self>) {
+    fn restart_agent(&mut self, cx: &mut Context<Self>) {
         self.app.update(cx, |app, cx| {
-            let Some(info) = app.info() else { return };
+            let Some(info) = app.session_settings() else { return };
             let workspace = Some(info.workspace_path.clone());
             let provider = Some(info.current_provider.clone());
             app.open_workspace(workspace, provider, cx);

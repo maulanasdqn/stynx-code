@@ -35,6 +35,6 @@ impl Tool for McpDynamicTool {
 
     async fn run(&self, input: Value) -> AppResult<String> {
         let mut client = self.client.lock().await;
-        client.call_tool(&self.raw_name, input).await
+        client.run_tool(&self.raw_name, input).await
     }
 }

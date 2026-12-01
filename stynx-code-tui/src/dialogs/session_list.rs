@@ -2,7 +2,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::state::{AppState, DialogOption, SelectKind};
 
-fn human_age(seconds_ago: u64) -> String {
+fn format_age(seconds_ago: u64) -> String {
     match seconds_ago {
         0..=59 => "just now".into(),
         60..=3599 => format!("{}m ago", seconds_ago / 60),
@@ -29,7 +29,7 @@ pub fn open_session_list(state: &mut AppState) {
     for s in pinned {
         let opt = DialogOption::new(&s.id, &s.title)
             .with_category("Pinned")
-            .with_footer(human_age(now.saturating_sub(s.updated_at)));
+            .with_footer(format_age(now.saturating_sub(s.updated_at)));
         entries.push(opt);
     }
 
@@ -43,7 +43,7 @@ pub fn open_session_list(state: &mut AppState) {
     for s in today {
         let opt = DialogOption::new(&s.id, &s.title)
             .with_category("Recent")
-            .with_footer(human_age(now.saturating_sub(s.updated_at)));
+            .with_footer(format_age(now.saturating_sub(s.updated_at)));
         entries.push(opt);
     }
 

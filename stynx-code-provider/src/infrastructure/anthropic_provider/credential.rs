@@ -4,7 +4,7 @@ use super::AnthropicProvider;
 
 const OAUTH_REFRESH_MARGIN_MS: u64 = 5 * 60 * 1000;
 
-fn now_millis() -> u64 {
+fn get_unix_time_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -24,7 +24,7 @@ impl AnthropicProvider {
         let near_expiry = matches!(
             &current,
             Credential::ClaudeCodeOAuth { expires_at, .. }
-                if *expires_at > 0 && now_millis().saturating_add(OAUTH_REFRESH_MARGIN_MS) >= *expires_at
+                if *expires_at > 0 && get_unix_time_ms().saturating_add(OAUTH_REFRESH_MARGIN_MS) >= *expires_at
         );
         if !near_expiry {
             return current;

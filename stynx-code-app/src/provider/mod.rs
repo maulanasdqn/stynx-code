@@ -8,7 +8,7 @@ use stynx_code_types::Provider;
 
 mod intern_catalog;
 
-pub use intern_catalog::{InternInfo, list_interns, list_interns_current};
+pub use intern_catalog::{InternSummary, list_interns, list_interns_current};
 
 pub struct ResolvedProvider {
     pub provider: Arc<dyn Provider>,
@@ -21,7 +21,7 @@ enum Candidate {
     Intern(InternConfig),
 }
 
-fn candidates(config: &Settings, claude_available: bool) -> Vec<(String, Candidate)> {
+fn list_candidates(config: &Settings, claude_available: bool) -> Vec<(String, Candidate)> {
     let mut out: Vec<(String, Candidate)> = Vec::new();
     if claude_available {
         out.push(("claude".to_string(), Candidate::Claude));
@@ -35,7 +35,7 @@ fn candidates(config: &Settings, claude_available: bool) -> Vec<(String, Candida
 pub fn list_main_providers() -> Vec<String> {
     let config = stynx_code_config::load_config();
     let claude_available = stynx_code_auth::resolve_credential().is_ok();
-    candidates(&config, claude_available)
+    list_candidates(&config, claude_available)
         .into_iter()
         .map(|(label, _)| label)
         .collect()
@@ -64,7 +64,7 @@ pub fn resolve_provider(
     mode_flag: Arc<AtomicU8>,
     override_label: Option<&str>,
 ) -> Result<ResolvedProvider, String> {
-    let list = candidates(config, credential.is_some());
+    let list = list_candidates(config, credential.is_some());
     if list.is_empty() {
         return Err(
             "No credentials found. Configure Claude (ANTHROPIC_API_KEY / OAuth login) or an \
@@ -72,8 +72,8 @@ pub fn resolve_provider(
                 .to_string(),
         );
     }
-    let idx = pick_index(override_label, config, &list);
-    let (label, candidate) = &list[idx];
+    let index = pick_index(override_label, config, &list);
+    let (label, candidate) = &list[index];
 
     match candidate {
         Candidate::Claude => {
@@ -92,7 +92,7 @@ pub fn resolve_provider(
     }
 }
 
-fn provider_defaults(provider: &str) -> (&'static str, &'static str, &'static str) {
+fn get_provider_defaults(provider: &str) -> (&'static str, &'static str, &'static str) {
     match provider.trim().to_lowercase().as_str() {
         "deepseek" => ("https://api.deepseek.com/v1", "DEEPSEEK_API_KEY", "deepseek"),
         "openrouter" => ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "openrouter"),
@@ -108,7 +108,7 @@ fn provider_defaults(provider: &str) -> (&'static str, &'static str, &'static st
 }
 
 fn build_openai_provider(cfg: &InternConfig) -> Result<Arc<dyn Provider>, String> {
-    let (default_base, default_key_env, provider_label) = provider_defaults(&cfg.provider);
+    let (default_base, default_key_env, provider_label) = get_provider_defaults(&cfg.provider);
     let base_url = cfg
         .base_url
         .clone()

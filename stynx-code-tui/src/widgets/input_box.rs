@@ -23,9 +23,9 @@ impl<'a> InputBox<'a> {
 
 impl<'a> Widget for InputBox<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let border_color = if self.focused { theme::BORDER_ACTIVE() } else { theme::BORDER() };
-        let key = Style::default().fg(theme::TEXT());
-        let label = Style::default().fg(theme::TEXT_MUTED());
+        let border_color = if self.focused { theme::get_border_active() } else { theme::get_border() };
+        let key = Style::default().fg(theme::get_text());
+        let label = Style::default().fg(theme::get_text_muted());
         let hint = Line::from(vec![
             Span::styled(" ↵ ", key),
             Span::styled("send  ", label),
@@ -46,7 +46,7 @@ impl<'a> Widget for InputBox<'a> {
 
         let text_width = usize::from(inner.width.saturating_sub(2)).max(1);
         let visible_rows = usize::from(inner.height).max(1);
-        let text_style = Style::default().fg(theme::TEXT());
+        let text_style = Style::default().fg(theme::get_text());
 
         if self.state.buffer.is_empty() {
             let placeholder = if self.state.suggestion.is_empty() {
@@ -54,12 +54,12 @@ impl<'a> Widget for InputBox<'a> {
             } else {
                 format!(" {}", self.state.suggestion)
             };
-            Paragraph::new(Line::from(Span::styled(placeholder, Style::default().fg(theme::TEXT_MUTED()))))
+            Paragraph::new(Line::from(Span::styled(placeholder, Style::default().fg(theme::get_text_muted()))))
                 .block(block)
-                .style(Style::default().bg(theme::BACKGROUND()))
+                .style(Style::default().bg(theme::get_background()))
                 .render(area, buf);
             if self.focused && inner.width > 1 && inner.height > 0 {
-                buf[(inner.x + 1, inner.y)].set_style(Style::default().bg(theme::PRIMARY()).fg(theme::BACKGROUND()));
+                buf[(inner.x + 1, inner.y)].set_style(Style::default().bg(theme::get_primary()).fg(theme::get_background()));
             }
             return;
         }
@@ -78,7 +78,7 @@ impl<'a> Widget for InputBox<'a> {
                 if i == last_row && !self.state.suggestion.is_empty() {
                     spans.push(Span::styled(
                         self.state.suggestion.clone(),
-                        Style::default().fg(theme::MUTED()).add_modifier(Modifier::DIM),
+                        Style::default().fg(theme::get_muted()).add_modifier(Modifier::DIM),
                     ));
                 }
                 Line::from(spans)
@@ -87,7 +87,7 @@ impl<'a> Widget for InputBox<'a> {
 
         Paragraph::new(lines)
             .block(block)
-            .style(Style::default().bg(theme::BACKGROUND()))
+            .style(Style::default().bg(theme::get_background()))
             .render(area, buf);
 
         if self.focused && inner.width > 0 && inner.height > 0 {
@@ -97,7 +97,7 @@ impl<'a> Widget for InputBox<'a> {
             let right = inner.x.saturating_add(inner.width);
             let bottom = inner.y.saturating_add(inner.height);
             if cx < right && cy < bottom {
-                buf[(cx, cy)].set_style(Style::default().bg(theme::PRIMARY()).fg(theme::BACKGROUND()));
+                buf[(cx, cy)].set_style(Style::default().bg(theme::get_primary()).fg(theme::get_background()));
             }
         }
     }

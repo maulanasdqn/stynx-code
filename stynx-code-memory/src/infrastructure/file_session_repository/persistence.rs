@@ -6,9 +6,9 @@ use stynx_code_types::Conversation;
 use tokio::fs;
 
 use crate::domain::{SessionRepository, SessionSummary};
-use super::{FileSessionRepository, now_id};
+use super::{FileSessionRepository, build_session_id};
 
-fn derive_title(conv: &Conversation) -> String {
+fn extract_title(conv: &Conversation) -> String {
     for msg in &conv.messages {
         if matches!(msg.role, stynx_code_types::Role::User) {
             for block in &msg.content {
@@ -38,19 +38,19 @@ impl SessionRepository for FileSessionRepository {
             None => match self.current().await? {
                 Some(s) => s,
                 None => {
-                    let id = now_id();
+                    let id = build_session_id();
                     let _ = self.set_current(&id).await;
                     id
                 }
             },
         };
         let json = serde_json::to_string_pretty(conversation)?;
-        let path = self.session_path(&id);
-        let tmp = path.with_extension("json.tmp");
-        fs::write(&tmp, json.as_bytes())
+        let path = self.build_session_path(&id);
+        let staging_path = path.with_extension("json.tmp");
+        fs::write(&staging_path, json.as_bytes())
             .await
             .map_err(|e| AppError::Internal(anyhow::anyhow!("write failed: {e}")))?;
-        fs::rename(&tmp, &path)
+        fs::rename(&staging_path, &path)
             .await
             .map_err(|e| AppError::Internal(anyhow::anyhow!("rename failed: {e}")))?;
         Ok(id)
@@ -58,14 +58,14 @@ impl SessionRepository for FileSessionRepository {
 
     async fn load(&self, session_id: &str) -> AppResult<Option<Conversation>> {
         self.ensure_layout().await?;
-        let path = self.session_path(session_id);
+        let path = self.build_session_path(session_id);
         if !fs::try_exists(&path).await.unwrap_or(false) {
             return Ok(None);
         }
-        let data = fs::read_to_string(&path)
+        let session_json = fs::read_to_string(&path)
             .await
             .map_err(|e| AppError::Internal(anyhow::anyhow!("read failed: {e}")))?;
-        let conversation: Conversation = serde_json::from_str(&data)?;
+        let conversation: Conversation = serde_json::from_str(&session_json)?;
         Ok(Some(conversation))
     }
 
@@ -119,7 +119,7 @@ impl SessionRepository for FileSessionRepository {
                         let title = titles
                             .get(&id)
                             .cloned()
-                            .unwrap_or_else(|| derive_title(&c));
+                            .unwrap_or_else(|| extract_title(&c));
                         (title, c.messages.len())
                     }
                     Err(_) => (titles.get(&id).cloned().unwrap_or_else(|| id.clone()), 0),
@@ -134,7 +134,7 @@ impl SessionRepository for FileSessionRepository {
 
     async fn new_session_id(&self) -> AppResult<String> {
         self.ensure_layout().await?;
-        Ok(now_id())
+        Ok(build_session_id())
     }
 
     async fn set_current(&self, session_id: &str) -> AppResult<()> {
@@ -156,7 +156,7 @@ impl SessionRepository for FileSessionRepository {
     }
 
     async fn delete(&self, session_id: &str) -> AppResult<()> {
-        let path = self.session_path(session_id);
+        let path = self.build_session_path(session_id);
         if fs::try_exists(&path).await.unwrap_or(false) {
             fs::remove_file(&path)
                 .await

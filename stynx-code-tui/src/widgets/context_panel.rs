@@ -17,21 +17,21 @@ pub struct FileChange {
 
 const MAX_FILES: usize = 8;
 
-pub fn modified_files(state: &AppState) -> Vec<FileChange> {
+pub fn list_modified_files(state: &AppState) -> Vec<FileChange> {
     let mut files: Vec<FileChange> = Vec::new();
     for message in &state.conversation.messages {
         for tool in &message.tool_uses {
             if !matches!(tool.name.as_str(), "file_edit" | "file_write") || tool.status != ToolUseStatus::Completed {
                 continue;
             }
-            let Some(path) = tool_path(&tool.input_json) else { continue };
+            let Some(path) = extract_tool_path(&tool.input_json) else { continue };
             let (mut added, mut removed) = tool.diff.iter().fold((0, 0), |(a, r), line| match line.kind {
                 DiffLineKind::Added => (a + 1, r),
                 DiffLineKind::Removed => (a, r + 1),
                 DiffLineKind::Context => (a, r),
             });
             if tool.diff.is_empty() && tool.name == "file_write" {
-                added = content_lines(&tool.input_json);
+                added = count_content_lines(&tool.input_json);
                 removed = 0;
             }
             match files.iter_mut().find(|file| file.path == path) {
@@ -46,19 +46,19 @@ pub fn modified_files(state: &AppState) -> Vec<FileChange> {
     files
 }
 
-fn tool_path(input: &str) -> Option<String> {
+fn extract_tool_path(input: &str) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(input).ok()?;
     value.get("file_path").or_else(|| value.get("path"))?.as_str().map(str::to_string)
 }
 
-fn content_lines(input: &str) -> usize {
+fn count_content_lines(input: &str) -> usize {
     serde_json::from_str::<serde_json::Value>(input)
         .ok()
         .and_then(|value| value.get("content").and_then(|c| c.as_str()).map(|c| c.lines().count()))
         .unwrap_or(0)
 }
 
-fn short_path(path: &str, cwd: &str, max: usize) -> String {
+fn format_relative_path(path: &str, cwd: &str, max: usize) -> String {
     let relative = path.strip_prefix(cwd).map(|p| p.trim_start_matches('/')).unwrap_or(path);
     let chars: Vec<char> = relative.chars().collect();
     if chars.len() <= max {
@@ -76,15 +76,15 @@ fn compact_tokens(n: u64) -> String {
     }
 }
 
-fn header(title: &str) -> Line<'static> {
+fn build_header_line(title: &str) -> Line<'static> {
     Line::from(Span::styled(
         format!("  {title}"),
-        Style::default().fg(theme::TEXT()).add_modifier(Modifier::BOLD),
+        Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD),
     ))
 }
 
-pub fn panel_lines(state: &AppState, width: usize) -> Vec<Line<'static>> {
-    let dim = Style::default().fg(theme::TEXT_MUTED());
+pub fn render_panel_lines(state: &AppState, width: usize) -> Vec<Line<'static>> {
+    let dim = Style::default().fg(theme::get_text_muted());
     let mut lines = vec![Line::from("")];
 
     let title = if state.sidebar.title.trim().is_empty() {
@@ -94,19 +94,19 @@ pub fn panel_lines(state: &AppState, width: usize) -> Vec<Line<'static>> {
     };
     lines.push(Line::from(Span::styled(
         format!("  {title}"),
-        Style::default().fg(theme::TEXT()).add_modifier(Modifier::BOLD),
+        Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD),
     )));
     lines.push(Line::from(""));
 
-    lines.push(header("Context"));
+    lines.push(build_header_line("Context"));
     let used = state.last_input_tokens;
     let window = state.context_window.max(1);
     let percent = (used as f64 / window as f64 * 100.0).min(100.0);
     lines.push(Line::from(Span::styled(format!("  {} tokens", compact_tokens(used)), dim)));
     let percent_color = match percent {
-        p if p >= 85.0 => theme::ERROR(),
-        p if p >= 60.0 => theme::WARNING(),
-        _ => theme::TEXT_MUTED(),
+        p if p >= 85.0 => theme::get_error(),
+        p if p >= 60.0 => theme::get_warning(),
+        _ => theme::get_text_muted(),
     };
     lines.push(Line::from(Span::styled(
         format!("  {percent:.0}% of {} used", compact_tokens(window)),
@@ -115,8 +115,8 @@ pub fn panel_lines(state: &AppState, width: usize) -> Vec<Line<'static>> {
     lines.push(Line::from(Span::styled(format!("  ${:.2} spent", state.total_cost), dim)));
     lines.push(Line::from(""));
 
-    lines.push(header("Modified Files"));
-    let files = modified_files(state);
+    lines.push(build_header_line("Modified Files"));
+    let files = list_modified_files(state);
     if files.is_empty() {
         lines.push(Line::from(Span::styled("  No changes yet", dim)));
     }
@@ -124,14 +124,14 @@ pub fn panel_lines(state: &AppState, width: usize) -> Vec<Line<'static>> {
         let stats = format!("+{} -{}", file.added, file.removed).len();
         let room = width.saturating_sub(stats + 4).max(8);
         let mut spans = vec![Span::styled(
-            format!("  {} ", short_path(&file.path, &state.cwd, room)),
-            Style::default().fg(theme::TEXT()),
+            format!("  {} ", format_relative_path(&file.path, &state.cwd, room)),
+            Style::default().fg(theme::get_text()),
         )];
         if file.added > 0 {
-            spans.push(Span::styled(format!("+{} ", file.added), Style::default().fg(theme::SUCCESS())));
+            spans.push(Span::styled(format!("+{} ", file.added), Style::default().fg(theme::get_success())));
         }
         if file.removed > 0 {
-            spans.push(Span::styled(format!("-{}", file.removed), Style::default().fg(theme::ERROR())));
+            spans.push(Span::styled(format!("-{}", file.removed), Style::default().fg(theme::get_error())));
         }
         lines.push(Line::from(spans));
     }
@@ -147,10 +147,10 @@ pub struct ContextPanel<'a> {
 
 impl<'a> Widget for ContextPanel<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        buf.set_style(area, Style::default().bg(theme::BACKGROUND_PANEL()));
-        Paragraph::new(panel_lines(self.state, usize::from(area.width)))
+        buf.set_style(area, Style::default().bg(theme::get_background_panel()));
+        Paragraph::new(render_panel_lines(self.state, usize::from(area.width)))
             .wrap(Wrap { trim: false })
-            .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+            .style(Style::default().bg(theme::get_background_panel()))
             .render(area, buf);
     }
 }

@@ -1,7 +1,7 @@
 use gpui_kit::Context;
 
 use crate::application::dispatch::dispatch;
-use crate::application::session::user_message;
+use crate::application::session::build_user_message;
 use crate::domain::models::ImagePayload;
 use crate::runtime;
 use crate::state::references;
@@ -57,7 +57,7 @@ impl ChatState {
             return;
         };
         if !text.is_empty() {
-            self.history.record(&text);
+            self.history.append(&text);
         }
         let (body, reference_count) = if self.references_dirty && !self.references.is_empty() {
             self.references_dirty = false;
@@ -80,13 +80,13 @@ impl ChatState {
                 context: context.map(|context| context.label),
             },
         });
-        let Some(message) = user_message(&payload, &payloads) else {
+        let Some(message) = build_user_message(&payload, &payloads) else {
             return;
         };
         self.streaming = true;
         self.set_status("Thinking…", cx);
         let sink = self.app.read(cx).sink();
-        let _guard = runtime::runtime().enter();
+        let _guard = runtime::get_runtime().enter();
         dispatch(session, message, move |event| {
             sink(event);
         });
@@ -103,11 +103,11 @@ impl ChatState {
         if let Some(session) = self.app.read(cx).session() {
             session.cancel();
         }
-        self.handle_idle(cx);
+        self.on_idle(cx);
         cx.notify();
     }
 
-    pub fn dequeue(&mut self, index: usize, cx: &mut Context<Self>) {
+    pub fn remove_queued_message(&mut self, index: usize, cx: &mut Context<Self>) {
         if index < self.queue.len() {
             self.queue.remove(index);
             cx.notify();
@@ -122,12 +122,12 @@ impl ChatState {
         self.dispatch(next.text, next.images, next.context, cx);
     }
 
-    pub fn history_up(&mut self, current: &str) -> Option<String> {
-        self.history.up(current)
+    pub fn select_previous_prompt(&mut self, current: &str) -> Option<String> {
+        self.history.select_previous(current)
     }
 
-    pub fn history_down(&mut self) -> Option<String> {
-        self.history.down()
+    pub fn select_next_prompt(&mut self) -> Option<String> {
+        self.history.select_next()
     }
 
     pub fn set_draft(&mut self, text: String, cx: &mut Context<Self>) {

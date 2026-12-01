@@ -6,7 +6,7 @@ pub struct Wrapped {
     pub cursor_col: usize,
 }
 
-fn row_ranges(text: &str, width: usize) -> Vec<(usize, usize)> {
+fn compute_row_ranges(text: &str, width: usize) -> Vec<(usize, usize)> {
     let width = width.max(1);
     let mut rows = Vec::new();
     let mut line_start = 0;
@@ -43,7 +43,7 @@ fn row_ranges(text: &str, width: usize) -> Vec<(usize, usize)> {
 pub fn wrap(text: &str, cursor: usize, width: usize) -> Wrapped {
     let width = width.max(1);
     let cursor = cursor.min(text.len());
-    let ranges = row_ranges(text, width);
+    let ranges = compute_row_ranges(text, width);
 
     let mut cursor_row = ranges.len().saturating_sub(1);
     for (i, &(start, end)) in ranges.iter().enumerate() {
@@ -67,7 +67,7 @@ pub fn wrap(text: &str, cursor: usize, width: usize) -> Wrapped {
     Wrapped { rows, cursor_row, cursor_col }
 }
 
-pub fn visual_line_count(text: &str, width: usize) -> usize {
+pub fn count_visual_lines(text: &str, width: usize) -> usize {
     wrap(text, text.len(), width).rows.len()
 }
 

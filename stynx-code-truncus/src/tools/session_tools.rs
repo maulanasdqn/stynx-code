@@ -5,7 +5,7 @@ use stynx_code_errors::AppResult;
 use stynx_code_types::{PermissionLevel, Tool};
 
 use crate::client::ApiClient;
-use super::{api_err, limit_of, render_lessons, render_session, required_str, resolve_project};
+use super::{to_tool_error, get_limit, render_lessons, render_session, get_required_text, resolve_project};
 
 pub struct LessonsTool {
     pub(super) client: Arc<ApiClient>,
@@ -32,12 +32,12 @@ impl Tool for LessonsTool {
     fn is_read_only(&self, _input: &Value) -> bool { true }
     async fn run(&self, input: Value) -> AppResult<String> {
         let project = resolve_project(&input, &self.project);
-        let resp = self
+        let response = self
             .client
-            .lessons(project.as_deref(), limit_of(&input, 15))
+            .fetch_lessons(project.as_deref(), get_limit(&input, 15))
             .await
-            .map_err(api_err)?;
-        Ok(render_lessons(&resp.lessons))
+            .map_err(to_tool_error)?;
+        Ok(render_lessons(&response.lessons))
     }
 }
 
@@ -66,15 +66,15 @@ impl Tool for RecentSessionsTool {
     fn is_read_only(&self, _input: &Value) -> bool { true }
     async fn run(&self, input: Value) -> AppResult<String> {
         let project = resolve_project(&input, &self.project);
-        let resp = self
+        let response = self
             .client
-            .sessions(project.as_deref(), limit_of(&input, 10))
+            .fetch_sessions(project.as_deref(), get_limit(&input, 10))
             .await
-            .map_err(api_err)?;
-        if resp.sessions.is_empty() {
+            .map_err(to_tool_error)?;
+        if response.sessions.is_empty() {
             return Ok("No sessions captured yet.".to_string());
         }
-        Ok(resp
+        Ok(response
             .sessions
             .iter()
             .map(render_session)
@@ -105,8 +105,8 @@ impl Tool for GetSessionTool {
     fn permission_level(&self) -> PermissionLevel { PermissionLevel::ReadOnly }
     fn is_read_only(&self, _input: &Value) -> bool { true }
     async fn run(&self, input: Value) -> AppResult<String> {
-        let id = required_str(&input, "session_id")?;
-        let meta = self.client.session(id).await.map_err(api_err)?;
+        let id = get_required_text(&input, "session_id")?;
+        let meta = self.client.fetch_session(id).await.map_err(to_tool_error)?;
         Ok(render_session(&meta))
     }
 }

@@ -23,7 +23,7 @@ pub fn parse_rule(rule: &str) -> PermissionRule {
     }
 }
 
-pub fn rule_matches(rule: &PermissionRule, tool_name: &str, input: &Value) -> bool {
+pub fn is_rule_matched(rule: &PermissionRule, tool_name: &str, input: &Value) -> bool {
     if rule.tool != tool_name {
         return false;
     }
@@ -48,10 +48,10 @@ pub fn rule_matches(rule: &PermissionRule, tool_name: &str, input: &Value) -> bo
         return false;
     };
 
-    glob_match(pattern, value)
+    is_glob_matched(pattern, value)
 }
 
-fn glob_match(pattern: &str, text: &str) -> bool {
+fn is_glob_matched(pattern: &str, text: &str) -> bool {
     let parts: Vec<&str> = pattern.split('*').collect();
 
     if parts.len() == 1 {
@@ -108,25 +108,25 @@ mod tests {
     #[test]
     fn test_rule_matches_tool_only() {
         let rule = parse_rule("read");
-        assert!(rule_matches(&rule, "read", &json!({"file_path": "/any/path"})));
-        assert!(!rule_matches(&rule, "bash", &json!({"command": "ls"})));
+        assert!(is_rule_matched(&rule, "read", &json!({"file_path": "/any/path"})));
+        assert!(!is_rule_matched(&rule, "bash", &json!({"command": "ls"})));
     }
 
     #[test]
     fn test_rule_matches_bash_pattern() {
         let rule = parse_rule("bash(git *)");
-        assert!(rule_matches(&rule, "bash", &json!({"command": "git status"})));
-        assert!(rule_matches(&rule, "bash", &json!({"command": "git diff --cached"})));
-        assert!(!rule_matches(&rule, "bash", &json!({"command": "rm -rf /"})));
+        assert!(is_rule_matched(&rule, "bash", &json!({"command": "git status"})));
+        assert!(is_rule_matched(&rule, "bash", &json!({"command": "git diff --cached"})));
+        assert!(!is_rule_matched(&rule, "bash", &json!({"command": "rm -rf /"})));
     }
 
     #[test]
     fn test_glob_match() {
-        assert!(glob_match("git *", "git status"));
-        assert!(glob_match("git *", "git diff --cached"));
-        assert!(!glob_match("git *", "rm -rf"));
-        assert!(glob_match("*", "anything"));
-        assert!(glob_match("*.rs", "main.rs"));
-        assert!(!glob_match("*.rs", "main.py"));
+        assert!(is_glob_matched("git *", "git status"));
+        assert!(is_glob_matched("git *", "git diff --cached"));
+        assert!(!is_glob_matched("git *", "rm -rf"));
+        assert!(is_glob_matched("*", "anything"));
+        assert!(is_glob_matched("*.rs", "main.rs"));
+        assert!(!is_glob_matched("*.rs", "main.py"));
     }
 }

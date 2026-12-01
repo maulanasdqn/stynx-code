@@ -1,10 +1,10 @@
 use stynx_code_types::EngineEvent;
 
 use super::AppState;
-use super::tool_summary::tool_kind;
+use super::tool_summary::get_tool_kind;
 use crate::state::{DisplayMessage, MessagePart, ToolUseStatus};
 
-fn model_pricing(model: &str) -> (f64, f64) {
+fn get_model_pricing(model: &str) -> (f64, f64) {
     let m = model.to_ascii_lowercase();
     match () {
         _ if m.contains("deepseek-reasoner") || m.contains("deepseek-r1") => (0.55, 2.19),
@@ -49,7 +49,7 @@ impl AppState {
             EngineEvent::SubAgentProgress { label, summary } => self.update_sub_agent(label, summary),
             EngineEvent::SubAgentDone { label } => self.remove_sub_agent(label),
             EngineEvent::RetryNotice { attempt, max_attempts, delay_ms, message } => {
-                self.toasts.warn(format!(
+                self.toasts.show_warning(format!(
                     "provider busy ({message}) — retry {attempt}/{max_attempts} in {}s",
                     delay_ms / 1000
                 ));
@@ -100,7 +100,7 @@ impl AppState {
             if m.role != "assistant" { return None; }
             if m.tool_uses.is_empty() { return None; }
             let parts: Vec<(String, bool)> = m.tool_uses.iter()
-                .map(|t| (tool_kind(&t.name).to_string(), t.status == ToolUseStatus::Error))
+                .map(|t| (get_tool_kind(&t.name).to_string(), t.status == ToolUseStatus::Error))
                 .collect();
             if parts.is_empty() { None } else { Some(parts) }
         });
@@ -128,7 +128,7 @@ impl AppState {
             self.last_input_tokens = input_tokens;
         }
         if output_tokens > 0 { self.total_output += output_tokens; }
-        let (in_price, out_price) = model_pricing(&self.model_name);
+        let (in_price, out_price) = get_model_pricing(&self.model_name);
         self.total_cost = (self.total_input as f64 * in_price
             + self.total_output as f64 * out_price) / 1_000_000.0;
     }

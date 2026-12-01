@@ -30,12 +30,12 @@ impl InputState {
 
     pub fn insert_image_paste(&mut self, path: std::path::PathBuf) -> usize {
         self.pasted_images.push(path);
-        let idx = self.pasted_images.len();
-        let token = format!("[Image #{idx}]");
+        let image_number = self.pasted_images.len();
+        let token = format!("[Image #{image_number}]");
         for c in token.chars() {
             self.insert_char(c);
         }
-        idx
+        image_number
     }
 
     pub fn expand_for_submit(&self) -> String {
@@ -79,13 +79,13 @@ impl InputState {
 
     pub fn delete_char(&mut self) {
         if self.cursor_pos > 0 {
-            let prev = self.buffer[..self.cursor_pos]
+            let previous_start = self.buffer[..self.cursor_pos]
                 .char_indices()
                 .next_back()
                 .map(|(i, _)| i)
                 .unwrap_or(0);
-            self.buffer.drain(prev..self.cursor_pos);
-            self.cursor_pos = prev;
+            self.buffer.drain(previous_start..self.cursor_pos);
+            self.cursor_pos = previous_start;
         }
     }
 
@@ -135,15 +135,15 @@ impl InputState {
         self.cursor_pos = (self.cursor_pos + skip + word_end).min(self.buffer.len());
     }
 
-    pub fn history_prev(&mut self) {
+    pub fn history_previous(&mut self) {
         if self.history.is_empty() { return; }
-        let idx = match self.history_index {
+        let index = match self.history_index {
             None => self.history.len() - 1,
             Some(i) if i > 0 => i - 1,
             Some(i) => i,
         };
-        self.history_index = Some(idx);
-        self.buffer = self.history[idx].clone();
+        self.history_index = Some(index);
+        self.buffer = self.history[index].clone();
         self.cursor_pos = self.buffer.len();
     }
 
@@ -151,9 +151,9 @@ impl InputState {
         match self.history_index {
             None => {}
             Some(i) if i + 1 < self.history.len() => {
-                let idx = i + 1;
-                self.history_index = Some(idx);
-                self.buffer = self.history[idx].clone();
+                let index = i + 1;
+                self.history_index = Some(index);
+                self.buffer = self.history[index].clone();
                 self.cursor_pos = self.buffer.len();
             }
             _ => { self.history_index = None; self.buffer.clear(); self.cursor_pos = 0; }
@@ -185,8 +185,8 @@ impl InputState {
         if let Some(nl) = before.rfind('\n') {
             let line_start = before[..nl].rfind('\n').map(|i| i + 1).unwrap_or(0);
             let col = pos - (nl + 1);
-            let prev_line_len = nl - line_start;
-            self.cursor_pos = line_start + col.min(prev_line_len);
+            let previous_line_len = nl - line_start;
+            self.cursor_pos = line_start + col.min(previous_line_len);
             true
         } else {
             false

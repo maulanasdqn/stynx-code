@@ -14,7 +14,7 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{SharedString, StatefulInteractiveElement};
 
 pub trait TooltipText: StatefulInteractiveElement + Sized {
-    fn tooltip_text(self, text: impl Into<SharedString>) -> Self {
+    fn with_tooltip(self, text: impl Into<SharedString>) -> Self {
         let text = text.into();
         self.tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
     }

@@ -33,17 +33,17 @@ impl TextPrompt {
         }
     }
 
-    pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
+    pub fn with_hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.hint = Some(hint.into());
         self
     }
 
-    pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
+    pub fn with_placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = placeholder.into();
         self
     }
 
-    pub fn initial(mut self, initial: impl Into<String>) -> Self {
+    pub fn with_initial(mut self, initial: impl Into<String>) -> Self {
         self.initial = initial.into();
         self
     }
@@ -53,7 +53,7 @@ impl TextPrompt {
         self
     }
 
-    pub fn ok_label(mut self, label: impl Into<SharedString>) -> Self {
+    pub fn with_ok_label(mut self, label: impl Into<SharedString>) -> Self {
         self.ok_label = label.into();
         self
     }
@@ -100,7 +100,7 @@ impl TextPrompt {
         let hint = self.hint;
         let ok_label = self.ok_label;
         window.open_dialog(cx, move |dialog, _, cx| {
-            let palette = *theme::palette(cx);
+            let palette = *theme::get_palette(cx);
             let submit = submit.clone();
             dialog
                 .w(gpui_kit::px(460.))
@@ -108,7 +108,7 @@ impl TextPrompt {
                 .child(
                     v_flex()
                         .gap_3()
-                        .when_some_hint(hint.clone(), palette.secondary)
+                        .append_hint(hint.clone(), palette.secondary)
                         .child(Input::new(&input)),
                 )
                 .footer(
@@ -133,11 +133,11 @@ impl TextPrompt {
 }
 
 trait HintExt {
-    fn when_some_hint(self, hint: Option<SharedString>, color: gpui_kit::Hsla) -> Self;
+    fn append_hint(self, hint: Option<SharedString>, color: gpui_kit::Hsla) -> Self;
 }
 
 impl HintExt for gpui_kit::Div {
-    fn when_some_hint(self, hint: Option<SharedString>, color: gpui_kit::Hsla) -> Self {
+    fn append_hint(self, hint: Option<SharedString>, color: gpui_kit::Hsla) -> Self {
         match hint {
             Some(hint) => self.child(div().text_sm().text_color(color).child(hint)),
             None => self,

@@ -6,39 +6,39 @@ use gpui_kit::{App, AppContext as _, Task, WeakEntity, Window};
 use lsp_types::{CompletionContext, CompletionResponse, GotoDefinitionResponse, Hover, LocationLink};
 use serde_json::Value;
 
-use super::Manager;
+use super::Registry;
 use crate::application::lsp::uri::from_uri;
 use crate::runtime;
 use crate::state::ide::IdeState;
 
 pub(super) struct DocumentProvider {
-    pub(super) manager: Manager,
+    pub(super) registry: Registry,
     pub(super) path: String,
     pub(super) ide: WeakEntity<IdeState>,
     pub(super) root: Option<PathBuf>,
 }
 
 impl DocumentProvider {
-    fn request_at(&self, text: &Rope, offset: usize, method: &'static str, cx: &mut App) -> Task<Result<Value>> {
+    fn send_request_at(&self, text: &Rope, offset: usize, method: &'static str, cx: &mut App) -> Task<Result<Value>> {
         let position = text.offset_to_position(offset);
         let text = text.to_string();
         let version = self
             .ide
             .upgrade()
-            .and_then(|ide| ide.read(cx).document(&self.path).map(|document| document.version))
+            .and_then(|ide| ide.read(cx).find_document(&self.path).map(|document| document.version))
             .unwrap_or(1);
-        let manager = self.manager.clone();
+        let registry = self.registry.clone();
         let path = self.path.clone();
         let request = runtime::spawn(async move {
-            let target = match manager.lock().await.as_mut() {
-                Some(manager) => {
-                    manager.change(&path, &text, version).await?;
-                    manager.target(&path).await
+            let target = match registry.lock().await.as_mut() {
+                Some(registry) => {
+                    registry.notify_change(&path, &text, version).await?;
+                    registry.resolve_target(&path).await
                 }
                 None => None,
             };
             match target {
-                Some(target) => target.request_at(method, position.line, position.character).await,
+                Some(target) => target.send_request_at(method, position.line, position.character).await,
                 None => Ok(Value::Null),
             }
         });
@@ -66,6 +66,7 @@ impl DocumentProvider {
 }
 
 impl CompletionProvider for DocumentProvider {
+    // ste-ignore: C3.1
     fn completions(
         &self,
         text: &Rope,
@@ -74,7 +75,7 @@ impl CompletionProvider for DocumentProvider {
         _window: &mut Window,
         cx: &mut App,
     ) -> Task<Result<CompletionResponse>> {
-        let request = self.request_at(text, offset, "textDocument/completion", cx);
+        let request = self.send_request_at(text, offset, "textDocument/completion", cx);
         cx.background_spawn(async move {
             let value = request.await?;
             Ok(serde_json::from_value::<Option<CompletionResponse>>(value)
@@ -93,8 +94,9 @@ impl CompletionProvider for DocumentProvider {
 }
 
 impl HoverProvider for DocumentProvider {
+    // ste-ignore: C3.1
     fn hover(&self, text: &Rope, offset: usize, _window: &mut Window, cx: &mut App) -> Task<Result<Option<Hover>>> {
-        let request = self.request_at(text, offset, "textDocument/hover", cx);
+        let request = self.send_request_at(text, offset, "textDocument/hover", cx);
         cx.background_spawn(async move {
             let value = request.await?;
             Ok(serde_json::from_value::<Option<Hover>>(value).ok().flatten())
@@ -103,6 +105,7 @@ impl HoverProvider for DocumentProvider {
 }
 
 impl DefinitionProvider for DocumentProvider {
+    // ste-ignore: C3.1
     fn definitions(
         &self,
         text: &Rope,
@@ -110,7 +113,7 @@ impl DefinitionProvider for DocumentProvider {
         _window: &mut Window,
         cx: &mut App,
     ) -> Task<Result<Vec<LocationLink>>> {
-        let request = self.request_at(text, offset, "textDocument/definition", cx);
+        let request = self.send_request_at(text, offset, "textDocument/definition", cx);
         cx.background_spawn(async move {
             let value = request.await?;
             let links = match serde_json::from_value::<Option<GotoDefinitionResponse>>(value).ok().flatten() {

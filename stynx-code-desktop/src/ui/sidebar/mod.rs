@@ -45,10 +45,10 @@ impl SidebarView {
             cx.observe_in(&app, window, |this, _, window, cx| this.sync(window, cx)),
             cx.subscribe_in(&provider, window, |this, _, event: &SelectEvent<Choices>, _, cx| {
                 let SelectEvent::Confirm(Some(choice)) = event else { return };
-                let current = this.app.read(cx).info().map(|info| info.current_provider.clone());
+                let current = this.app.read(cx).session_settings().map(|info| info.current_provider.clone());
                 if current.as_deref() != Some(choice.as_ref()) {
                     let choice = choice.to_string();
-                    this.app.update(cx, |app, cx| app.switch_provider(choice, cx));
+                    this.app.update(cx, |app, cx| app.select_provider(choice, cx));
                 }
             }),
             cx.subscribe_in(&model, window, |this, _, event: &SelectEvent<Choices>, _, cx| {
@@ -86,7 +86,7 @@ impl SidebarView {
 
 impl Render for SidebarView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         v_flex()
             .id("sidebar")
             .size_full()
@@ -105,17 +105,17 @@ impl Render for SidebarView {
                     .py_3()
                     .gap_4()
                     .text_sm()
-                    .child(self.workspaces(palette, cx))
-                    .child(self.sessions(palette, cx))
-                    .child(self.model_section(palette, cx))
-                    .child(self.permission_section(palette, cx))
-                    .child(self.references_section(palette, cx))
-                    .child(self.interns_section(palette, cx)),
+                    .child(self.render_workspaces(palette, cx))
+                    .child(self.render_sessions(palette, cx))
+                    .child(self.render_model_section(palette, cx))
+                    .child(self.render_permission_section(palette, cx))
+                    .child(self.render_references_section(palette, cx))
+                    .child(self.render_interns_section(palette, cx)),
             )
     }
 }
 
-fn section(title: &'static str, palette: Palette) -> gpui_kit::Div {
+fn render_section(title: &'static str, palette: Palette) -> gpui_kit::Div {
     v_flex().gap_0p5().child(
         div()
             .px_2()
@@ -127,7 +127,7 @@ fn section(title: &'static str, palette: Palette) -> gpui_kit::Div {
     )
 }
 
-fn row(id: impl Into<gpui_kit::ElementId>, palette: Palette) -> gpui_kit::Stateful<gpui_kit::Div> {
+fn render_row(id: impl Into<gpui_kit::ElementId>, palette: Palette) -> gpui_kit::Stateful<gpui_kit::Div> {
     h_flex()
         .id(id)
         .gap_2()
@@ -138,7 +138,7 @@ fn row(id: impl Into<gpui_kit::ElementId>, palette: Palette) -> gpui_kit::Statef
         .hover(move |style| style.bg(palette.hover))
 }
 
-fn field(label: &'static str, control: AnyElement, palette: Palette) -> impl IntoElement {
+fn render_field(label: &'static str, control: AnyElement, palette: Palette) -> impl IntoElement {
     v_flex()
         .gap_1()
         .px_2()
@@ -147,7 +147,7 @@ fn field(label: &'static str, control: AnyElement, palette: Palette) -> impl Int
         .child(control)
 }
 
-fn stat_row(label: &'static str, value: String, palette: Palette) -> impl IntoElement {
+fn render_stat_row(label: &'static str, value: String, palette: Palette) -> impl IntoElement {
     h_flex()
         .gap_2()
         .px_2()
@@ -156,6 +156,6 @@ fn stat_row(label: &'static str, value: String, palette: Palette) -> impl IntoEl
         .child(div().flex_1().text_right().truncate().child(value))
 }
 
-fn empty_note(text: &'static str, palette: Palette) -> impl IntoElement {
+fn render_empty_note(text: &'static str, palette: Palette) -> impl IntoElement {
     div().px_2().py_1().text_xs().text_color(palette.tertiary).child(text)
 }

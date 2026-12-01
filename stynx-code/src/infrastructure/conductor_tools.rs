@@ -4,11 +4,11 @@ use std::sync::atomic::AtomicU8;
 use stynx_code_engine::EngineEvent;
 use stynx_code_errors::{AppError, AppResult};
 use stynx_code_types::{
-    ContentBlock, Conversation, Message, PermissionChecker, PermissionLevel, Role, SearchReadInfo, Tool,
+    ContentBlock, Conversation, Message, PermissionChecker, PermissionLevel, Role, SearchReadFlags, Tool,
 };
 use serde_json::{Value, json};
 
-use super::conductor::{AgentCtx, AgentManager};
+use super::conductor::{AgentCtx, AgentRegistry};
 
 const WORKER_SYSTEM: &str = "\
 You are a focused worker agent. Complete the assigned task efficiently \
@@ -17,7 +17,7 @@ necessary. Do not over-explain.";
 
 pub struct SpawnAgentTool {
     ctx: AgentCtx,
-    manager: Arc<AgentManager>,
+    manager: Arc<AgentRegistry>,
 }
 
 impl SpawnAgentTool {
@@ -27,7 +27,7 @@ impl SpawnAgentTool {
         permission: Arc<dyn PermissionChecker>,
         mode: Arc<AtomicU8>,
         hooks: stynx_code_config::HooksConfig,
-        manager: Arc<AgentManager>,
+        manager: Arc<AgentRegistry>,
     ) -> Self {
         Self { ctx: AgentCtx { provider, registry, permission, mode, hooks }, manager }
     }
@@ -71,10 +71,10 @@ impl Tool for SpawnAgentTool {
     }
 }
 
-pub struct WaitAgentTool { manager: Arc<AgentManager> }
+pub struct WaitAgentTool { manager: Arc<AgentRegistry> }
 
 impl WaitAgentTool {
-    pub fn new(manager: Arc<AgentManager>) -> Self { Self { manager } }
+    pub fn new(manager: Arc<AgentRegistry>) -> Self { Self { manager } }
 }
 
 #[async_trait::async_trait]
@@ -99,10 +99,10 @@ impl Tool for WaitAgentTool {
     }
 }
 
-pub struct ListAgentsTool { manager: Arc<AgentManager> }
+pub struct ListAgentsTool { manager: Arc<AgentRegistry> }
 
 impl ListAgentsTool {
-    pub fn new(manager: Arc<AgentManager>) -> Self { Self { manager } }
+    pub fn new(manager: Arc<AgentRegistry>) -> Self { Self { manager } }
 }
 
 #[async_trait::async_trait]
@@ -115,8 +115,8 @@ impl Tool for ListAgentsTool {
     fn permission_level(&self) -> PermissionLevel { PermissionLevel::ReadOnly }
     fn is_read_only(&self, _input: &Value) -> bool { true }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
-    fn is_search_or_read_command(&self, _input: &Value) -> SearchReadInfo {
-        SearchReadInfo { is_search: false, is_read: false, is_list: true }
+    fn get_search_read_flags(&self, _input: &Value) -> SearchReadFlags {
+        SearchReadFlags { is_search: false, is_read: false, is_list: true }
     }
     async fn run(&self, _input: Value) -> AppResult<String> {
         let agents = self.manager.snapshot();

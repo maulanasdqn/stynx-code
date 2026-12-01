@@ -108,7 +108,7 @@ fn apply_selection(state: &mut AppState, kind: SelectKind, value: String) -> UiA
         }
         SelectKind::ThemePicker => {
             if crate::theme::set_theme(&value) {
-                state.toasts.success(format!("theme → {value}"));
+                state.toasts.show_success(format!("theme → {value}"));
             }
             UiAction::None
         }

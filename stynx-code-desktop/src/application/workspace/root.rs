@@ -20,21 +20,21 @@ impl WorkspaceRoot {
     }
 
     pub fn resolve(&self, relative: &str) -> Result<PathBuf, String> {
-        let joined = safe_join(&self.canonical, relative).ok_or("path escapes workspace root")?;
-        let candidate = partial_canonicalize(&joined);
+        let joined = join_safe(&self.canonical, relative).ok_or("path escapes workspace root")?;
+        let candidate = normalize_path(&joined);
         if !candidate.starts_with(&self.canonical) {
             return Err("path escapes workspace root".into());
         }
         Ok(candidate)
     }
 
-    pub fn relative(&self, absolute: &Path) -> Option<String> {
+    pub fn resolve_relative(&self, absolute: &Path) -> Option<String> {
         let relative = absolute.strip_prefix(&self.canonical).ok()?;
         Some(relative.to_string_lossy().replace('\\', "/"))
     }
 }
 
-fn safe_join(root: &Path, relative: &str) -> Option<PathBuf> {
+fn join_safe(root: &Path, relative: &str) -> Option<PathBuf> {
     let relative = Path::new(relative);
     if relative.is_absolute() {
         return None;
@@ -48,7 +48,7 @@ fn safe_join(root: &Path, relative: &str) -> Option<PathBuf> {
     Some(root.join(relative))
 }
 
-fn partial_canonicalize(path: &Path) -> PathBuf {
+fn normalize_path(path: &Path) -> PathBuf {
     if let Ok(canonical) = path.canonicalize() {
         return canonical;
     }
@@ -74,7 +74,7 @@ fn partial_canonicalize(path: &Path) -> PathBuf {
 mod tests {
     use super::*;
 
-    fn root() -> (tempfile::TempDir, WorkspaceRoot) {
+    fn create_workspace() -> (tempfile::TempDir, WorkspaceRoot) {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(dir.path().join("src")).unwrap();
         let root = WorkspaceRoot::new(dir.path().to_str().unwrap()).unwrap();
@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     fn test_resolves_inside_and_new_paths() {
-        let (_dir, root) = root();
+        let (_dir, root) = create_workspace();
         assert!(root.resolve("src").unwrap().starts_with(root.path()));
         assert!(root.resolve("src/new/file.rs").unwrap().ends_with("src/new/file.rs"));
         assert_eq!(root.resolve("").unwrap(), root.path());
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn test_rejects_traversal_and_absolute() {
-        let (_dir, root) = root();
+        let (_dir, root) = create_workspace();
         assert!(root.resolve("../outside").is_err());
         assert!(root.resolve("src/../../outside").is_err());
         assert!(root.resolve("/etc/passwd").is_err());
@@ -100,7 +100,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn test_rejects_symlink_escape() {
-        let (dir, root) = root();
+        let (dir, root) = create_workspace();
         let outside = tempfile::tempdir().unwrap();
         std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
         assert!(root.resolve("link/secret").is_err());
@@ -108,8 +108,8 @@ mod tests {
 
     #[test]
     fn test_relative_round_trip() {
-        let (_dir, root) = root();
+        let (_dir, root) = create_workspace();
         let absolute = root.resolve("src/main.rs").unwrap();
-        assert_eq!(root.relative(&absolute).as_deref(), Some("src/main.rs"));
+        assert_eq!(root.resolve_relative(&absolute).as_deref(), Some("src/main.rs"));
     }
 }

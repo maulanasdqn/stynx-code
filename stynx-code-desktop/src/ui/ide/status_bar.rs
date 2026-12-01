@@ -11,7 +11,7 @@ use crate::ui::TooltipText as _;
 use crate::ui::theme;
 
 pub fn render(ide: &Entity<IdeState>, cx: &mut App) -> impl IntoElement {
-    let palette = *theme::palette(cx);
+    let palette = *theme::get_palette(cx);
     let state = ide.read(cx);
     let errors = state.error_count();
     let warnings = state.warning_count();
@@ -60,7 +60,7 @@ pub fn render(ide: &Entity<IdeState>, cx: &mut App) -> impl IntoElement {
                     .id("status-message")
                     .min_w_0()
                     .truncate()
-                    .tooltip_text(message.clone())
+                    .with_tooltip(message.clone())
                     .child(message),
             )
         })
@@ -76,7 +76,7 @@ pub fn render(ide: &Entity<IdeState>, cx: &mut App) -> impl IntoElement {
                 .id(SharedString::from(format!("lsp-{name}")))
                 .gap_1()
                 .max_w(px(220.))
-                .tooltip_text(message.clone())
+                .with_tooltip(message.clone())
                 .map(|row| {
                     if busy {
                         row.child(Spinner::new().xsmall())

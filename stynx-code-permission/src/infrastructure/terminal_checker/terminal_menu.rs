@@ -10,7 +10,7 @@ pub(super) enum SelectResult {
     Deny,
 }
 
-pub(super) fn prompt_select(title: &str, detail: &str, tool_name: &str, allow_scope: &str) -> AppResult<SelectResult> {
+pub(super) fn ask_in_terminal(title: &str, detail: &str, tool_name: &str, allow_scope: &str) -> AppResult<SelectResult> {
     let w = terminal::size()
         .map(|(w, _)| w as usize)
         .unwrap_or(80)

@@ -5,7 +5,7 @@ use stynx_code_compact::{FullCompactor, MicroCompactor, estimate_conversation_to
 use stynx_code_errors::{AppError, AppResult};
 use stynx_code_types::{ContentBlock, Conversation, StopReason};
 
-use crate::application::retry::{MAX_ATTEMPTS, is_retryable, retry_delay, short_error};
+use crate::application::retry::{MAX_ATTEMPTS, is_retryable, retry_delay, truncate_error};
 use crate::application::stream_reader::read_stream;
 use crate::domain::EngineEvent;
 use super::TurnRunner;
@@ -91,6 +91,6 @@ fn build_retry_notice(attempt: u32, delay: Duration, message: &str) -> EngineEve
         attempt,
         max_attempts: MAX_ATTEMPTS,
         delay_ms: delay.as_millis() as u64,
-        message: short_error(message),
+        message: truncate_error(message),
     }
 }

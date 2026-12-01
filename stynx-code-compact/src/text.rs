@@ -1,4 +1,4 @@
-pub fn safe_truncate(s: &str, max_bytes: usize) -> &str {
+pub fn truncate_bytes(s: &str, max_bytes: usize) -> &str {
     if s.len() <= max_bytes {
         return s;
     }
@@ -11,13 +11,13 @@ pub fn safe_truncate(s: &str, max_bytes: usize) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::safe_truncate;
+    use super::truncate_bytes;
 
     #[test]
     fn test_boundary_safe_on_multibyte() {
         let multibyte_text = "ab⚡cd";
-        assert_eq!(safe_truncate(multibyte_text, 3), "ab");
-        assert_eq!(safe_truncate(multibyte_text, 5), "ab⚡");
-        assert_eq!(safe_truncate(multibyte_text, 100), multibyte_text);
+        assert_eq!(truncate_bytes(multibyte_text, 3), "ab");
+        assert_eq!(truncate_bytes(multibyte_text, 5), "ab⚡");
+        assert_eq!(truncate_bytes(multibyte_text, 100), multibyte_text);
     }
 }

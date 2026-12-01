@@ -7,10 +7,10 @@ use gpui_kit::{
 
 use super::ask;
 use crate::state::chat::ChatState;
-use crate::state::ide::{EditorContext, IdeState, name_of};
+use crate::state::ide::{EditorContext, IdeState, extract_name};
 use crate::ui::theme;
 
-fn suggestions(context: Option<&EditorContext>) -> Vec<String> {
+fn list_suggestions(context: Option<&EditorContext>) -> Vec<String> {
     match context {
         None => vec![
             "Give me a tour of this project".into(),
@@ -25,7 +25,7 @@ fn suggestions(context: Option<&EditorContext>) -> Vec<String> {
             "Write tests for this".into(),
         ],
         Some(context) => {
-            let name = name_of(&context.path);
+            let name = extract_name(&context.path);
             vec![
                 format!("Explain {name}"),
                 format!("Find bugs in {name}"),
@@ -36,10 +36,10 @@ fn suggestions(context: Option<&EditorContext>) -> Vec<String> {
     }
 }
 
-pub(super) fn agent_empty(ide: &Entity<IdeState>, chat: &Entity<ChatState>, cx: &mut App) -> AnyElement {
-    let palette = *theme::palette(cx);
-    let context = ide.read(cx).editor_context(cx);
-    let name = context.as_ref().map(|context| name_of(&context.path).to_string());
+pub(super) fn render_agent_empty(ide: &Entity<IdeState>, chat: &Entity<ChatState>, cx: &mut App) -> AnyElement {
+    let palette = *theme::get_palette(cx);
+    let context = ide.read(cx).build_editor_context(cx);
+    let name = context.as_ref().map(|context| extract_name(&context.path).to_string());
     v_flex()
         .flex_1()
         .items_center()
@@ -58,7 +58,7 @@ pub(super) fn agent_empty(ide: &Entity<IdeState>, chat: &Entity<ChatState>, cx: 
                     None => "Open a file or select code, then press ⌘L to ask about it.".to_string(),
                 }),
         )
-        .child(v_flex().w_full().gap_1().children(suggestions(context.as_ref()).into_iter().map(|text| {
+        .child(v_flex().w_full().gap_1().children(list_suggestions(context.as_ref()).into_iter().map(|text| {
             let ide = ide.clone();
             let chat = chat.clone();
             let prompt = text.clone();
@@ -86,10 +86,10 @@ mod tests {
 
     #[test]
     fn test_suggestions_follow_the_editor_context() {
-        assert_eq!(suggestions(None)[0], "Give me a tour of this project");
+        assert_eq!(list_suggestions(None)[0], "Give me a tour of this project");
         let file = EditorContext { path: "src/lib.rs".into(), text: String::new(), start_line: 1, end_line: 1, line: 1 };
-        assert_eq!(suggestions(Some(&file))[0], "Explain lib.rs");
+        assert_eq!(list_suggestions(Some(&file))[0], "Explain lib.rs");
         let selection = EditorContext { text: "x".into(), ..file };
-        assert_eq!(suggestions(Some(&selection))[0], "Explain this code");
+        assert_eq!(list_suggestions(Some(&selection))[0], "Explain this code");
     }
 }

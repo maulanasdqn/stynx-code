@@ -1,12 +1,12 @@
 use crate::state::AppState;
 
-pub(super) fn handle_ctrl_v(state: &mut AppState) {
+pub(super) fn paste_clipboard(state: &mut AppState) {
     use crate::clipboard::{PasteOutcome, read_clipboard};
     match read_clipboard() {
         PasteOutcome::Image { path } => {
-            let idx = state.input.insert_image_paste(path);
+            let image_number = state.input.insert_image_paste(path);
             state.input.insert_char(' ');
-            state.toasts.success(format!("attached image #{idx}"));
+            state.toasts.show_success(format!("attached image #{image_number}"));
         }
         PasteOutcome::Text(text) => {
             if text.len() > 200 || text.matches('\n').count() > 4 {
@@ -20,7 +20,7 @@ pub(super) fn handle_ctrl_v(state: &mut AppState) {
             }
         }
         PasteOutcome::Empty => {
-            state.toasts.warn("clipboard empty");
+            state.toasts.show_warning("clipboard empty");
         }
     }
 }

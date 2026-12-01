@@ -2,7 +2,7 @@ use gpui_kit::Context;
 
 use crate::domain::models::Turn;
 use crate::runtime;
-use crate::state::tool_title::{input_field, title_for};
+use crate::state::tool_title::{extract_field, format_title};
 
 use super::tool_cards::{HIDDEN_TOOLS, TOOL_DETAIL_CHARS, apply_badge};
 use super::{Attachment, ChatState, FeedItem, FeedKind, ToolCard};
@@ -57,7 +57,7 @@ impl ChatState {
                     let output = turn.tool_output.clone().unwrap_or_default();
                     let mut tool = ToolCard {
                         tool_id: format!("replay-{id}"),
-                        title: title_for(&name, &input).unwrap_or_else(|| name.clone()),
+                        title: format_title(&name, &input).unwrap_or_else(|| name.clone()),
                         name: name.clone(),
                         subtitle: None,
                         detail: output.chars().take(TOOL_DETAIL_CHARS).collect(),
@@ -67,15 +67,15 @@ impl ChatState {
                         stat: None,
                     };
                     if name == "message_workspace" {
-                        if let Some(target) = input_field(&input, &["target"]) {
+                        if let Some(target) = extract_field(&input, &["target"]) {
                             tool.title = target;
                         }
-                        tool.subtitle = input_field(&input, &["task"]);
+                        tool.subtitle = extract_field(&input, &["task"]);
                     }
                     apply_badge(&mut tool, &output);
                     self.feed.push(FeedItem { id, kind: FeedKind::Tool(tool) });
                     if !turn.is_error && matches!(name.as_str(), "file_write" | "file_edit") {
-                        self.record_file_change(&name, &input, cx);
+                        self.add_file_change(&name, &input, cx);
                     }
                 }
                 role => {

@@ -11,7 +11,7 @@ use crate::ui::actions::*;
 use crate::ui::theme::{self, Palette};
 
 impl IdeWorkspace {
-    fn side_panel(&self, panel: SidePanel) -> gpui_kit::AnyElement {
+    fn render_side_panel(&self, panel: SidePanel) -> gpui_kit::AnyElement {
         match panel {
             SidePanel::Explorer => self.explorer.clone().into_any_element(),
             SidePanel::Search => self.search.clone().into_any_element(),
@@ -23,7 +23,7 @@ impl IdeWorkspace {
     }
 }
 
-fn card(palette: Palette) -> gpui_kit::Div {
+fn render_card(palette: Palette) -> gpui_kit::Div {
     v_flex()
         .size_full()
         .rounded(px(14.))
@@ -35,7 +35,7 @@ fn card(palette: Palette) -> gpui_kit::Div {
 
 impl Render for IdeWorkspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let ide = self.ide.read(cx);
         let side = ide.side_panel();
         let terminal_visible = ide.terminal_visible();
@@ -45,7 +45,7 @@ impl Render for IdeWorkspace {
         let center = v_resizable("ide-center")
             .child(
                 resizable_panel().child(
-                    card(palette)
+                    render_card(palette)
                         .bg(palette.text_bg)
                         .child(self.editor.clone())
                         .child(status_bar::render(&self.ide, cx)),
@@ -56,7 +56,7 @@ impl Render for IdeWorkspace {
                     .visible(terminal_visible)
                     .size(px(260.))
                     .size_range(px(120.)..px(640.))
-                    .child(div().size_full().pt_2().child(card(palette).child(self.terminal.clone()))),
+                    .child(div().size_full().pt_2().child(render_card(palette).child(self.terminal.clone()))),
             );
 
         let mut row = h_resizable("ide-row");
@@ -65,7 +65,7 @@ impl Render for IdeWorkspace {
                 resizable_panel()
                     .size(px(260.))
                     .size_range(px(180.)..px(480.))
-                    .child(div().size_full().pr_2().child(card(palette).child(self.side_panel(panel)))),
+                    .child(div().size_full().pr_2().child(render_card(palette).child(self.render_side_panel(panel)))),
             );
         }
         row = row.child(resizable_panel().child(center));
@@ -101,7 +101,7 @@ impl Render for IdeWorkspace {
             }))
             .on_action(cx.listener(|this, _: &CloseTab, window, cx| this.close_active_tab(window, cx)))
             .on_action(cx.listener(|this, _: &GoToSymbol, window, cx| {
-                this._lsp.update(cx, |lsp, cx| lsp.go_to_symbol(window, cx))
+                this._lsp.update(cx, |lsp, cx| lsp.show_document_symbols(window, cx))
             }))
             .on_action(cx.listener(|this, _: &FormatDocument, window, cx| {
                 this._lsp.update(cx, |lsp, cx| lsp.format_active(window, cx))

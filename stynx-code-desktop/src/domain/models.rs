@@ -2,14 +2,14 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
-pub struct SessionInfo {
+pub struct SessionSettings {
     pub model_id: String,
     pub current_provider: String,
     pub main_providers: Vec<String>,
     pub claude_available: bool,
     pub claude_models: Vec<String>,
     pub deepseek_models: Vec<String>,
-    pub interns: Vec<InternInfo>,
+    pub interns: Vec<InternSummary>,
     pub thinking_enabled: bool,
     pub workspace_path: String,
     pub project_name: String,
@@ -17,7 +17,7 @@ pub struct SessionInfo {
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
-pub struct InternInfo {
+pub struct InternSummary {
     pub name: String,
     pub provider: String,
     pub model: String,

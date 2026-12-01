@@ -9,7 +9,7 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px, uniform_list,
 };
 
-use super::badges::{badge_color, git_badges};
+use super::badges::{get_badge_color, compute_git_badges};
 use super::{Explorer, INDENT, ROW_HEIGHT};
 use crate::state::ide::TabContent;
 use crate::ui::TooltipText as _;
@@ -17,7 +17,7 @@ use crate::ui::theme;
 
 impl Render for Explorer {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let ide_state = self.ide.read(cx);
         let root_name = ide_state
             .root_path()
@@ -29,8 +29,8 @@ impl Render for Explorer {
             .active_tab()
             .filter(|tab| matches!(tab.content, TabContent::Text(_) | TabContent::Binary | TabContent::Large))
             .map(|tab| tab.path.clone());
-        let badges = Rc::new(git_badges(ide_state.git()));
-        let rows = Rc::new(self.rows(cx));
+        let badges = Rc::new(compute_git_badges(ide_state.git()));
+        let rows = Rc::new(self.flatten_tree(cx));
         let ide = self.ide.clone();
 
         let header = h_flex()
@@ -48,7 +48,7 @@ impl Render for Explorer {
                     .xsmall()
                     .icon(IconName::FilePlus)
                     .tooltip("New File")
-                    .on_click(move |_, window, cx| Self::new_entry(ide.clone(), String::new(), false, window, cx))
+                    .on_click(move |_, window, cx| Self::create_entry(ide.clone(), String::new(), false, window, cx))
             })
             .child({
                 let ide = self.ide.clone();
@@ -57,7 +57,7 @@ impl Render for Explorer {
                     .xsmall()
                     .icon(IconName::FolderPlus)
                     .tooltip("New Folder")
-                    .on_click(move |_, window, cx| Self::new_entry(ide.clone(), String::new(), true, window, cx))
+                    .on_click(move |_, window, cx| Self::create_entry(ide.clone(), String::new(), true, window, cx))
             })
             .child(
                 Button::new("explorer-refresh")
@@ -108,7 +108,7 @@ impl Render for Explorer {
                             .cursor_pointer()
                             .when(is_active, |row| row.bg(palette.accent_soft))
                             .hover(move |style| style.bg(mono_hover))
-                            .tooltip_text(row.path.clone())
+                            .with_tooltip(row.path.clone())
                             .on_click(move |_, window, cx| {
                                 let path = click_path.clone();
                                 click_ide.update(cx, |ide, cx| {
@@ -144,7 +144,7 @@ impl Render for Explorer {
                                     .truncate()
                                     .text_sm()
                                     .when_some(badge.filter(|badge| *badge != '•'), |name, badge| {
-                                        name.text_color(badge_color(badge, palette))
+                                        name.text_color(get_badge_color(badge, palette))
                                     })
                                     .child(row.name.clone()),
                             )
@@ -152,7 +152,7 @@ impl Render for Explorer {
                                 item.child(
                                     div()
                                         .text_xs()
-                                        .text_color(badge_color(badge, palette))
+                                        .text_color(get_badge_color(badge, palette))
                                         .child(if badge == '?' { "U".to_string() } else { badge.to_string() }),
                                 )
                             })
@@ -184,7 +184,7 @@ impl Render for Explorer {
                         .text_color(palette.secondary)
                         .truncate()
                         .cursor_pointer()
-                        .tooltip_text(message.clone())
+                        .with_tooltip(message.clone())
                         .on_click(move |_, _, cx| ide.update(cx, |ide, cx| ide.set_message("", cx)))
                         .child(message),
                 )

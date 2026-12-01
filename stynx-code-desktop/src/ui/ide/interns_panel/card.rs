@@ -27,8 +27,8 @@ impl InternsPanel {
                     let app = app.clone();
                     let env = key_env.clone();
                     TextPrompt::new(format!("API key · {provider}"))
-                        .hint(format!("Stored to ~/.stynx/keys.json and exported as {key_env}"))
-                        .placeholder("Paste API key…")
+                        .with_hint(format!("Stored to ~/.stynx/keys.json and exported as {key_env}"))
+                        .with_placeholder("Paste API key…")
                         .masked()
                         .open(window, cx, move |value, _, cx| {
                             let env = env.clone();
@@ -44,7 +44,7 @@ impl InternsPanel {
                 .icon(IconName::Pencil)
                 .tooltip("Edit")
                 .on_click(cx.listener(move |panel, _, window, cx| {
-                    panel.edit(draft.clone(), previous.clone(), window, cx)
+                    panel.open_form(draft.clone(), previous.clone(), window, cx)
                 }))
         };
         let delete = row.config.is_some().then(|| {

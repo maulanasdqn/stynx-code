@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-fn keys_file() -> Option<PathBuf> {
-    stynx_code_config::home_dir().map(|home| home.join(".stynx").join("keys.json"))
+fn resolve_keys_path() -> Option<PathBuf> {
+    stynx_code_config::resolve_home_dir().map(|home| home.join(".stynx").join("keys.json"))
 }
 
 fn read_keys() -> HashMap<String, String> {
-    keys_file()
+    resolve_keys_path()
         .and_then(|path| std::fs::read_to_string(path).ok())
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
@@ -25,7 +25,7 @@ pub fn apply_persisted_keys() {
 }
 
 pub fn save_provider_key(env_name: &str, value: &str) -> Result<(), String> {
-    let path = keys_file().ok_or("cannot determine home directory")?;
+    let path = resolve_keys_path().ok_or("cannot determine home directory")?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }

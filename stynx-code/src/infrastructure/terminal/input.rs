@@ -2,7 +2,7 @@ use std::io::{self, BufRead, Write};
 
 use super::{BOLD, DIM, RESET};
 
-pub fn prompt_resume() -> bool {
+pub fn ask_resume() -> bool {
     eprint!("  {DIM}Previous session found. Resume? {RESET}{BOLD}[y/n]{RESET} ");
     io::stderr().flush().ok();
     let stdin = io::stdin();

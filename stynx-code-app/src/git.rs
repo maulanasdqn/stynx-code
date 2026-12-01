@@ -1,4 +1,4 @@
-pub fn git_branch() -> Option<String> {
+pub fn load_git_branch() -> Option<String> {
     let mut dir = std::env::current_dir().ok()?;
     loop {
         let head = dir.join(".git").join("HEAD");
@@ -29,7 +29,7 @@ pub fn is_git_repo(cwd: &str) -> bool {
         .unwrap_or(false)
 }
 
-pub fn git_status_snapshot(cwd: &str) -> Option<String> {
+pub fn load_git_status(cwd: &str) -> Option<String> {
     let run = |args: &[&str]| -> String {
         std::process::Command::new("git")
             .args(args)

@@ -4,15 +4,15 @@ use stynx_code_errors::{AppError, AppResult};
 use stynx_code_types::{PermissionLevel, Tool};
 use serde_json::{Value, json};
 
-use super::task_manager::TaskManager;
+use super::task_store::TaskStore;
 
 pub struct TaskCreateTool {
-    manager: Arc<dyn TaskManager>,
+    store: Arc<dyn TaskStore>,
 }
 
 impl TaskCreateTool {
-    pub fn new(manager: Arc<dyn TaskManager>) -> Self {
-        Self { manager }
+    pub fn new(store: Arc<dyn TaskStore>) -> Self {
+        Self { store }
     }
 }
 
@@ -62,7 +62,7 @@ impl Tool for TaskCreateTool {
             .and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Tool("missing 'description' field".into()))?;
 
-        let mut task = self.manager.create(subject, description).await?;
+        let mut task = self.store.create(subject, description).await?;
 
         if let Some(metadata) = input.get("metadata") {
             task.metadata = metadata.clone();

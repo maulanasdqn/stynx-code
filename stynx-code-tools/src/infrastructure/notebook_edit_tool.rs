@@ -138,9 +138,9 @@ impl Tool for NotebookEditTool {
                     })
                 };
 
-                let idx = cell_index.min(cells.len());
-                cells.insert(idx, new_cell);
-                format!("Inserted {cell_type} cell at index {idx}.")
+                let index = cell_index.min(cells.len());
+                cells.insert(index, new_cell);
+                format!("Inserted {cell_type} cell at index {index}.")
             }
             "replace_cell" => {
                 if cell_index >= cells.len() {

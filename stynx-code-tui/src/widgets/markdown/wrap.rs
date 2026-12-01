@@ -20,48 +20,48 @@ pub(super) fn wrap_spans(spans: &[Span<'static>], width: usize) -> Vec<Vec<Span<
     }
 
     let mut lines: Vec<Vec<Span<'static>>> = Vec::new();
-    let mut cur: Vec<Span<'static>> = Vec::new();
-    let mut cur_w = 0usize;
+    let mut current_line: Vec<Span<'static>> = Vec::new();
+    let mut current_width = 0usize;
 
     for (word, style, glued) in words {
         let wlen = word.chars().count();
         if wlen > width {
-            if cur_w > 0 {
-                lines.push(std::mem::take(&mut cur));
-                cur_w = 0;
+            if current_width > 0 {
+                lines.push(std::mem::take(&mut current_line));
+                current_width = 0;
             }
             let chars: Vec<char> = word.chars().collect();
-            let mut idx = 0;
-            while idx < chars.len() {
-                let take = (width - cur_w).min(chars.len() - idx).max(1);
-                let chunk: String = chars[idx..idx + take].iter().collect();
-                cur.push(Span::styled(chunk, style));
-                cur_w += take;
-                idx += take;
-                if idx < chars.len() {
-                    lines.push(std::mem::take(&mut cur));
-                    cur_w = 0;
+            let mut char_index = 0;
+            while char_index < chars.len() {
+                let take = (width - current_width).min(chars.len() - char_index).max(1);
+                let chunk: String = chars[char_index..char_index + take].iter().collect();
+                current_line.push(Span::styled(chunk, style));
+                current_width += take;
+                char_index += take;
+                if char_index < chars.len() {
+                    lines.push(std::mem::take(&mut current_line));
+                    current_width = 0;
                 }
             }
             continue;
         }
-        let need = if cur_w == 0 || glued { wlen } else { wlen + 1 };
-        if cur_w > 0 && cur_w + need > width {
-            lines.push(std::mem::take(&mut cur));
-            cur_w = 0;
+        let need = if current_width == 0 || glued { wlen } else { wlen + 1 };
+        if current_width > 0 && current_width + need > width {
+            lines.push(std::mem::take(&mut current_line));
+            current_width = 0;
         }
-        if cur_w > 0 && !glued {
-            cur.push(Span::styled(" ".to_string(), Style::default()));
-            cur_w += 1;
+        if current_width > 0 && !glued {
+            current_line.push(Span::styled(" ".to_string(), Style::default()));
+            current_width += 1;
         }
-        cur.push(Span::styled(word, style));
-        cur_w += wlen;
+        current_line.push(Span::styled(word, style));
+        current_width += wlen;
     }
-    lines.push(cur);
+    lines.push(current_line);
     lines
 }
 
-pub(super) fn assemble_wrapped(
+pub(super) fn build_wrapped_lines(
     prefix: &str,
     prefix_style: Style,
     body_lines: Vec<Vec<Span<'static>>>,

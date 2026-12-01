@@ -3,7 +3,7 @@ use stynx_code_types::{ContentBlock, Conversation, Message, Provider, Role, Stre
 use futures::StreamExt;
 
 use crate::prompt;
-use crate::text::safe_truncate;
+use crate::text::truncate_bytes;
 
 const KEEP_SUFFIX: usize = 4;
 
@@ -28,16 +28,16 @@ impl FullCompactor {
         let conversation_text = self.build_conversation_text(conversation);
 
         let conversation_text = if conversation_text.len() > 100_000 {
-            format!("{}...\n(truncated)", safe_truncate(&conversation_text, 100_000))
+            format!("{}...\n(truncated)", truncate_bytes(&conversation_text, 100_000))
         } else {
             conversation_text
         };
 
         let mut summary_conv = Conversation {
-            system: Some(prompt::compaction_system_prompt()),
+            system: Some(prompt::build_compaction_system_prompt()),
             ..Default::default()
         };
-        summary_conv.push(Message::user(prompt::compaction_user_prompt(
+        summary_conv.push(Message::new_user(prompt::build_compaction_user_prompt(
             &conversation_text,
         )));
 
@@ -53,13 +53,13 @@ impl FullCompactor {
                     Ok(None) => break,
                     Err(_) => {
                         tracing::warn!("compaction summary stream stalled — using local fallback");
-                        return Ok(self.fallback_compact(conversation));
+                        return Ok(self.truncate_conversation(conversation));
                     }
                 }
             },
             Err(e) => {
                 tracing::error!("full compaction failed: {e}");
-                return Ok(self.fallback_compact(conversation));
+                return Ok(self.truncate_conversation(conversation));
             }
         }
 
@@ -71,15 +71,15 @@ impl FullCompactor {
             system: conversation.system.clone(),
             ..Default::default()
         };
-        compacted.push(Message::user(format!(
+        compacted.push(Message::new_user(format!(
             "[Context from previous conversation]\n{summary_text}"
         )));
 
-        let suffix = clean_suffix(&conversation.messages, KEEP_SUFFIX);
+        let suffix = extract_clean_suffix(&conversation.messages, KEEP_SUFFIX);
         if let Some(first) = suffix.first()
             && first.role == Role::User
         {
-            compacted.push(Message::assistant(vec![ContentBlock::Text {
+            compacted.push(Message::new_assistant(vec![ContentBlock::Text {
                 text: "I understand. I have the context from our previous conversation and will continue from there.".into(),
             }]));
         }
@@ -107,10 +107,10 @@ impl FullCompactor {
                         parts.push(format!("{role}: [used tool: {name}]"));
                     }
                     ContentBlock::ToolResult { content, .. } => {
-                        parts.push(format!("{role}: [tool result: {}]", preview(content)));
+                        parts.push(format!("{role}: [tool result: {}]", truncate_for_preview(content)));
                     }
                     ContentBlock::Thinking { thinking } => {
-                        parts.push(format!("{role}: [thinking: {}]", preview(thinking)));
+                        parts.push(format!("{role}: [thinking: {}]", truncate_for_preview(thinking)));
                     }
                     ContentBlock::Image { .. } => {
                         parts.push(format!("{role}: [image]"));
@@ -122,27 +122,27 @@ impl FullCompactor {
         parts.join("\n")
     }
 
-    fn fallback_compact(&self, conversation: &Conversation) -> Conversation {
+    fn truncate_conversation(&self, conversation: &Conversation) -> Conversation {
         let mut compacted = Conversation {
             system: conversation.system.clone(),
             ..Default::default()
         };
-        for msg in clean_suffix(&conversation.messages, 6) {
+        for msg in extract_clean_suffix(&conversation.messages, 6) {
             compacted.push(msg.clone());
         }
         compacted
     }
 }
 
-fn preview(s: &str) -> String {
+fn truncate_for_preview(s: &str) -> String {
     if s.len() > 400 {
-        format!("{}...", safe_truncate(s, 400))
+        format!("{}...", truncate_bytes(s, 400))
     } else {
         s.to_string()
     }
 }
 
-fn clean_suffix(messages: &[Message], max: usize) -> &[Message] {
+fn extract_clean_suffix(messages: &[Message], max: usize) -> &[Message] {
     let mut start = messages.len().saturating_sub(max);
     while start < messages.len() && is_tool_result_user(&messages[start]) {
         start += 1;
@@ -162,19 +162,19 @@ fn is_tool_result_user(msg: &Message) -> bool {
 mod tests {
     use super::*;
 
-    fn user_text() -> Message {
-        Message::user("hello")
+    fn build_user_text() -> Message {
+        Message::new_user("hello")
     }
 
-    fn assistant_tool_use() -> Message {
-        Message::assistant(vec![ContentBlock::ToolUse {
+    fn build_assistant_tool_use() -> Message {
+        Message::new_assistant(vec![ContentBlock::ToolUse {
             id: "t1".into(),
             name: "bash".into(),
             input: serde_json::json!({}),
         }])
     }
 
-    fn user_tool_result() -> Message {
+    fn build_user_tool_result() -> Message {
         Message {
             role: Role::User,
             content: vec![ContentBlock::ToolResult {
@@ -187,22 +187,22 @@ mod tests {
 
     #[test]
     fn test_suffix_never_starts_with_orphan_tool_result() {
-        let msgs = vec![
-            user_text(),
-            assistant_tool_use(),
-            user_tool_result(),
-            assistant_tool_use(),
-            user_tool_result(),
+        let messages = vec![
+            build_user_text(),
+            build_assistant_tool_use(),
+            build_user_tool_result(),
+            build_assistant_tool_use(),
+            build_user_tool_result(),
         ];
-        let suffix = clean_suffix(&msgs, 3);
+        let suffix = extract_clean_suffix(&messages, 3);
         assert_eq!(suffix.len(), 2);
         assert!(matches!(suffix[0].content[0], ContentBlock::ToolUse { .. }));
     }
 
     #[test]
     fn test_suffix_keeps_clean_window() {
-        let msgs = vec![user_text(), assistant_tool_use(), user_tool_result(), user_text()];
-        let suffix = clean_suffix(&msgs, 3);
+        let messages = vec![build_user_text(), build_assistant_tool_use(), build_user_tool_result(), build_user_text()];
+        let suffix = extract_clean_suffix(&messages, 3);
         assert_eq!(suffix.len(), 3);
     }
 }

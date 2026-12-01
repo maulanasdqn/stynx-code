@@ -81,7 +81,7 @@ impl ChatState {
         });
         cx.spawn(async move |this, cx| {
             let paths = picked.await.ok().and_then(Result::ok).flatten().unwrap_or_default();
-            let images = runtime::blocking(move || {
+            let images = runtime::run_blocking(move || {
                 Ok(paths.iter().filter_map(|path| read_image(path).ok()).collect::<Vec<_>>())
             })
             .await

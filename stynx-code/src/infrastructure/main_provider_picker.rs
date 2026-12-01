@@ -47,7 +47,7 @@ pub fn resolve_choice(
     None
 }
 
-pub fn prompt_pick(candidates: &[MainProviderChoice]) -> Option<usize> {
+pub fn ask_choice(candidates: &[MainProviderChoice]) -> Option<usize> {
     if candidates.len() < 2 { return Some(0); }
     println!("\n  Choose main agent provider:");
     for (i, c) in candidates.iter().enumerate() {
@@ -67,8 +67,8 @@ pub fn prompt_pick(candidates: &[MainProviderChoice]) -> Option<usize> {
         .and_then(|n| if n >= 1 && n <= candidates.len() { Some(n - 1) } else { None })
 }
 
-pub fn persist_choice(label: &str) -> std::io::Result<()> {
-    let Some(home) = stynx_code_config::home_dir() else { return Ok(()); };
+pub fn save_choice(label: &str) -> std::io::Result<()> {
+    let Some(home) = stynx_code_config::resolve_home_dir() else { return Ok(()); };
     let dir = home.join(".stynx");
     std::fs::create_dir_all(&dir)?;
     let path = dir.join("settings.json");

@@ -1,18 +1,18 @@
 const TOOL_TITLE_CHARS: usize = 80;
 
-pub fn title_for(name: &str, input: &str) -> Option<String> {
+pub fn format_title(name: &str, input: &str) -> Option<String> {
     match name {
-        "bash" => truncate(input_field(input, &["command"])),
-        "file_write" | "file_edit" | "read" => input_field(input, &["path", "file_path"])
+        "bash" => truncate(extract_field(input, &["command"])),
+        "file_write" | "file_edit" | "read" => extract_field(input, &["path", "file_path"])
             .map(|path| path.rsplit('/').next().unwrap_or(&path).to_string()),
-        "glob" | "grep" => input_field(input, &["pattern", "query"]),
-        "web_fetch" | "web_search" => input_field(input, &["url", "query"]),
-        _ if name.starts_with("delegate_to_") => truncate(input_field(input, &["task"])),
+        "glob" | "grep" => extract_field(input, &["pattern", "query"]),
+        "web_fetch" | "web_search" => extract_field(input, &["url", "query"]),
+        _ if name.starts_with("delegate_to_") => truncate(extract_field(input, &["task"])),
         _ => None,
     }
 }
 
-pub fn input_field(json: &str, keys: &[&str]) -> Option<String> {
+pub fn extract_field(json: &str, keys: &[&str]) -> Option<String> {
     for key in keys {
         let marker = format!("\"{key}\"");
         let Some(at) = json.find(&marker) else { continue };
@@ -41,16 +41,16 @@ mod tests {
 
     #[test]
     fn test_reads_fields_from_partial_json() {
-        assert_eq!(input_field(r#"{"command": "ls -la", "#, &["command"]).as_deref(), Some("ls -la"));
-        assert_eq!(input_field(r#"{"command": "ls"#, &["command"]), None);
-        assert_eq!(input_field(r#"{"file_path":"/a/b.rs"}"#, &["path", "file_path"]).as_deref(), Some("/a/b.rs"));
+        assert_eq!(extract_field(r#"{"command": "ls -la", "#, &["command"]).as_deref(), Some("ls -la"));
+        assert_eq!(extract_field(r#"{"command": "ls"#, &["command"]), None);
+        assert_eq!(extract_field(r#"{"file_path":"/a/b.rs"}"#, &["path", "file_path"]).as_deref(), Some("/a/b.rs"));
     }
 
     #[test]
     fn test_titles_use_file_names_and_truncate_commands() {
-        assert_eq!(title_for("read", r#"{"path":"/a/b.rs"}"#).as_deref(), Some("b.rs"));
+        assert_eq!(format_title("read", r#"{"path":"/a/b.rs"}"#).as_deref(), Some("b.rs"));
         let long = format!(r#"{{"command":"{}"}}"#, "x".repeat(100));
-        assert_eq!(title_for("bash", &long).map(|t| t.len()), Some(80));
-        assert_eq!(title_for("todo_write", "{}"), None);
+        assert_eq!(format_title("bash", &long).map(|t| t.len()), Some(80));
+        assert_eq!(format_title("todo_write", "{}"), None);
     }
 }

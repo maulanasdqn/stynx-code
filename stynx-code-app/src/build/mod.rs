@@ -10,7 +10,7 @@ use stynx_code_tools::SharedQuestionBridge;
 use stynx_code_types::{PermissionMode, Provider};
 
 use crate::provider::resolve_provider;
-use crate::system_prompt::{build_env_info, make_system_prompt};
+use crate::system_prompt::{build_environment, build_system_prompt};
 
 mod model_selection;
 mod registry;
@@ -104,8 +104,8 @@ pub async fn build_app(options: AppOptions) -> Result<AppHandles, String> {
 
     let model_id = provider.model_name();
     let mut system_prompt = options.system_override.clone().unwrap_or_else(|| {
-        let env = build_env_info(options.cwd.clone(), model_id.clone());
-        make_system_prompt(&env, &tool_names, &[], config.commit_attribution)
+        let env = build_environment(options.cwd.clone(), model_id.clone());
+        build_system_prompt(&env, &tool_names, &[], config.commit_attribution)
     });
 
     if let Some(section) = stynx_code_truncus::recall_section(&options.cwd).await {

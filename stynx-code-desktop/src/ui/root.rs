@@ -49,7 +49,7 @@ impl StynxWindow {
             if launch.code_mode {
                 app.set_view_mode(ViewMode::Code, cx);
             }
-            app.boot(launch.workspace, cx);
+            app.start(launch.workspace, cx);
         });
 
         let mut this = Self {
@@ -70,8 +70,8 @@ impl StynxWindow {
     }
 
     #[cfg(feature = "dev-screenshot")]
-    pub fn dev_step(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(mode) = crate::ui::dev_screenshot::view_mode_for(step) {
+    pub fn run_dev_step(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(mode) = crate::ui::dev_screenshot::parse_view_mode(step) {
             self.app.update(cx, |app, cx| app.set_view_mode(mode, cx));
             return;
         }
@@ -80,7 +80,7 @@ impl StynxWindow {
             return;
         }
         if step == "light" || step == "dark" {
-            theme::force(step == "dark", window, cx);
+            theme::set_appearance(step == "dark", window, cx);
             return;
         }
         if step == "sidebar" {
@@ -93,7 +93,7 @@ impl StynxWindow {
             return;
         }
         if let Some(ide) = &self.ide {
-            ide.update(cx, |ide, cx| ide.dev_step(step, window, cx));
+            ide.update(cx, |ide, cx| ide.run_dev_step(step, window, cx));
         }
     }
 
@@ -107,7 +107,7 @@ impl StynxWindow {
         self.ide = Some(ide);
     }
 
-    fn welcome(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_welcome(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let app = self.app.clone();
         v_flex()
             .flex_1()
@@ -119,14 +119,14 @@ impl StynxWindow {
                 Button::new("open-workspace")
                     .primary()
                     .label("Open Workspace…")
-                    .on_click(move |_, _, cx| app.update(cx, |app, cx| app.choose_workspace(cx))),
+                    .on_click(move |_, _, cx| app.update(cx, |app, cx| app.pick_workspace(cx))),
             )
     }
 }
 
 impl Render for StynxWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let app = self.app.read(cx);
         let mode = app.view_mode();
         let show_sidebar = app.show_sidebar();
@@ -135,7 +135,7 @@ impl Render for StynxWindow {
         let boot_error = app.boot_error().map(str::to_string);
 
         let body = if needs_workspace {
-            self.welcome(cx).into_any_element()
+            self.render_welcome(cx).into_any_element()
         } else if mode == ViewMode::Code
             && let Some(ide) = &self.ide
         {
@@ -173,7 +173,7 @@ impl Render for StynxWindow {
                 this.chat.update(cx, |chat, cx| chat.start_new_session(cx));
             }))
             .on_action(cx.listener(|this, _: &OpenWorkspace, _, cx| {
-                this.app.update(cx, |app, cx| app.choose_workspace(cx));
+                this.app.update(cx, |app, cx| app.pick_workspace(cx));
             }))
             .child(toolbar::render(&self.app, &self.chat, window, cx))
             .child(

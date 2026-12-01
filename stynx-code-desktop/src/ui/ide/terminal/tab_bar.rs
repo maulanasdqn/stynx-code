@@ -35,7 +35,7 @@ impl TerminalPanel {
             .when(active, |tab| tab.bg(palette.quaternary))
             .hover(move |style| style.bg(palette.hover))
             .when(view.exited(), |tab| tab.opacity(0.55))
-            .when_some(view.title().map(str::to_string), |tab, title| tab.tooltip_text(title))
+            .when_some(view.title().map(str::to_string), |tab, title| tab.with_tooltip(title))
             .on_click(cx.listener(move |this, _, window, cx| this.select(id, window, cx)))
             .child(Icon::new(IconName::Terminal).with_size(px(11.)))
             .child(format!("{} {}", self.shell_name, tab.number))
@@ -57,7 +57,7 @@ impl TerminalPanel {
 
 impl Render for TerminalPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let tabs: Vec<_> = self
             .tabs
             .iter()

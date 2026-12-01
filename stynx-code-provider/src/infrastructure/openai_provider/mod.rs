@@ -14,7 +14,7 @@ mod stream_chunk;
 mod tool_schema;
 
 use message_translation::translate_messages;
-use stream_chunk::{StreamingToolCall, handle_chunk};
+use stream_chunk::{StreamingToolCall, translate_chunk};
 use tool_schema::translate_tools;
 
 pub struct OpenAiProvider {
@@ -50,7 +50,7 @@ impl OpenAiProvider {
         }
     }
 
-    pub fn deepseek(api_key: impl Into<String>, model: impl Into<String>) -> Self {
+    pub fn new_deepseek(api_key: impl Into<String>, model: impl Into<String>) -> Self {
         Self::new("deepseek", "https://api.deepseek.com/v1", api_key, model)
     }
 
@@ -151,14 +151,14 @@ impl Provider for OpenAiProvider {
                                 let Some(data) = line.strip_prefix("data: ") else {
                                     continue;
                                 };
-                                let data = data.trim();
-                                if data == "[DONE]" {
+                                let payload = data.trim();
+                                if payload == "[DONE]" {
                                     continue;
                                 }
-                                let Ok(parsed) = serde_json::from_str::<Value>(data) else {
+                                let Ok(parsed) = serde_json::from_str::<Value>(payload) else {
                                     continue;
                                 };
-                                handle_chunk(&parsed, tool_calls, &mut events);
+                                translate_chunk(&parsed, tool_calls, &mut events);
                             }
                             events
                         }

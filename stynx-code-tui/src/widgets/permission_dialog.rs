@@ -20,7 +20,7 @@ impl<'a> PermissionDialog<'a> {
         Self { tool_name, description, choice }
     }
 
-    fn rect(area: Rect) -> Rect {
+    fn compute_dialog_rect(area: Rect) -> Rect {
         let h = 15.min(area.height.saturating_sub(2));
         let y = area.y + area.height.saturating_sub(h);
         Rect { x: area.x, y, width: area.width, height: h }
@@ -29,16 +29,16 @@ impl<'a> PermissionDialog<'a> {
 
 impl<'a> Widget for PermissionDialog<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let dialog = Self::rect(area);
+        let dialog = Self::compute_dialog_rect(area);
         Clear.render(dialog, buf);
 
         for y in dialog.y..dialog.y + dialog.height {
             for x in dialog.x..dialog.x + dialog.width {
-                buf[(x, y)].set_style(Style::default().bg(theme::BACKGROUND_PANEL()));
+                buf[(x, y)].set_style(Style::default().bg(theme::get_background_panel()));
             }
             buf[(dialog.x, y)].set_symbol("▏");
             buf[(dialog.x, y)].set_style(
-                Style::default().fg(theme::WARNING()).bg(theme::BACKGROUND_PANEL()),
+                Style::default().fg(theme::get_warning()).bg(theme::get_background_panel()),
             );
         }
 
@@ -58,43 +58,43 @@ impl<'a> Widget for PermissionDialog<'a> {
         .split(content);
 
         Paragraph::new(Line::from(vec![
-            Span::styled("△ ", Style::default().fg(theme::WARNING()).bg(theme::BACKGROUND_PANEL())),
+            Span::styled("△ ", Style::default().fg(theme::get_warning()).bg(theme::get_background_panel())),
             Span::styled(
                 "Permission required",
                 Style::default()
-                    .fg(theme::TEXT())
-                    .bg(theme::BACKGROUND_PANEL())
+                    .fg(theme::get_text())
+                    .bg(theme::get_background_panel())
                     .add_modifier(Modifier::BOLD),
             ),
         ]))
-        .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+        .style(Style::default().bg(theme::get_background_panel()))
         .render(chunks[0], buf);
 
         Paragraph::new(Line::from(vec![
             Span::styled(
                 "Tool: ",
-                Style::default().fg(theme::TEXT_MUTED()).bg(theme::BACKGROUND_PANEL()),
+                Style::default().fg(theme::get_text_muted()).bg(theme::get_background_panel()),
             ),
             Span::styled(
                 self.tool_name.to_string(),
                 Style::default()
-                    .fg(theme::ACCENT())
-                    .bg(theme::BACKGROUND_PANEL())
+                    .fg(theme::get_accent())
+                    .bg(theme::get_background_panel())
                     .add_modifier(Modifier::BOLD),
             ),
         ]))
-        .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+        .style(Style::default().bg(theme::get_background_panel()))
         .render(chunks[1], buf);
 
         Paragraph::new(self.description)
-            .style(Style::default().fg(theme::TEXT()).bg(theme::BACKGROUND_PANEL()))
+            .style(Style::default().fg(theme::get_text()).bg(theme::get_background_panel()))
             .wrap(Wrap { trim: false })
             .render(chunks[2], buf);
 
         let bar_area = chunks[3];
         for y in bar_area.y..bar_area.y + bar_area.height {
             for x in bar_area.x..bar_area.x + bar_area.width {
-                buf[(x, y)].set_style(Style::default().bg(theme::BACKGROUND_ELEMENT()));
+                buf[(x, y)].set_style(Style::default().bg(theme::get_background_element()));
             }
         }
 
@@ -105,14 +105,14 @@ impl<'a> Widget for PermissionDialog<'a> {
         ];
         let mut spans: Vec<Span<'static>> = vec![Span::styled(
             " ",
-            Style::default().bg(theme::BACKGROUND_ELEMENT()),
+            Style::default().bg(theme::get_background_element()),
         )];
         for (i, (val, label)) in opts.iter().enumerate() {
             let selected = *val == self.choice;
             let (bg, fg) = if selected {
-                (theme::WARNING(), theme::BACKGROUND())
+                (theme::get_warning(), theme::get_background())
             } else {
-                (theme::BACKGROUND_MENU(), theme::TEXT_MUTED())
+                (theme::get_background_menu(), theme::get_text_muted())
             };
             spans.push(Span::styled(
                 format!(" {label} "),
@@ -125,7 +125,7 @@ impl<'a> Widget for PermissionDialog<'a> {
             if i < opts.len() - 1 {
                 spans.push(Span::styled(
                     " ",
-                    Style::default().bg(theme::BACKGROUND_ELEMENT()),
+                    Style::default().bg(theme::get_background_element()),
                 ));
             }
         }
@@ -133,19 +133,19 @@ impl<'a> Widget for PermissionDialog<'a> {
         let hint = Line::from(vec![
             Span::styled(
                 "←→ ",
-                Style::default().fg(theme::TEXT()).bg(theme::BACKGROUND_ELEMENT()),
+                Style::default().fg(theme::get_text()).bg(theme::get_background_element()),
             ),
             Span::styled(
                 "select  ",
-                Style::default().fg(theme::TEXT_MUTED()).bg(theme::BACKGROUND_ELEMENT()),
+                Style::default().fg(theme::get_text_muted()).bg(theme::get_background_element()),
             ),
             Span::styled(
                 "↵ ",
-                Style::default().fg(theme::TEXT()).bg(theme::BACKGROUND_ELEMENT()),
+                Style::default().fg(theme::get_text()).bg(theme::get_background_element()),
             ),
             Span::styled(
                 "confirm ",
-                Style::default().fg(theme::TEXT_MUTED()).bg(theme::BACKGROUND_ELEMENT()),
+                Style::default().fg(theme::get_text_muted()).bg(theme::get_background_element()),
             ),
         ]);
 
@@ -154,7 +154,7 @@ impl<'a> Widget for PermissionDialog<'a> {
         let hint_w = hint.width() as u16;
 
         Paragraph::new(buttons_line)
-            .style(Style::default().bg(theme::BACKGROUND_ELEMENT()))
+            .style(Style::default().bg(theme::get_background_element()))
             .render(
                 Rect {
                     x: bar_area.x,
@@ -166,7 +166,7 @@ impl<'a> Widget for PermissionDialog<'a> {
             );
         if bar_area.width > hint_w {
             Paragraph::new(hint)
-                .style(Style::default().bg(theme::BACKGROUND_ELEMENT()))
+                .style(Style::default().bg(theme::get_background_element()))
                 .render(
                     Rect {
                         x: bar_area.x + bar_area.width - hint_w,

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use gpui_kit::{Context, PathPromptOptions};
 
-use crate::application::session::{self, Session, session_info};
+use crate::application::session::{self, Session, build_session_settings};
 use crate::runtime;
 
 use super::{AppEvent, AppState};
@@ -12,14 +12,14 @@ const IGNORED_DIRS: [&str; 8] =
     ["node_modules", "target", ".git", "build", "DerivedData", "dist", ".next", "gen"];
 
 impl AppState {
-    pub fn boot(&mut self, launch: Option<String>, cx: &mut Context<Self>) {
+    pub fn start(&mut self, launch: Option<String>, cx: &mut Context<Self>) {
         match launch.or_else(|| self.prefs.recent_workspaces.first().cloned()) {
             Some(path) => self.open_workspace_then(Some(path), None, true, cx),
-            None => self.choose_workspace(cx),
+            None => self.pick_workspace(cx),
         }
     }
 
-    pub fn choose_workspace(&mut self, cx: &mut Context<Self>) {
+    pub fn pick_workspace(&mut self, cx: &mut Context<Self>) {
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,
@@ -76,12 +76,12 @@ impl AppState {
             this.update(cx, |app, cx| {
                 app.starting = false;
                 match started {
-                    Ok(session) => app.adopt(session, cx),
+                    Ok(session) => app.activate_session(session, cx),
                     Err(error) => {
                         app.boot_error = Some(error);
                         app.set_status("Init failed", cx);
                         if choose_on_failure {
-                            app.choose_workspace(cx);
+                            app.pick_workspace(cx);
                         }
                     }
                 }
@@ -91,21 +91,21 @@ impl AppState {
         .detach();
     }
 
-    fn adopt(&mut self, session: Arc<Session>, cx: &mut Context<Self>) {
-        let info = session_info(&session);
+    fn activate_session(&mut self, session: Arc<Session>, cx: &mut Context<Self>) {
+        let settings = build_session_settings(&session);
         let workspace_changed = self
-            .info
+            .session_settings
             .as_ref()
-            .is_some_and(|previous| previous.workspace_path != info.workspace_path);
+            .is_some_and(|previous| previous.workspace_path != settings.workspace_path);
         if let Some(previous) = self.session.replace(session.clone()) {
             previous.cancel();
         }
         session.set_mode(self.mode.permission_mode());
         session.set_thinking(self.thinking);
-        self.interns = info.interns.clone();
-        self.prefs.remember_workspace(&info.workspace_path);
-        self.rebuild_file_index(info.workspace_path.clone(), cx);
-        self.info = Some(info);
+        self.interns = settings.interns.clone();
+        self.prefs.add_recent_workspace(&settings.workspace_path);
+        self.refresh_file_index(settings.workspace_path.clone(), cx);
+        self.session_settings = Some(settings);
         self.needs_workspace = false;
         self.boot_error = None;
         self.set_status("Ready", cx);
@@ -113,19 +113,19 @@ impl AppState {
         cx.emit(AppEvent::SessionStarted { workspace_changed });
     }
 
-    pub fn switch_provider(&mut self, provider: String, cx: &mut Context<Self>) {
+    pub fn select_provider(&mut self, provider: String, cx: &mut Context<Self>) {
         let path = self.workspace_path().map(str::to_string);
         self.open_workspace(path, Some(provider), cx);
     }
 
-    pub fn forget_workspace(&mut self, path: &str, cx: &mut Context<Self>) {
-        self.prefs.forget_workspace(path);
+    pub fn remove_recent_workspace(&mut self, path: &str, cx: &mut Context<Self>) {
+        self.prefs.remove_recent_workspace(path);
         cx.notify();
     }
 
-    fn rebuild_file_index(&mut self, root: String, cx: &mut Context<Self>) {
+    fn refresh_file_index(&mut self, root: String, cx: &mut Context<Self>) {
         self._index_task = Some(cx.spawn(async move |this, cx| {
-            let index = runtime::blocking(move || Ok(list_project_files(&root))).await;
+            let index = runtime::run_blocking(move || Ok(list_project_files(&root))).await;
             this.update(cx, |app, cx| {
                 app.file_index = Arc::new(index.unwrap_or_default());
                 cx.notify();

@@ -1,4 +1,4 @@
-use crate::application::command_registry::{local_handler, prompt_handler, CommandRegistry};
+use crate::application::command_registry::{build_local_callback, build_prompt_callback, CommandRegistry};
 use crate::domain::{
     CommandAvailability, CommandDefinition, CommandOutput, CommandSource, CommandType,
 };
@@ -13,7 +13,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|args| {
+        handler: build_local_callback(|args| {
             if args.is_empty() {
                 let output = std::process::Command::new("git")
                     .args(["branch", "--list"])
@@ -46,7 +46,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: prompt_handler(|_args| {
+        handler: build_prompt_callback(|_args| {
             "Create a commit with a descriptive message, push to remote, and create a pull request"
                 .to_string()
         }),
@@ -61,7 +61,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|args| {
+        handler: build_local_callback(|args| {
             if args.is_empty() {
                 return Ok(CommandOutput::Text(
                     "Usage: /pr_comments <pr-number>".to_string(),
@@ -89,7 +89,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|args| {
+        handler: build_local_callback(|args| {
             if args.is_empty() {
                 let output = std::process::Command::new("git")
                     .args(["tag", "--list"])
@@ -122,7 +122,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|args| {
+        handler: build_local_callback(|args| {
             let git_args = if args.is_empty() {
                 vec!["stash"]
             } else {

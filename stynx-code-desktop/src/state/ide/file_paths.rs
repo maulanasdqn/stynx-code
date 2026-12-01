@@ -1,13 +1,13 @@
-pub fn parent_of(path: &str) -> &str {
+pub fn extract_parent(path: &str) -> &str {
     path.rfind('/').map_or("", |at| &path[..at])
 }
 
-pub fn name_of(path: &str) -> &str {
+pub fn extract_name(path: &str) -> &str {
     path.rfind('/').map_or(path, |at| &path[at + 1..])
 }
 
-pub fn language_for(path: &str) -> &'static str {
-    let name = name_of(path).to_ascii_lowercase();
+pub fn detect_language(path: &str) -> &'static str {
+    let name = extract_name(path).to_ascii_lowercase();
     match name.as_str() {
         "makefile" | "gnumakefile" => return "make",
         "cmakelists.txt" => return "cmake",
@@ -60,16 +60,16 @@ mod tests {
 
     #[test]
     fn test_languages_follow_extensions() {
-        assert_eq!(language_for("src/main.rs"), "rust");
-        assert_eq!(language_for("web/App.TSX"), "tsx");
-        assert_eq!(language_for("Makefile"), "make");
-        assert_eq!(language_for("notes"), "text");
+        assert_eq!(detect_language("src/main.rs"), "rust");
+        assert_eq!(detect_language("web/App.TSX"), "tsx");
+        assert_eq!(detect_language("Makefile"), "make");
+        assert_eq!(detect_language("notes"), "text");
     }
 
     #[test]
     fn test_paths_split_into_parent_and_name() {
-        assert_eq!(parent_of("a/b/c.rs"), "a/b");
-        assert_eq!(parent_of("c.rs"), "");
-        assert_eq!(name_of("a/b/c.rs"), "c.rs");
+        assert_eq!(extract_parent("a/b/c.rs"), "a/b");
+        assert_eq!(extract_parent("c.rs"), "");
+        assert_eq!(extract_name("a/b/c.rs"), "c.rs");
     }
 }

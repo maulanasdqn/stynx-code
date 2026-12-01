@@ -10,7 +10,7 @@ fn test_npm_package_with_env_and_positional_args() {
             "environmentVariables": [{ "name": "GITHUB_TOKEN", "isRequired": true, "isSecret": true }],
             "packageArguments": [{ "type": "positional", "value": "mcp" }, { "type": "positional", "valueHint": "repo_path" }] }]
     });
-    let item = listing(&server).unwrap();
+    let item = decode_listing(&server).unwrap();
     assert_eq!(item.name, "githits");
     let plan = item.plan.unwrap();
     assert_eq!((plan.kind.as_str(), plan.command.as_str()), ("npm", "npx"));
@@ -26,7 +26,7 @@ fn test_remote_server_uses_mcp_remote_with_header_inputs() {
         "remotes": [{ "type": "streamable-http", "url": "https://x.example/mcp",
             "headers": [{ "name": "Authorization", "value": "Bearer {smithery_api_key}", "isSecret": true }] }]
     });
-    let plan = listing(&server).unwrap().plan.unwrap();
+    let plan = decode_listing(&server).unwrap().plan.unwrap();
     assert_eq!(plan.kind, "remote");
     assert_eq!(plan.args, ["-y", "mcp-remote", "https://x.example/mcp", "--header", "Authorization: Bearer {smithery_api_key}"]);
     assert_eq!(plan.inputs[0].key, "smithery_api_key");
@@ -34,7 +34,7 @@ fn test_remote_server_uses_mcp_remote_with_header_inputs() {
 
 #[test]
 fn test_short_names_are_config_safe() {
-    assert_eq!(short_name("io.github.foo/Bar MCP"), "bar-mcp");
+    assert_eq!(compute_short_name("io.github.foo/Bar MCP"), "bar-mcp");
 }
 
 #[tokio::test]

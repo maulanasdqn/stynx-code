@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use super::catalog::{ServerSpec, language_id, resolve, spec_for, typescript_sdk};
+use super::catalog::{ServerSpec, detect_language_id, resolve, find_spec_for_path, find_typescript_sdk};
 use super::server::LspServer;
 use super::uri::{from_uri, to_uri};
 use crate::domain::ide_lsp::LspEvent;
@@ -15,20 +15,20 @@ pub struct Target {
 }
 
 impl Target {
-    fn position(&self, line: u32, character: u32) -> Value {
+    fn build_position_json(&self, line: u32, character: u32) -> Value {
         json!({ "textDocument": { "uri": self.uri }, "position": { "line": line, "character": character } })
     }
 
-    pub async fn request_at(&self, method: &str, line: u32, character: u32) -> Result<Value, String> {
-        self.server.request(method, self.position(line, character)).await
+    pub async fn send_request_at(&self, method: &str, line: u32, character: u32) -> Result<Value, String> {
+        self.server.send_request(method, self.build_position_json(line, character)).await
     }
 
-    pub async fn request_doc(&self, method: &str, mut params: Value) -> Result<Value, String> {
+    pub async fn send_document_request(&self, method: &str, mut params: Value) -> Result<Value, String> {
         if !params.is_object() {
             params = json!({});
         }
         params["textDocument"] = json!({ "uri": self.uri });
-        self.server.request(method, params).await
+        self.server.send_request(method, params).await
     }
 }
 
@@ -37,28 +37,28 @@ enum Slot {
     Unavailable,
 }
 
-pub struct LspManager {
+pub struct LspRegistry {
     root: PathBuf,
     path_var: Option<String>,
     servers: HashMap<&'static str, Slot>,
     on_event: Arc<dyn Fn(LspEvent) + Send + Sync>,
 }
 
-impl LspManager {
+impl LspRegistry {
     pub fn new(root: PathBuf, path_var: Option<String>, on_event: Arc<dyn Fn(LspEvent) + Send + Sync>) -> Self {
         Self { root, path_var, servers: HashMap::new(), on_event }
     }
 
-    fn uri(&self, path: &str) -> String {
+    fn build_uri(&self, path: &str) -> String {
         to_uri(&self.root.join(path))
     }
 
-    fn status(&self, spec: &ServerSpec, state: &str, message: impl Into<String>) {
+    fn emit_status(&self, spec: &ServerSpec, state: &str, message: impl Into<String>) {
         (self.on_event)(LspEvent::Status { server: spec.name.into(), state: state.into(), message: message.into() });
     }
 
-    async fn server(&mut self, path: &str) -> Option<Arc<LspServer>> {
-        let spec = spec_for(path)?;
+    async fn ensure_server(&mut self, path: &str) -> Option<Arc<LspServer>> {
+        let spec = find_spec_for_path(path)?;
         if let Some(slot) = self.servers.get(spec.id) {
             return match slot {
                 Slot::Ready(server) => Some(Arc::clone(server)),
@@ -67,22 +67,22 @@ impl LspManager {
         }
         let Some((program, args)) = resolve(spec, self.path_var.as_deref()) else {
             let how = if spec.npm.is_empty() { spec.hint.to_string() } else { "install it from Extensions → Language Servers".into() };
-            self.status(spec, "missing", format!("{} not found — {how}", spec.name));
+            self.emit_status(spec, "missing", format!("{} not found — {how}", spec.name));
             self.servers.insert(spec.id, Slot::Unavailable);
             return None;
         };
-        self.status(spec, "starting", format!("Starting {}…", spec.name));
+        self.emit_status(spec, "starting", format!("Starting {}…", spec.name));
         let events = Arc::clone(&self.on_event);
         let root = self.root.clone();
         let name = spec.name;
-        let notify = move |method: String, params: Value| forward(&events, &root, name, &method, params);
-        let init = match typescript_sdk(&self.root).filter(|_| spec.needs_tsdk) {
+        let notify = move |method: String, params: Value| emit_notification(&events, &root, name, &method, params);
+        let init = match find_typescript_sdk(&self.root).filter(|_| spec.needs_tsdk) {
             Some(sdk) => json!({ "typescript": { "tsdk": sdk.to_string_lossy() } }),
             None => Value::Null,
         };
         match LspServer::start(&program, args, &self.root, self.path_var.as_deref(), init, notify).await {
             Ok(server) => {
-                self.status(spec, "ready", format!("{} ready", spec.name));
+                self.emit_status(spec, "ready", format!("{} ready", spec.name));
                 self.servers.insert(spec.id, Slot::Ready(Arc::clone(&server)));
                 Some(server)
             }
@@ -92,7 +92,7 @@ impl LspManager {
                 } else {
                     error
                 };
-                self.status(spec, "error", error);
+                self.emit_status(spec, "error", error);
                 self.servers.insert(spec.id, Slot::Unavailable);
                 None
             }
@@ -100,29 +100,29 @@ impl LspManager {
     }
 
     pub async fn open(&mut self, path: &str, text: &str) -> Result<bool, String> {
-        let Some(server) = self.server(path).await else { return Ok(false) };
-        let doc = json!({ "uri": self.uri(path), "languageId": language_id(path), "version": 1, "text": text });
+        let Some(server) = self.ensure_server(path).await else { return Ok(false) };
+        let doc = json!({ "uri": self.build_uri(path), "languageId": detect_language_id(path), "version": 1, "text": text });
         server.notify("textDocument/didOpen", json!({ "textDocument": doc })).await?;
         Ok(true)
     }
 
-    pub async fn change(&mut self, path: &str, text: &str, version: i64) -> Result<(), String> {
-        let Some(server) = self.server(path).await else { return Ok(()) };
-        let params = json!({ "textDocument": { "uri": self.uri(path), "version": version }, "contentChanges": [{ "text": text }] });
+    pub async fn notify_change(&mut self, path: &str, text: &str, version: i64) -> Result<(), String> {
+        let Some(server) = self.ensure_server(path).await else { return Ok(()) };
+        let params = json!({ "textDocument": { "uri": self.build_uri(path), "version": version }, "contentChanges": [{ "text": text }] });
         server.notify("textDocument/didChange", params).await
     }
 
     pub async fn notify_doc(&mut self, path: &str, method: &str) -> Result<(), String> {
-        let Some(server) = self.server(path).await else { return Ok(()) };
-        server.notify(method, json!({ "textDocument": { "uri": self.uri(path) } })).await
+        let Some(server) = self.ensure_server(path).await else { return Ok(()) };
+        server.notify(method, json!({ "textDocument": { "uri": self.build_uri(path) } })).await
     }
 
-    pub async fn target(&mut self, path: &str) -> Option<Target> {
-        let server = self.server(path).await?;
-        Some(Target { server, uri: self.uri(path) })
+    pub async fn resolve_target(&mut self, path: &str) -> Option<Target> {
+        let server = self.ensure_server(path).await?;
+        Some(Target { server, uri: self.build_uri(path) })
     }
 
-    pub async fn forget(&mut self, id: &str) {
+    pub async fn stop_server(&mut self, id: &str) {
         if let Some(Slot::Ready(server)) = self.servers.remove(id) {
             server.shutdown().await;
         }
@@ -137,7 +137,7 @@ impl LspManager {
     }
 }
 
-fn forward(events: &Arc<dyn Fn(LspEvent) + Send + Sync>, root: &Path, name: &str, method: &str, params: Value) {
+fn emit_notification(events: &Arc<dyn Fn(LspEvent) + Send + Sync>, root: &Path, name: &str, method: &str, params: Value) {
     match method {
         "textDocument/publishDiagnostics" => {
             let Some(absolute) = params["uri"].as_str().and_then(from_uri) else { return };

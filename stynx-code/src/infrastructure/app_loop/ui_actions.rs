@@ -3,7 +3,7 @@ use std::sync::atomic::Ordering;
 
 use stynx_code_types::PermissionMode;
 use stynx_code_tui::state::InputKind;
-use stynx_code_tui::{EventHandler, UiAction};
+use stynx_code_tui::{EventRouter, UiAction};
 
 use crate::infrastructure::app_actions::expand_with_pins;
 use crate::infrastructure::command_types::CommandAction;
@@ -17,7 +17,7 @@ impl AppLoop {
         loop {
             let next_key = self.early_keys.pop_front().or_else(|| self.key_rx.try_recv().ok());
             let action = match next_key {
-                Some(ev) => EventHandler::handle(ev, &mut self.tui.state),
+                Some(ev) => EventRouter::apply_event(ev, &mut self.tui.state),
                 None => match self.deferred.pop_front() {
                     Some(a) => a,
                     None => break,
@@ -36,7 +36,7 @@ impl AppLoop {
             UiAction::Submit(text) => self.push_queued_prompt(text),
             UiAction::CyclePermissionMode => {
                 let next = PermissionMode::load(&self.mode_flag).next();
-                next.store(&self.mode_flag);
+                next.apply_to(&self.mode_flag);
                 self.tui.state.permission_mode = next.label().to_string();
             }
             UiAction::SelectModel(model_id) => self.apply_model_choice(&model_id),
@@ -44,7 +44,7 @@ impl AppLoop {
             UiAction::ToggleSidebar => {
                 self.tui.state.sidebar.visible = !self.tui.state.sidebar.visible;
                 let label = if self.tui.state.sidebar.visible { "sidebar shown" } else { "sidebar hidden" };
-                self.tui.state.toasts.info(label);
+                self.tui.state.toasts.show_notice(label);
             }
             UiAction::PermissionDecision(choice) => self.send_permission_decision(choice),
             UiAction::RunCommand(name) => self.run_command(name.as_str()).await,
@@ -78,7 +78,7 @@ impl AppLoop {
     }
 
     async fn run_slash_command(&mut self, trimmed: &str) -> ControlFlow<()> {
-        let action = slash_handler::handle_tui_slash(trimmed, &self.provider, self.anthropic.as_deref(), &self.config, &self.mode_flag,
+        let action = slash_handler::run_tui_slash_command(trimmed, &self.provider, self.anthropic.as_deref(), &self.config, &self.mode_flag,
             &self.system_prompt, &self.cwd, &self.conversation, &self.skills, &mut self.pinned_files, &mut self.tui).await;
         match action {
             Some(CommandAction::ReplaceConversation(c)) => {
@@ -101,7 +101,7 @@ impl AppLoop {
         let trimmed = text.trim().to_string();
         if !trimmed.is_empty() {
             self.queued_prompts.push_back(trimmed);
-            self.tui.state.toasts.info(format!(
+            self.tui.state.toasts.show_notice(format!(
                 "queued — will send after current response ({} pending)",
                 self.queued_prompts.len(),
             ));
@@ -115,7 +115,7 @@ impl AppLoop {
         self.tui.state.context_window = self.provider.context_window();
         self.tui.state.push_recent_model(&effective);
         set_current_model(&effective);
-        self.tui.state.toasts.success(format!("model → {effective}"));
+        self.tui.state.toasts.show_success(format!("model → {effective}"));
     }
 
     async fn load_session(&mut self, session_id: String) {
@@ -126,10 +126,10 @@ impl AppLoop {
                 let _ = self.session_repo.set_current(&session_id).await;
                 self.tui.state.sidebar.session_id = session_id.clone();
                 refresh_sidebar_sessions(&self.session_repo, &mut self.tui).await;
-                self.tui.state.toasts.success(format!("switched → {}", &self.tui.state.sidebar.title));
+                self.tui.state.toasts.show_success(format!("switched → {}", &self.tui.state.sidebar.title));
             }
-            Ok(None) => self.tui.state.toasts.warn("session not found"),
-            Err(e) => self.tui.state.toasts.error(format!("load failed: {e}")),
+            Ok(None) => self.tui.state.toasts.show_warning("session not found"),
+            Err(e) => self.tui.state.toasts.show_error(format!("load failed: {e}")),
         }
     }
 
@@ -140,7 +140,7 @@ impl AppLoop {
         }
         self.tui.state.sidebar.title = value.clone();
         refresh_sidebar_sessions(&self.session_repo, &mut self.tui).await;
-        self.tui.state.toasts.success(format!("renamed → {value}"));
+        self.tui.state.toasts.show_success(format!("renamed → {value}"));
     }
 
     async fn rename_stored_session(&self, id: &str, value: &str) {

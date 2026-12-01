@@ -24,7 +24,7 @@ impl<'a> InputDialog<'a> {
 impl<'a> Widget for InputDialog<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let w = 76.min(area.width.saturating_sub(4));
-        let lines = self.lines(w.saturating_sub(2) as usize);
+        let lines = self.render_lines(w.saturating_sub(2) as usize);
         let content = Paragraph::new(lines.clone()).wrap(Wrap { trim: false }).line_count(w.saturating_sub(2)) as u16;
         let h = (content + 2).min(area.height.saturating_sub(2));
         let x = area.x + (area.width.saturating_sub(w)) / 2;
@@ -35,28 +35,28 @@ impl<'a> Widget for InputDialog<'a> {
         let block = Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(theme::BORDER_ACTIVE()))
-            .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+            .border_style(Style::default().fg(theme::get_border_active()))
+            .style(Style::default().bg(theme::get_background_panel()))
             .title(Span::styled(
                 format!(" {} ", self.title),
-                Style::default().fg(theme::TEXT()).add_modifier(Modifier::BOLD),
+                Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD),
             ));
         let inner = block.inner(rect);
         block.render(rect, buf);
 
         Paragraph::new(lines)
             .wrap(Wrap { trim: false })
-            .style(Style::default().bg(theme::BACKGROUND_PANEL()))
+            .style(Style::default().bg(theme::get_background_panel()))
             .render(inner, buf);
     }
 }
 
 impl<'a> InputDialog<'a> {
-    fn lines(&self, width: usize) -> Vec<Line<'static>> {
+    fn render_lines(&self, width: usize) -> Vec<Line<'static>> {
         let mut lines = vec![
             Line::from(""),
         ];
-        let style = Style::default().fg(theme::TEXT()).bg(theme::BACKGROUND_PANEL());
+        let style = Style::default().fg(theme::get_text()).bg(theme::get_background_panel());
         for line in self.prompt.lines() {
             let body = line.trim_start();
             let lead = 2 + line.len() - body.len();
@@ -72,24 +72,24 @@ impl<'a> InputDialog<'a> {
             Line::from(vec![
                 Span::styled(
                     "  › ",
-                    Style::default().fg(theme::ACCENT()).bg(theme::BACKGROUND_PANEL()),
+                    Style::default().fg(theme::get_accent()).bg(theme::get_background_panel()),
                 ),
                 Span::styled(
                     self.buffer.to_string(),
                     Style::default()
-                        .fg(theme::TEXT())
-                        .bg(theme::BACKGROUND_PANEL())
+                        .fg(theme::get_text())
+                        .bg(theme::get_background_panel())
                         .add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(
                     "▏",
-                    Style::default().fg(theme::ACCENT()).bg(theme::BACKGROUND_PANEL()),
+                    Style::default().fg(theme::get_accent()).bg(theme::get_background_panel()),
                 ),
             ]),
             Line::from(""),
             Line::from(Span::styled(
                 "  enter  confirm   esc  cancel ".to_string(),
-                Style::default().fg(theme::TEXT_MUTED()).bg(theme::BACKGROUND_PANEL()),
+                Style::default().fg(theme::get_text_muted()).bg(theme::get_background_panel()),
             )),
         ]);
         lines

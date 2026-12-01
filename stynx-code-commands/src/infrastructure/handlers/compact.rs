@@ -1,5 +1,5 @@
 use crate::domain::CommandResult;
 
-pub fn handle_compact() -> CommandResult {
+pub fn run_compact_command() -> CommandResult {
     CommandResult::Output("Compact requires engine integration".to_string())
 }

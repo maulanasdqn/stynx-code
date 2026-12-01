@@ -23,7 +23,7 @@ impl Skill {
 }
 
 pub fn load_skills(cwd: &str) -> Vec<Skill> {
-    let home = home_dir();
+    let home = resolve_home_dir();
     let mut skills = Vec::new();
 
     let skills_dirs = [
@@ -45,8 +45,8 @@ pub fn load_skills(cwd: &str) -> Vec<Skill> {
     skills
 }
 
-fn home_dir() -> String {
-    stynx_code_config::home_dir()
+fn resolve_home_dir() -> String {
+    stynx_code_config::resolve_home_dir()
         .map(|p| p.to_string_lossy().to_string())
         .unwrap_or_else(|| ".".to_string())
 }
@@ -156,9 +156,9 @@ fn split_frontmatter(content: &str) -> Option<(String, String)> {
 fn extract_field(frontmatter: &str, key: &str) -> Option<String> {
     for line in frontmatter.lines() {
         if let Some(rest) = line.strip_prefix(&format!("{key}:")) {
-            let val = rest.trim().trim_matches('"').trim_matches('\'').to_string();
-            if !val.is_empty() {
-                return Some(val);
+            let value = rest.trim().trim_matches('"').trim_matches('\'').to_string();
+            if !value.is_empty() {
+                return Some(value);
             }
         }
     }

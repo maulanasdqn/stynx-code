@@ -1,10 +1,10 @@
 use std::path::Path;
 
-use super::cli::{repo_root, run};
+use super::cli::{find_repo_root, run};
 use crate::domain::ide_git::{GitEntry, GitStatus};
 
-pub fn status(workspace: &Path) -> Result<GitStatus, String> {
-    let Some(root) = repo_root(workspace) else {
+pub fn load_status(workspace: &Path) -> Result<GitStatus, String> {
+    let Some(root) = find_repo_root(workspace) else {
         return Ok(GitStatus::default());
     };
     let output = run(&root, &["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all"], "git status failed")?;
@@ -17,7 +17,7 @@ pub fn status(workspace: &Path) -> Result<GitStatus, String> {
     Ok(status)
 }
 
-fn entry(path: &str, orig_path: Option<String>, status: char) -> GitEntry {
+fn build_git_entry(path: &str, orig_path: Option<String>, status: char) -> GitEntry {
     GitEntry { path: path.to_string(), orig_path, status: status.to_string() }
 }
 
@@ -25,10 +25,10 @@ fn push_ordinary(status: &mut GitStatus, xy: &str, path: &str, orig_path: Option
     let mut chars = xy.chars();
     let (x, y) = (chars.next().unwrap_or('.'), chars.next().unwrap_or('.'));
     if x != '.' {
-        status.staged.push(entry(path, orig_path.clone(), x));
+        status.staged.push(build_git_entry(path, orig_path.clone(), x));
     }
     if y != '.' {
-        status.unstaged.push(entry(path, orig_path, y));
+        status.unstaged.push(build_git_entry(path, orig_path, y));
     }
 }
 
@@ -73,13 +73,13 @@ pub fn parse(raw: &[u8]) -> GitStatus {
             "u" => {
                 let cols: Vec<&str> = rest.splitn(10, ' ').collect();
                 if cols.len() == 10 {
-                    status.conflicted.push(entry(cols[9], None, 'U'));
+                    status.conflicted.push(build_git_entry(cols[9], None, 'U'));
                 }
             }
             "?" => {
                 let path = rest.trim_end_matches('/');
                 if !path.is_empty() {
-                    status.unstaged.push(entry(path, None, '?'));
+                    status.unstaged.push(build_git_entry(path, None, '?'));
                 }
             }
             _ => {}

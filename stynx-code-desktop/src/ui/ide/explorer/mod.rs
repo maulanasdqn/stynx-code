@@ -30,9 +30,9 @@ impl Explorer {
         Self { ide, scroll: UniformListScrollHandle::new(), _subscription: subscription }
     }
 
-    fn rows(&self, cx: &App) -> Vec<Row> {
+    fn flatten_tree(&self, cx: &App) -> Vec<Row> {
         fn walk(ide: &IdeState, dir: &str, depth: usize, rows: &mut Vec<Row>) {
-            let Some(children) = ide.children(dir) else { return };
+            let Some(children) = ide.find_children(dir) else { return };
             for node in children {
                 let open = node.is_dir && ide.is_expanded(&node.path);
                 rows.push(Row { path: node.path.clone(), name: node.name.clone(), is_dir: node.is_dir, depth, open });
@@ -49,7 +49,7 @@ impl Explorer {
     fn refresh(&mut self, cx: &mut Context<Self>) {
         self.ide.update(cx, |ide, cx| {
             let dirs: Vec<String> = std::iter::once(String::new())
-                .chain(ide_loaded_dirs(ide))
+                .chain(list_loaded_dirs(ide))
                 .collect();
             for dir in dirs {
                 ide.load_dir(dir, cx);
@@ -59,12 +59,12 @@ impl Explorer {
     }
 }
 
-fn ide_loaded_dirs(ide: &IdeState) -> Vec<String> {
+fn list_loaded_dirs(ide: &IdeState) -> Vec<String> {
     let mut dirs = Vec::new();
     let mut queue = vec![String::new()];
     while let Some(dir) = queue.pop() {
-        if let Some(children) = ide.children(&dir) {
-            for node in children.iter().filter(|node| node.is_dir && ide.children(&node.path).is_some()) {
+        if let Some(children) = ide.find_children(&dir) {
+            for node in children.iter().filter(|node| node.is_dir && ide.find_children(&node.path).is_some()) {
                 dirs.push(node.path.clone());
                 queue.push(node.path.clone());
             }

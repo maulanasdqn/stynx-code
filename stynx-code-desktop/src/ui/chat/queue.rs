@@ -15,7 +15,7 @@ impl ChatView {
         if queue.is_empty() {
             return None;
         }
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         Some(
             v_flex()
                 .mx_4()
@@ -56,7 +56,7 @@ impl ChatView {
                                 .xsmall()
                                 .icon(IconName::X)
                                 .tooltip("Remove")
-                                .on_click(move |_, _, cx| chat.update(cx, |chat, cx| chat.dequeue(index, cx))),
+                                .on_click(move |_, _, cx| chat.update(cx, |chat, cx| chat.remove_queued_message(index, cx))),
                         )
                 })),
         )

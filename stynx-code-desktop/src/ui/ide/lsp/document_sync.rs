@@ -9,10 +9,10 @@ use crate::runtime;
 
 impl LspBridge {
     pub(super) fn open(&mut self, path: String, cx: &mut Context<Self>) {
-        let Some(document) = self.ide.read(cx).document(&path) else { return };
+        let Some(document) = self.ide.read(cx).find_document(&path) else { return };
         let editor = document.editor.clone();
         let provider = Rc::new(DocumentProvider {
-            manager: self.manager.clone(),
+            registry: self.registry.clone(),
             path: path.clone(),
             ide: self.ide.downgrade(),
             root: self.root.clone(),
@@ -29,19 +29,19 @@ impl LspBridge {
     }
 
     pub(super) fn send_open(&mut self, path: String, cx: &mut Context<Self>) {
-        let Some(document) = self.ide.read(cx).document(&path) else { return };
+        let Some(document) = self.ide.read(cx).find_document(&path) else { return };
         let text = document.editor.read(cx).value().to_string();
         self.opened.insert(path.clone());
-        let manager = self.manager.clone();
+        let registry = self.registry.clone();
         runtime::spawn(async move {
             for _ in 0..20 {
-                if manager.lock().await.is_some() {
+                if registry.lock().await.is_some() {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
-            if let Some(manager) = manager.lock().await.as_mut() {
-                let _ = manager.open(&path, &text).await;
+            if let Some(registry) = registry.lock().await.as_mut() {
+                let _ = registry.open(&path, &text).await;
             }
         });
     }
@@ -62,23 +62,23 @@ impl LspBridge {
 
     pub(super) fn send_change(&mut self, path: &str, cx: &mut Context<Self>) {
         self.pending_changes.remove(path);
-        let Some(document) = self.ide.read(cx).document(path) else { return };
+        let Some(document) = self.ide.read(cx).find_document(path) else { return };
         let text = document.editor.read(cx).value().to_string();
         let version = document.version;
-        let manager = self.manager.clone();
+        let registry = self.registry.clone();
         let path = path.to_string();
         runtime::spawn(async move {
-            if let Some(manager) = manager.lock().await.as_mut() {
-                let _ = manager.change(&path, &text, version).await;
+            if let Some(registry) = registry.lock().await.as_mut() {
+                let _ = registry.notify_change(&path, &text, version).await;
             }
         });
     }
 
     pub(super) fn notify_doc(&self, path: String, method: &'static str) {
-        let manager = self.manager.clone();
+        let registry = self.registry.clone();
         runtime::spawn(async move {
-            if let Some(manager) = manager.lock().await.as_mut() {
-                let _ = manager.notify_doc(&path, method).await;
+            if let Some(registry) = registry.lock().await.as_mut() {
+                let _ = registry.notify_doc(&path, method).await;
             }
         });
     }

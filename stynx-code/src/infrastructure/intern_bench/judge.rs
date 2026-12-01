@@ -64,17 +64,17 @@ fn parse_verdict(raw: &str) -> (u8, String) {
         }
     }
 
-    let mut num = String::new();
+    let mut digits = String::new();
     for ch in raw.chars() {
         if ch.is_ascii_digit() {
-            num.push(ch);
-        } else if !num.is_empty() {
-            if let Ok(n) = num.parse::<i64>() {
+            digits.push(ch);
+        } else if !digits.is_empty() {
+            if let Ok(n) = digits.parse::<i64>() {
                 if (0..=10).contains(&n) {
                     return (n as u8, raw.trim().chars().take(120).collect());
                 }
             }
-            num.clear();
+            digits.clear();
         }
     }
     (0, format!("unparseable verdict: {}", raw.trim().chars().take(120).collect::<String>()))

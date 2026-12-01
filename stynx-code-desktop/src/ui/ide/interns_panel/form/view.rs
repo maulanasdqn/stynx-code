@@ -8,12 +8,12 @@ use gpui_kit::{
 };
 
 use super::InternForm;
-use super::presets::{CUSTOM, is_valid, key_env};
+use super::presets::{CUSTOM, is_valid, resolve_key_env};
 use crate::application::interns::InternEntry;
 use crate::state::app_state::AppState;
 use crate::ui::theme::{self, Palette};
 
-fn labeled(label: impl Into<SharedString>, control: impl IntoElement, palette: Palette) -> AnyElement {
+fn render_labeled(label: impl Into<SharedString>, control: impl IntoElement, palette: Palette) -> AnyElement {
     v_flex()
         .gap_1()
         .child(div().text_sm().text_color(palette.secondary).child(label.into()))
@@ -23,25 +23,25 @@ fn labeled(label: impl Into<SharedString>, control: impl IntoElement, palette: P
 
 impl Render for InternForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
-        let entry = self.entry(cx);
+        let palette = *theme::get_palette(cx);
+        let entry = self.build_intern_entry(cx);
         let ready = !self.busy && is_valid(&entry);
-        let key_label = match key_env(&entry) {
+        let key_label = match resolve_key_env(&entry) {
             Some(env) => format!("API key ({env})"),
             None => "API key".to_string(),
         };
         v_flex()
             .gap_3()
             .pb_1()
-            .child(labeled("Name", Input::new(&self.name).small(), palette))
-            .child(labeled("Provider", Select::new(&self.provider).small(), palette))
-            .child(labeled("Model", Input::new(&self.model).small(), palette))
+            .child(render_labeled("Name", Input::new(&self.name).small(), palette))
+            .child(render_labeled("Provider", Select::new(&self.provider).small(), palette))
+            .child(render_labeled("Model", Input::new(&self.model).small(), palette))
             .when(entry.provider == CUSTOM, |form| {
-                form.child(labeled("Base URL", Input::new(&self.base_url).small(), palette))
+                form.child(render_labeled("Base URL", Input::new(&self.base_url).small(), palette))
             })
-            .child(labeled("Key variable", Input::new(&self.key_env).small(), palette))
-            .child(labeled(key_label, Input::new(&self.api_key).small().mask_toggle(), palette))
-            .child(labeled("Description", Input::new(&self.description).small(), palette))
+            .child(render_labeled("Key variable", Input::new(&self.key_env).small(), palette))
+            .child(render_labeled(key_label, Input::new(&self.api_key).small().mask_toggle(), palette))
+            .child(render_labeled("Description", Input::new(&self.description).small(), palette))
             .when_some(self.error.clone(), |form, error| {
                 form.child(div().text_sm().text_color(palette.red).child(error))
             })

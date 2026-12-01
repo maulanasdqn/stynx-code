@@ -1,4 +1,4 @@
-use crate::application::command_registry::{local_handler, prompt_handler, CommandRegistry};
+use crate::application::command_registry::{build_local_callback, build_prompt_callback, CommandRegistry};
 use crate::domain::{
     CommandAvailability, CommandDefinition, CommandOutput, CommandSource, CommandType,
 };
@@ -13,7 +13,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|_args| Ok(CommandOutput::Quit)),
+        handler: build_local_callback(|_args| Ok(CommandOutput::Quit)),
     });
 
     registry.register(CommandDefinition {
@@ -25,7 +25,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: prompt_handler(|args| {
+        handler: build_prompt_callback(|args| {
             if args.is_empty() {
                 "The user wants to add a side note but didn't specify one.".to_string()
             } else {
@@ -43,7 +43,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|_args| {
+        handler: build_local_callback(|_args| {
             Ok(CommandOutput::Text(
                 "Status line configuration not yet available".to_string(),
             ))
@@ -59,7 +59,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|_args| {
+        handler: build_local_callback(|_args| {
             Ok(CommandOutput::Text(
                 "Voice input not yet available (Phase 5)".to_string(),
             ))
@@ -75,7 +75,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|_args| {
+        handler: build_local_callback(|_args| {
             Ok(CommandOutput::Text(
                 "Context visualization not yet available".to_string(),
             ))
@@ -91,7 +91,7 @@ pub(super) fn register(registry: &mut CommandRegistry) {
         is_hidden: false,
         availability: vec![CommandAvailability::Universal],
         source: CommandSource::Builtin,
-        handler: local_handler(|args| {
+        handler: build_local_callback(|args| {
             if args.is_empty() {
                 Ok(CommandOutput::Text("Brief mode: on".to_string()))
             } else {

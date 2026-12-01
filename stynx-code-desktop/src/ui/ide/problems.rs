@@ -7,7 +7,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
-use crate::state::ide::{IdeState, name_of};
+use crate::state::ide::{IdeState, extract_name};
 use crate::ui::theme;
 
 pub struct ProblemsPanel {
@@ -24,7 +24,7 @@ impl ProblemsPanel {
 
 impl Render for ProblemsPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let files: Vec<(String, Vec<crate::state::ide::Diagnostic>)> = self
             .ide
             .read(cx)
@@ -67,7 +67,7 @@ impl Render for ProblemsPanel {
                                     .pt_2()
                                     .pb_0p5()
                                     .child(Icon::new(IconName::File).xsmall().text_color(palette.secondary))
-                                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(name_of(&path).to_string()))
+                                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(extract_name(&path).to_string()))
                                     .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.tertiary).child(path.clone()))
                                     .child(div().text_xs().text_color(palette.secondary).child(list.len().to_string())),
                             )

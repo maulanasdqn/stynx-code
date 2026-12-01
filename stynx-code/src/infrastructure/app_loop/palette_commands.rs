@@ -16,8 +16,8 @@ impl AppLoop {
             "session.compact" => self.compact_session().await,
             "session.export" => {
                 match export_transcript(&self.conversation, &self.cwd).await {
-                    Ok(path) => self.tui.state.toasts.success(format!("exported → {path}")),
-                    Err(e) => self.tui.state.toasts.error(format!("export failed: {e}")),
+                    Ok(path) => self.tui.state.toasts.show_success(format!("exported → {path}")),
+                    Err(e) => self.tui.state.toasts.show_error(format!("export failed: {e}")),
                 }
             }
             "model.cycle_recent" => self.set_recent_model(),
@@ -71,10 +71,10 @@ impl AppLoop {
                 self.tui.state.sidebar.title = "New session".to_string();
                 self.tui.state.sidebar.session_id = id;
                 refresh_sidebar_sessions(&self.session_repo, &mut self.tui).await;
-                self.tui.state.toasts.success("new session");
+                self.tui.state.toasts.show_success("new session");
             }
             Err(e) => {
-                self.tui.state.toasts.error(format!("new session failed: {e}"));
+                self.tui.state.toasts.show_error(format!("new session failed: {e}"));
             }
         }
     }

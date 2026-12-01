@@ -88,7 +88,7 @@ impl PromptsView {
 
 impl Render for PromptsView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let chat = self.chat.read(cx);
         let permission = chat.permission().cloned();
         let question = chat.question().cloned();

@@ -20,7 +20,7 @@ impl<'a> SearchOverlay<'a> {
     }
 }
 
-fn centered_rect(pct_x: u16, pct_y: u16, area: Rect) -> Rect {
+fn compute_centered_rect(pct_x: u16, pct_y: u16, area: Rect) -> Rect {
     let v = Layout::vertical([
         Constraint::Percentage((100 - pct_y) / 2),
         Constraint::Percentage(pct_y),
@@ -35,14 +35,14 @@ fn centered_rect(pct_x: u16, pct_y: u16, area: Rect) -> Rect {
 
 impl<'a> Widget for SearchOverlay<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let dialog = centered_rect(60, 60, area);
+        let dialog = compute_centered_rect(60, 60, area);
         Clear.render(dialog, buf);
 
         let block = Block::default()
-            .title(Span::styled(" Search History ", Style::default().fg(theme::GOLD()).add_modifier(Modifier::BOLD)))
+            .title(Span::styled(" Search History ", Style::default().fg(theme::get_gold()).add_modifier(Modifier::BOLD)))
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(theme::GOLD()))
-            .style(Style::default().bg(theme::SURFACE()));
+            .border_style(Style::default().fg(theme::get_gold()))
+            .style(Style::default().bg(theme::get_surface()));
 
         let inner = block.inner(dialog);
         block.render(dialog, buf);
@@ -50,16 +50,16 @@ impl<'a> Widget for SearchOverlay<'a> {
         let chunks = Layout::vertical([Constraint::Length(3), Constraint::Min(1)]).split(inner);
 
         Paragraph::new(Line::from(vec![
-            Span::styled("/ ", Style::default().fg(theme::GOLD())),
-            Span::styled(self.query, Style::default().fg(theme::TEXT())),
-        ])).block(Block::default().borders(Borders::BOTTOM).border_style(Style::default().fg(theme::HL_MED())))
+            Span::styled("/ ", Style::default().fg(theme::get_gold())),
+            Span::styled(self.query, Style::default().fg(theme::get_text())),
+        ])).block(Block::default().borders(Borders::BOTTOM).border_style(Style::default().fg(theme::get_highlight_medium())))
             .render(chunks[0], buf);
 
         let items: Vec<ListItem<'_>> = self.results.iter().enumerate().map(|(i, result)| {
             let style = if i == self.selected {
-                Style::default().fg(theme::BASE()).bg(theme::GOLD()).add_modifier(Modifier::BOLD)
+                Style::default().fg(theme::get_base()).bg(theme::get_gold()).add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(theme::TEXT())
+                Style::default().fg(theme::get_text())
             };
             ListItem::new(Line::from(Span::styled(result.as_str(), style)))
         }).collect();

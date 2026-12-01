@@ -7,7 +7,7 @@ pub(crate) async fn send_with_retry(builder: RequestBuilder, label: &str) -> App
     const MAX_ATTEMPTS: u32 = 4;
 
     for attempt in 1..=MAX_ATTEMPTS {
-        let req = match builder.try_clone() {
+        let request = match builder.try_clone() {
             Some(r) => r,
             None => {
                 return builder
@@ -17,7 +17,7 @@ pub(crate) async fn send_with_retry(builder: RequestBuilder, label: &str) -> App
             }
         };
 
-        match req.send().await {
+        match request.send().await {
             Ok(resp) => return Ok(resp),
             Err(e) => {
                 let transient = e.is_connect() || e.is_timeout() || e.is_request();

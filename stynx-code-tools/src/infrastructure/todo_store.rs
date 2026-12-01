@@ -14,14 +14,14 @@ pub struct TodoItem {
 
 static TODOS: OnceLock<Mutex<Vec<TodoItem>>> = OnceLock::new();
 
-fn store() -> &'static Mutex<Vec<TodoItem>> {
+fn get_store() -> &'static Mutex<Vec<TodoItem>> {
     TODOS.get_or_init(|| Mutex::new(Vec::new()))
 }
 
 pub fn read_todos() -> Vec<TodoItem> {
-    store().lock().unwrap().clone()
+    get_store().lock().unwrap().clone()
 }
 
 pub fn write_todos(todos: Vec<TodoItem>) {
-    *store().lock().unwrap() = todos;
+    *get_store().lock().unwrap() = todos;
 }

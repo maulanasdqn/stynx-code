@@ -57,7 +57,7 @@ impl PersistentShell {
     }
 
     pub(super) async fn run(&mut self, command: &str, timeout: Option<Duration>) -> AppResult<String> {
-        let nonce = nonce_hex();
+        let nonce = compute_nonce();
         let marker = format!("__STYNX_DONE_{nonce}__");
 
         let payload = format!(
@@ -149,7 +149,7 @@ fn find_subslice(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
-fn nonce_hex() -> String {
+fn compute_nonce() -> String {
 
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)

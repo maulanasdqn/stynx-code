@@ -4,7 +4,7 @@ use alacritty_terminal::term::{Term, point_to_viewport};
 use gpui_kit::Hsla;
 
 use super::super::colors::TerminalColors;
-use super::text::{TextBatches, text_style};
+use super::text::{TextBatches, build_text_style};
 
 #[derive(Default)]
 pub(super) struct Cells {
@@ -14,7 +14,7 @@ pub(super) struct Cells {
 }
 
 impl Cells {
-    pub(super) fn collect<T: EventListener>(term: &Term<T>, colors: &TerminalColors) -> Self {
+    pub(super) fn from_term<T: EventListener>(term: &Term<T>, colors: &TerminalColors) -> Self {
         let content = term.renderable_content();
         let (overrides, cursor, selection) = (content.colors, content.cursor, content.selection);
         let selection_color = colors.selection();
@@ -27,7 +27,7 @@ impl Cells {
             }
             let (line, column) = (viewport.line, viewport.column.0);
             let columns = if cell.flags.contains(Flags::WIDE_CHAR) { 2 } else { 1 };
-            let cell_colors = colors.cell(cell, overrides);
+            let cell_colors = colors.resolve_cell(cell, overrides);
             if let Some(background) = cell_colors.background {
                 cells.backgrounds.push(line, column, columns, background);
             }
@@ -35,7 +35,7 @@ impl Cells {
                 cells.selection.push(line, column, columns, selection_color);
             }
             if !cell.flags.contains(Flags::HIDDEN) {
-                cells.text.push(line, column, cell, text_style(cell, cell_colors.foreground, colors, overrides));
+                cells.text.push(line, column, cell, build_text_style(cell, cell_colors.foreground, colors, overrides));
             }
         }
         cells

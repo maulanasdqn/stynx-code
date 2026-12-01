@@ -59,7 +59,7 @@ pub enum ModalKind {
         kind: SelectKind,
         footer_hint: Option<String>,
     },
-    Info {
+    Details {
         title: String,
         rows: Vec<(String, String)>,
     },
@@ -132,8 +132,8 @@ impl ModalState {
         });
     }
 
-    pub fn open_info(&mut self, title: impl Into<String>, rows: Vec<(String, String)>) {
-        self.active = Some(ModalKind::Info { title: title.into(), rows });
+    pub fn open_details(&mut self, title: impl Into<String>, rows: Vec<(String, String)>) {
+        self.active = Some(ModalKind::Details { title: title.into(), rows });
     }
 
     pub fn open_input(
@@ -155,7 +155,7 @@ impl ModalState {
         match super::qa_state::parse_qa(&raw) {
             Some(questions) => self.active = Some(ModalKind::Question(super::qa_state::QaState::new(questions))),
             None => {
-                let prompt = super::qa_state::readable_prompt(&raw);
+                let prompt = super::qa_state::format_qa_prompt(&raw);
                 self.open_input("Question", prompt, String::new(), InputKind::AskUserQuestion)
             }
         }

@@ -76,7 +76,7 @@ mod tests {
     use serde_json::json;
     use stynx_code_types::Message;
 
-    fn message(role: Role, content: Vec<ContentBlock>) -> Message {
+    fn build_message(role: Role, content: Vec<ContentBlock>) -> Message {
         Message { role, content }
     }
 
@@ -85,15 +85,15 @@ mod tests {
         let conversation = Conversation {
             system: None,
             messages: vec![
-                message(Role::User, vec![ContentBlock::Text {
+                build_message(Role::User, vec![ContentBlock::Text {
                     text: "intro\n<reference_documents>\ndoc\n</reference_documents>\n\nfix it".into(),
                 }]),
-                message(Role::Assistant, vec![
+                build_message(Role::Assistant, vec![
                     ContentBlock::Thinking { thinking: "plan".into() },
                     ContentBlock::Text { text: "Running".into() },
                     ContentBlock::ToolUse { id: "t1".into(), name: "bash".into(), input: json!({"command": "ls"}) },
                 ]),
-                message(Role::User, vec![ContentBlock::ToolResult {
+                build_message(Role::User, vec![ContentBlock::ToolResult {
                     tool_use_id: "t1".into(),
                     content: "a.txt".into(),
                     is_error: None,

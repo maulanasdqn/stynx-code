@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub fn shell_args(shell: &str) -> &'static [&'static str] {
+pub fn get_shell_args(shell: &str) -> &'static [&'static str] {
     let name = shell.rsplit(['/', '\\']).next().unwrap_or(shell).to_ascii_lowercase();
     match name.trim_end_matches(".exe") {
         "cmd" => &[],
@@ -11,7 +11,7 @@ pub fn shell_args(shell: &str) -> &'static [&'static str] {
     }
 }
 
-pub fn default_shell() -> String {
+pub fn detect_shell() -> String {
     if cfg!(windows) {
         std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".into())
     } else {
@@ -19,7 +19,7 @@ pub fn default_shell() -> String {
     }
 }
 
-pub fn zsh_keys_dir(shell: &str, id: u32) -> Option<PathBuf> {
+pub fn create_zsh_keys_dir(shell: &str, id: u32) -> Option<PathBuf> {
     if !cfg!(target_os = "macos") || !shell.ends_with("zsh") {
         return None;
     }
@@ -50,10 +50,10 @@ mod tests {
     #[test]
     fn test_login_flags_per_shell() {
         for shell in ["/bin/zsh", "/bin/bash", "/usr/bin/fish"] {
-            assert_eq!(shell_args(shell), ["-l", "-i"]);
+            assert_eq!(get_shell_args(shell), ["-l", "-i"]);
         }
-        assert_eq!(shell_args("C:\\PowerShell\\pwsh.exe"), ["-NoLogo", "-NoExit"]);
-        assert!(shell_args("cmd.exe").is_empty());
+        assert_eq!(get_shell_args("C:\\PowerShell\\pwsh.exe"), ["-NoLogo", "-NoExit"]);
+        assert!(get_shell_args("cmd.exe").is_empty());
     }
 
     #[cfg(target_os = "macos")]
@@ -62,7 +62,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         std::fs::write(home.path().join(".zshenv"), "export ZSH=/tmp/ohmy\n").unwrap();
         std::fs::write(home.path().join(".zshrc"), "echo \"rc:$ZSH\"\n").unwrap();
-        let dir = zsh_keys_dir("/bin/zsh", 9001).unwrap();
+        let dir = create_zsh_keys_dir("/bin/zsh", 9001).unwrap();
         let out = std::process::Command::new("/bin/zsh")
             .args(["-l", "-i", "-c", "true"])
             .env("HOME", home.path())
@@ -79,7 +79,7 @@ mod real_home {
     #[test]
     #[ignore = "uses the developer's real zsh config"]
     fn test_real_zsh_config_loads_cleanly() {
-        let dir = super::zsh_keys_dir("/bin/zsh", 9002).unwrap();
+        let dir = super::create_zsh_keys_dir("/bin/zsh", 9002).unwrap();
         let out = std::process::Command::new("/bin/zsh")
             .args(["-l", "-i", "-c", "echo ZSH=$ZSH"])
             .env("ZDOTDIR", &dir)

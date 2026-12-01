@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToastKind {
-    Info,
+    Notice,
     Success,
     Warning,
     Error,
@@ -37,19 +37,19 @@ impl ToastState {
         }
     }
 
-    pub fn info(&mut self, message: impl Into<String>) {
-        self.push(message, ToastKind::Info, Duration::from_secs(3));
+    pub fn show_notice(&mut self, message: impl Into<String>) {
+        self.push(message, ToastKind::Notice, Duration::from_secs(3));
     }
 
-    pub fn success(&mut self, message: impl Into<String>) {
+    pub fn show_success(&mut self, message: impl Into<String>) {
         self.push(message, ToastKind::Success, Duration::from_secs(3));
     }
 
-    pub fn warn(&mut self, message: impl Into<String>) {
+    pub fn show_warning(&mut self, message: impl Into<String>) {
         self.push(message, ToastKind::Warning, Duration::from_secs(4));
     }
 
-    pub fn error(&mut self, message: impl Into<String>) {
+    pub fn show_error(&mut self, message: impl Into<String>) {
         self.push(message, ToastKind::Error, Duration::from_secs(5));
     }
 

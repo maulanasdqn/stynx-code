@@ -42,7 +42,7 @@ pub enum CommandOutput {
     None,
 }
 
-pub type CommandHandler = Arc<
+pub type CommandCallback = Arc<
     dyn Fn(&str) -> Pin<Box<dyn Future<Output = AppResult<CommandOutput>> + Send>>
         + Send
         + Sync,
@@ -57,11 +57,11 @@ pub struct CommandDefinition {
     pub is_hidden: bool,
     pub availability: Vec<CommandAvailability>,
     pub source: CommandSource,
-    pub handler: CommandHandler,
+    pub handler: CommandCallback,
 }
 
 impl CommandDefinition {
-    pub fn matches(&self, name: &str) -> bool {
+    pub fn has_name(&self, name: &str) -> bool {
         self.name == name || self.aliases.iter().any(|a| a == name)
     }
 }

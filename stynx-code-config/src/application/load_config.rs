@@ -2,18 +2,18 @@ use crate::domain::config::Settings;
 use std::path::Path;
 
 pub fn load_config() -> Settings {
-    let global = load_file(&global_settings_path());
-    let project = load_file(&project_settings_path());
+    let global = load_file(&resolve_global_settings_path());
+    let project = load_file(&resolve_project_settings_path());
     merge(global, project)
 }
 
-fn global_settings_path() -> std::path::PathBuf {
-    let home = super::platform::home_dir()
+fn resolve_global_settings_path() -> std::path::PathBuf {
+    let home = super::platform::resolve_home_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."));
     home.join(".stynx").join("settings.json")
 }
 
-fn project_settings_path() -> std::path::PathBuf {
+fn resolve_project_settings_path() -> std::path::PathBuf {
     std::env::current_dir()
         .unwrap_or_else(|_| std::path::PathBuf::from("."))
         .join(".stynx")

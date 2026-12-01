@@ -16,8 +16,8 @@ use gpui_kit::{
     AppContext as _, Context, Entity, EventEmitter, Focusable as _, SharedString, Subscription, Window,
 };
 
-use crate::application::terminal::manager::TerminalManager;
-use crate::application::terminal::shells::default_shell;
+use crate::application::terminal::manager::TerminalRegistry;
+use crate::application::terminal::shells::detect_shell;
 use pty::Pty;
 use view::{GridSize, TerminalEvent, TerminalView};
 
@@ -35,7 +35,7 @@ struct TerminalTab {
 
 pub struct TerminalPanel {
     cwd: Option<PathBuf>,
-    manager: Rc<RefCell<TerminalManager>>,
+    registry: Rc<RefCell<TerminalRegistry>>,
     shell_name: SharedString,
     tabs: Vec<TerminalTab>,
     active: usize,
@@ -47,15 +47,15 @@ impl EventEmitter<TerminalPanelEvent> for TerminalPanel {}
 
 impl TerminalPanel {
     pub fn new(cwd: Option<PathBuf>, _window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let shell = default_shell();
+        let shell = detect_shell();
         let shell_name = shell.rsplit(['/', '\\']).next().unwrap_or(&shell).trim_end_matches(".exe").to_string();
         let quit = cx.on_app_quit(|this, _| {
-            this.manager.borrow_mut().close_all();
+            this.registry.borrow_mut().close_all();
             std::future::ready(())
         });
         Self {
             cwd,
-            manager: Rc::default(),
+            registry: Rc::default(),
             shell_name: shell_name.into(),
             tabs: Vec::new(),
             active: 0,
@@ -74,7 +74,7 @@ impl TerminalPanel {
 
     pub fn open_new(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let cwd = self.cwd.clone().or_else(std::env::home_dir).unwrap_or_else(|| PathBuf::from("/"));
-        let (pty, output) = match Pty::spawn(&self.manager, &cwd, GridSize::default()) {
+        let (pty, output) = match Pty::spawn(&self.registry, &cwd, GridSize::default()) {
             Ok(spawned) => spawned,
             Err(error) => {
                 window.push_notification(Notification::error(format!("Could not start a terminal: {error}")), cx);
@@ -95,9 +95,9 @@ impl TerminalPanel {
         if self.tabs.is_empty() {
             return;
         }
-        self.manager.borrow_mut().close_all();
+        self.registry.borrow_mut().close_all();
         self.tabs.clear();
-        self.emptied(cx);
+        self.on_emptied(cx);
     }
 
     pub fn focus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -120,10 +120,10 @@ impl TerminalPanel {
 
     fn close(&mut self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
         let Some(index) = self.tabs.iter().position(|tab| tab.id == id) else { return };
-        self.manager.borrow_mut().close(id);
+        self.registry.borrow_mut().close(id);
         self.tabs.remove(index);
         if self.tabs.is_empty() {
-            self.emptied(cx);
+            self.on_emptied(cx);
             return;
         }
         if index < self.active || self.active == self.tabs.len() {
@@ -132,7 +132,7 @@ impl TerminalPanel {
         self.activate(self.active, window, cx);
     }
 
-    fn emptied(&mut self, cx: &mut Context<Self>) {
+    fn on_emptied(&mut self, cx: &mut Context<Self>) {
         self.active = 0;
         self.last_number = 0;
         cx.emit(TerminalPanelEvent::Empty);
@@ -142,6 +142,6 @@ impl TerminalPanel {
 
 impl Drop for TerminalPanel {
     fn drop(&mut self) {
-        self.manager.borrow_mut().close_all();
+        self.registry.borrow_mut().close_all();
     }
 }

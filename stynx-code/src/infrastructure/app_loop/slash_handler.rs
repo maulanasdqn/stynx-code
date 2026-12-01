@@ -4,11 +4,11 @@ use std::sync::atomic::AtomicU8;
 use stynx_code_types::{Conversation, Provider};
 use stynx_code_tui::TuiApp;
 
-use crate::infrastructure::command_handler::handle_slash_command;
+use crate::infrastructure::command_handler::run_slash_command;
 use crate::infrastructure::skills::Skill;
 use crate::infrastructure::command_types::CommandAction;
 
-pub(super) async fn handle_tui_slash(
+pub(super) async fn run_tui_slash_command(
     cmd: &str,
     provider: &Arc<dyn Provider>,
     anthropic: Option<&stynx_code_provider::AnthropicProvider>,
@@ -21,8 +21,8 @@ pub(super) async fn handle_tui_slash(
     pinned_files: &mut Vec<String>,
     tui: &mut TuiApp,
 ) -> Option<CommandAction> {
-    use crate::infrastructure::app_actions::{copy_last_response, handle_add, show_files, show_skills};
-    use crate::infrastructure::app_help::print_help;
+    use crate::infrastructure::app_actions::{copy_last_response, add_pinned_file, show_files, show_skills};
+    use crate::infrastructure::app_help::show_help;
 
     match cmd {
         "/quit" | "/exit" => return Some(CommandAction::Quit),
@@ -34,7 +34,7 @@ pub(super) async fn handle_tui_slash(
         "/copy" => { copy_last_response(conversation); return None; }
         "/help" => {
             tui.leave_alt();
-            print_help(skills);
+            show_help(skills);
             let _ = std::io::stdin().read_line(&mut String::new());
             tui.enter_alt();
             return None;
@@ -49,12 +49,12 @@ pub(super) async fn handle_tui_slash(
         _ => {}
     }
     if let Some(path) = cmd.strip_prefix("/add ") {
-        handle_add(path, pinned_files);
+        add_pinned_file(path, pinned_files);
         return None;
     }
 
     tui.leave_alt();
-    let result = handle_slash_command(
+    let result = run_slash_command(
         cmd, &**provider, anthropic, config, mode_flag,
         system_prompt, cwd, conversation, skills,
     ).await;

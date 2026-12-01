@@ -86,7 +86,7 @@ impl ShellRegistry {
         }
     }
 
-    pub async fn kill_background(&self, handle: &str) -> AppResult<String> {
+    pub async fn stop_background(&self, handle: &str) -> AppResult<String> {
         let guard = self.background.lock().await;
         let bg = guard
             .get(handle)
@@ -111,7 +111,7 @@ impl ShellRegistry {
                 Some(c) => format!("exit {c}"),
                 None => "running".into(),
             };
-            let cmd = first_line(&v.cmd);
+            let cmd = extract_first_line(&v.cmd);
             let cmd = if cmd.len() > 80 { format!("{}…", &cmd[..79]) } else { cmd.to_string() };
             out.push_str(&format!("  {k:<6} [{state:<10}] {elapsed}s  $ {cmd}\n"));
         }
@@ -142,6 +142,6 @@ where
     });
 }
 
-fn first_line(s: &str) -> &str {
+fn extract_first_line(s: &str) -> &str {
     s.lines().next().unwrap_or(s)
 }

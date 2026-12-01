@@ -6,7 +6,7 @@ use tokio::task::JoinHandle;
 
 static RUNTIME: OnceLock<Runtime> = OnceLock::new();
 
-pub fn runtime() -> &'static Runtime {
+pub fn get_runtime() -> &'static Runtime {
     RUNTIME.get_or_init(|| {
         Builder::new_multi_thread()
             .enable_all()
@@ -21,7 +21,7 @@ where
     F: Future + Send + 'static,
     F::Output: Send + 'static,
 {
-    runtime().spawn(future)
+    get_runtime().spawn(future)
 }
 
 pub fn spawn_blocking<F, R>(work: F) -> JoinHandle<R>
@@ -29,7 +29,7 @@ where
     F: FnOnce() -> R + Send + 'static,
     R: Send + 'static,
 {
-    runtime().spawn_blocking(work)
+    get_runtime().spawn_blocking(work)
 }
 
 pub async fn run<F, T>(future: F) -> Result<T, String>
@@ -40,7 +40,7 @@ where
     spawn(future).await.map_err(|error| error.to_string())?
 }
 
-pub async fn blocking<F, T>(work: F) -> Result<T, String>
+pub async fn run_blocking<F, T>(work: F) -> Result<T, String>
 where
     F: FnOnce() -> Result<T, String> + Send + 'static,
     T: Send + 'static,

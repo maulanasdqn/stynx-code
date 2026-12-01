@@ -106,7 +106,7 @@ impl TextBatches {
     }
 }
 
-pub(super) fn text_style(cell: &Cell, foreground: Hsla, colors: &TerminalColors, overrides: &Colors) -> TextStyle {
+pub(super) fn build_text_style(cell: &Cell, foreground: Hsla, colors: &TerminalColors, overrides: &Colors) -> TextStyle {
     let flags = cell.flags;
     let underline = flags.intersects(Flags::ALL_UNDERLINES).then(|| UnderlineStyle {
         thickness: px(1.),
@@ -126,11 +126,11 @@ pub(super) fn text_style(cell: &Cell, foreground: Hsla, colors: &TerminalColors,
 mod tests {
     use super::*;
 
-    fn cell(c: char, flags: Flags) -> Cell {
+    fn build_cell(c: char, flags: Flags) -> Cell {
         Cell { c, flags, ..Cell::default() }
     }
 
-    fn style(color: u32) -> TextStyle {
+    fn build_style(color: u32) -> TextStyle {
         TextStyle {
             color: gpui_kit::rgb(color).into(),
             bold: false,
@@ -144,13 +144,13 @@ mod tests {
     fn test_batches_join_runs_and_skip_padding() {
         let mut batches = TextBatches::default();
         for (column, c) in "ls  -la".chars().enumerate() {
-            batches.push(0, column, &cell(c, Flags::empty()), style(0xffffff));
+            batches.push(0, column, &build_cell(c, Flags::empty()), build_style(0xffffff));
         }
-        batches.push(0, 7, &cell(' ', Flags::empty()), style(0xffffff));
-        batches.push(0, 10, &cell('x', Flags::empty()), style(0xffffff));
-        batches.push(1, 0, &cell(' ', Flags::empty()), style(0xffffff));
-        batches.push(1, 1, &cell('a', Flags::empty()), style(0xff0000));
-        batches.push(1, 2, &cell('b', Flags::empty()), style(0x00ff00));
+        batches.push(0, 7, &build_cell(' ', Flags::empty()), build_style(0xffffff));
+        batches.push(0, 10, &build_cell('x', Flags::empty()), build_style(0xffffff));
+        batches.push(1, 0, &build_cell(' ', Flags::empty()), build_style(0xffffff));
+        batches.push(1, 1, &build_cell('a', Flags::empty()), build_style(0xff0000));
+        batches.push(1, 2, &build_cell('b', Flags::empty()), build_style(0x00ff00));
         let texts: Vec<_> = batches.0.iter().map(|batch| (batch.line, batch.column, batch.text.as_str())).collect();
         assert_eq!(texts, [(0, 0, "ls  -la "), (0, 10, "x"), (1, 1, "a"), (1, 2, "b")]);
     }
@@ -158,9 +158,9 @@ mod tests {
     #[test]
     fn test_wide_characters_end_their_batch() {
         let mut batches = TextBatches::default();
-        batches.push(0, 0, &cell('a', Flags::empty()), style(0xffffff));
-        batches.push(0, 1, &cell('日', Flags::WIDE_CHAR), style(0xffffff));
-        batches.push(0, 3, &cell('b', Flags::empty()), style(0xffffff));
+        batches.push(0, 0, &build_cell('a', Flags::empty()), build_style(0xffffff));
+        batches.push(0, 1, &build_cell('日', Flags::WIDE_CHAR), build_style(0xffffff));
+        batches.push(0, 3, &build_cell('b', Flags::empty()), build_style(0xffffff));
         let texts: Vec<_> = batches.0.iter().map(|batch| (batch.column, batch.columns, batch.text.as_str())).collect();
         assert_eq!(texts, [(0, 1, "a"), (1, 2, "日"), (3, 1, "b")]);
     }

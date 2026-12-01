@@ -30,7 +30,7 @@ pub fn inject(references: &[Reference], text: &str) -> String {
     format!("{INTRO}\n\n<reference_documents>\n{blocks}\n</reference_documents>\n\n{text}")
 }
 
-pub fn looks_binary(text: &str) -> bool {
+pub fn is_binary(text: &str) -> bool {
     text.contains('\u{FFFD}') || text.contains('\0')
 }
 

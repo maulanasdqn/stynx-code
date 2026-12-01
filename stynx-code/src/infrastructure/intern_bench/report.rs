@@ -1,6 +1,6 @@
 use super::{BENCH_TASKS, InternReport, PASS_THRESHOLD};
 
-fn medal(rank: usize) -> &'static str {
+fn get_medal(rank: usize) -> &'static str {
     match rank {
         0 => "🥇",
         1 => "🥈",
@@ -23,7 +23,7 @@ pub(super) fn format_summary(reports: &[InternReport]) -> String {
     for (i, r) in reports.iter().enumerate() {
         out.push_str(&format!(
             "  {medal} #{rank}  {name:<name_w$}  {avg:>4.1}/10   pass {pass}/{total}   {secs:>6.1}s\n",
-            medal = medal(i),
+            medal = get_medal(i),
             rank = i + 1,
             name = r.name,
             avg = r.avg_score(),

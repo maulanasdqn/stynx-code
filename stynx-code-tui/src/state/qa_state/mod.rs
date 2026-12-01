@@ -1,6 +1,6 @@
 mod questions;
 
-pub use questions::{QaOption, QaQuestion, parse_qa, readable_prompt};
+pub use questions::{QaOption, QaQuestion, parse_qa, format_qa_prompt};
 
 pub struct QaState {
     pub questions: Vec<QaQuestion>,
@@ -44,7 +44,7 @@ impl QaState {
         self.cursor = (self.cursor as isize + delta).clamp(0, last) as usize;
     }
 
-    pub fn goto(&mut self, index: usize) {
+    pub fn select_question(&mut self, index: usize) {
         if index < self.questions.len() {
             self.index = index;
             self.cursor = self.picks[index].first().copied().unwrap_or(0);
@@ -67,7 +67,7 @@ impl QaState {
         }
     }
 
-    pub fn type_other(&mut self, c: char) {
+    pub fn append_other(&mut self, c: char) {
         self.other[self.index].push(c);
         let other = self.other_index();
         if !self.picks[self.index].contains(&other) {
@@ -91,7 +91,7 @@ impl QaState {
         }
         match (0..self.questions.len()).find(|&i| !self.is_answered(i)) {
             Some(next) => {
-                self.goto(next);
+                self.select_question(next);
                 QaOutcome::Pending
             }
             None => QaOutcome::Done(self.answer()),
@@ -147,7 +147,7 @@ mod tests {
         assert!(matches!(qa.confirm(), QaOutcome::Pending));
         assert_eq!(qa.index, 0);
         for c in "Bottom".chars() {
-            qa.type_other(c);
+            qa.append_other(c);
         }
         assert!(matches!(qa.confirm(), QaOutcome::Pending));
         assert_eq!(qa.index, 1);

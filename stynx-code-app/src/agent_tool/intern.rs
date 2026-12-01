@@ -46,7 +46,7 @@ pub struct InternTool {
     label: String,
     tool_name: String,
     description: String,
-    manager: Option<Arc<crate::intern_manager::InternManager>>,
+    intern_registry: Option<Arc<crate::intern_registry::InternRegistry>>,
 }
 
 impl InternTool {
@@ -65,12 +65,12 @@ impl InternTool {
             label: label.into(),
             tool_name: tool_name.into(),
             description: description.into(),
-            manager: None,
+            intern_registry: None,
         }
     }
 
-    pub fn with_manager(mut self, manager: Arc<crate::intern_manager::InternManager>) -> Self {
-        self.manager = Some(manager);
+    pub fn with_intern_registry(mut self, intern_registry: Arc<crate::intern_registry::InternRegistry>) -> Self {
+        self.intern_registry = Some(intern_registry);
         self
     }
 
@@ -118,20 +118,20 @@ impl Tool for InternTool {
         let background = input.get("background").and_then(|v| v.as_bool()).unwrap_or(false);
 
         if background {
-            let Some(manager) = self.manager.clone() else {
+            let Some(intern_registry) = self.intern_registry.clone() else {
                 return Ok("[intern] background mode unavailable (no intern_manager wired)".into());
             };
-            let (id, tx) = manager.register(self.label.clone(), task.clone());
+            let (id, tx) = intern_registry.register(self.label.clone(), task.clone());
             tracing::info!(intern = %self.label, handle = %id, "delegating to intern in background");
             let inner = self.inner.clone();
             let label = self.label.clone();
             let parent_sink = stynx_code_engine::sub_agent_sink::SUB_AGENT_SINK
                 .try_with(|s| s.clone())
                 .ok();
-            let reporter_mgr = manager.clone();
+            let reporter_registry = intern_registry.clone();
             let reporter_id = id.clone();
             let reporter: super::sub_engine::ActionReporter =
-                std::sync::Arc::new(move |action| reporter_mgr.update_last_action(&reporter_id, action));
+                std::sync::Arc::new(move |action| reporter_registry.update_last_action(&reporter_id, action));
             let handle = tokio::spawn(async move {
                 let fut = async {
                     let result = inner.run_bounded(&label, INTERN_SYSTEM, &task, Some(reporter)).await
@@ -144,7 +144,7 @@ impl Tool for InternTool {
                     None => fut.await,
                 }
             });
-            manager.attach_handle(&id, handle);
+            intern_registry.attach_handle(&id, handle);
             return Ok(json!({
                 "handle": id,
                 "intern": self.label,

@@ -29,14 +29,14 @@ impl ApiClient {
     }
 
     pub async fn ingest(&self, request: &IngestRequest) -> Result<IngestResponse, String> {
-        self.exec(self.http.post(self.url("/v1/sessions")).json(request))
+        self.send_request(self.http.post(self.build_url("/v1/sessions")).json(request))
             .await
     }
 
-    pub async fn context(&self, project: &str) -> Result<ContextBundle, String> {
-        self.exec(
+    pub async fn fetch_context(&self, project: &str) -> Result<ContextBundle, String> {
+        self.send_request(
             self.http
-                .get(self.url("/v1/context"))
+                .get(self.build_url("/v1/context"))
                 .query(&[("project", project)]),
         )
         .await
@@ -48,21 +48,21 @@ impl ApiClient {
         project: Option<&str>,
         limit: usize,
     ) -> Result<SearchResponse, String> {
-        self.exec(self.http.get(self.url("/v1/search")).query(&self.list_params(query, project, limit)))
+        self.send_request(self.http.get(self.build_url("/v1/search")).query(&self.list_params(query, project, limit)))
             .await
     }
 
-    pub async fn knowledge(
+    pub async fn search_knowledge(
         &self,
         query: &str,
         project: Option<&str>,
         limit: usize,
     ) -> Result<SearchResponse, String> {
-        self.exec(self.http.get(self.url("/v1/knowledge")).query(&self.list_params(query, project, limit)))
+        self.send_request(self.http.get(self.build_url("/v1/knowledge")).query(&self.list_params(query, project, limit)))
             .await
     }
 
-    pub async fn lessons(
+    pub async fn fetch_lessons(
         &self,
         project: Option<&str>,
         limit: usize,
@@ -71,11 +71,11 @@ impl ApiClient {
         if let Some(p) = project {
             params.push(("project", p.to_string()));
         }
-        self.exec(self.http.get(self.url("/v1/lessons")).query(&params))
+        self.send_request(self.http.get(self.build_url("/v1/lessons")).query(&params))
             .await
     }
 
-    pub async fn sessions(
+    pub async fn fetch_sessions(
         &self,
         project: Option<&str>,
         limit: usize,
@@ -84,12 +84,12 @@ impl ApiClient {
         if let Some(p) = project {
             params.push(("project", p.to_string()));
         }
-        self.exec(self.http.get(self.url("/v1/sessions")).query(&params))
+        self.send_request(self.http.get(self.build_url("/v1/sessions")).query(&params))
             .await
     }
 
-    pub async fn session(&self, id: &str) -> Result<SessionMeta, String> {
-        self.exec(self.http.get(self.url(&format!("/v1/sessions/{id}"))))
+    pub async fn fetch_session(&self, id: &str) -> Result<SessionMeta, String> {
+        self.send_request(self.http.get(self.build_url(&format!("/v1/sessions/{id}"))))
             .await
     }
 
@@ -101,11 +101,11 @@ impl ApiClient {
         params
     }
 
-    fn url(&self, path: &str) -> String {
+    fn build_url(&self, path: &str) -> String {
         format!("{}{}", self.base, path)
     }
 
-    async fn exec<T: DeserializeOwned>(
+    async fn send_request<T: DeserializeOwned>(
         &self,
         request: reqwest::RequestBuilder,
     ) -> Result<T, String> {

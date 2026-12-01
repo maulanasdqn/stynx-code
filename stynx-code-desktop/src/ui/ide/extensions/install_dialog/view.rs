@@ -8,13 +8,13 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
-use super::entry::{missing_inputs, preview};
+use super::entry::{list_missing_inputs, format_preview};
 use super::{Field, McpInstallForm, Scope};
 use crate::ui::theme::{self, Palette};
 
 fn render_field(field: &Field, palette: Palette) -> AnyElement {
     let input = &field.input;
-    labeled(if input.required { format!("{} *", input.label) } else { input.label.clone() }, palette)
+    render_labeled(if input.required { format!("{} *", input.label) } else { input.label.clone() }, palette)
         .when(!input.description.is_empty(), |column| {
             column.child(div().text_xs().text_color(palette.tertiary).child(input.description.clone()))
         })
@@ -22,15 +22,15 @@ fn render_field(field: &Field, palette: Palette) -> AnyElement {
         .into_any_element()
 }
 
-fn labeled(label: impl Into<SharedString>, palette: Palette) -> gpui_kit::Div {
+fn render_labeled(label: impl Into<SharedString>, palette: Palette) -> gpui_kit::Div {
     v_flex().gap_1().child(div().text_sm().text_color(palette.secondary).child(label.into()))
 }
 
 impl Render for McpInstallForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
-        let values = self.values(cx);
-        let missing = missing_inputs(&self.plan, &values).join(", ");
+        let palette = *theme::get_palette(cx);
+        let values = self.build_values(cx);
+        let missing = list_missing_inputs(&self.plan, &values).join(", ");
         let named = !self.name.read(cx).value().trim().is_empty();
         let ready = !self.busy && named && missing.is_empty();
         let scope = self.scope;
@@ -40,9 +40,9 @@ impl Render for McpInstallForm {
             .when(!self.description.is_empty(), |form| {
                 form.child(div().text_sm().text_color(palette.secondary).child(self.description.clone()))
             })
-            .child(labeled("Name", palette).child(Input::new(&self.name).small()))
+            .child(render_labeled("Name", palette).child(Input::new(&self.name).small()))
             .child(
-                labeled("Scope", palette).child(
+                render_labeled("Scope", palette).child(
                     ButtonGroup::new("mcp-scope")
                         .small()
                         .outline()
@@ -75,7 +75,7 @@ impl Render for McpInstallForm {
                     .font_family(cx.theme().mono_font_family.clone())
                     .text_xs()
                     .text_color(palette.secondary)
-                    .child(preview(&self.plan, &values)),
+                    .child(format_preview(&self.plan, &values)),
             )
             .child(div().text_xs().text_color(palette.tertiary).child(scope.destination()))
             .when(!missing.is_empty(), |form| {

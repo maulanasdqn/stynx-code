@@ -9,7 +9,7 @@ const TOKEN_URL: &str = "https://console.anthropic.com/v1/oauth/token";
 
 const REFRESH_MARGIN_MS: u64 = 5 * 60 * 1000;
 
-pub fn now_millis() -> u64 {
+pub fn get_unix_time_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -25,11 +25,11 @@ pub struct OAuthState {
 impl OAuthState {
     pub fn needs_refresh(&self) -> bool {
         self.expires_at_ms > 0
-            && now_millis().saturating_add(REFRESH_MARGIN_MS) >= self.expires_at_ms
+            && get_unix_time_ms().saturating_add(REFRESH_MARGIN_MS) >= self.expires_at_ms
     }
 
     pub fn is_expired(&self) -> bool {
-        self.expires_at_ms > 0 && now_millis() >= self.expires_at_ms
+        self.expires_at_ms > 0 && get_unix_time_ms() >= self.expires_at_ms
     }
 }
 
@@ -68,7 +68,7 @@ fn refresh_blocking(refresh_token: &str) -> AppResult<RefreshedTokens> {
         "client_id": CLIENT_ID,
     });
 
-    let resp = client
+    let response = client
         .post(TOKEN_URL)
         .header("Content-Type", "application/json")
         .header("User-Agent", "claude-cli/2.1.87 (external, cli)")
@@ -76,20 +76,20 @@ fn refresh_blocking(refresh_token: &str) -> AppResult<RefreshedTokens> {
         .send()
         .map_err(|e| AppError::Provider(format!("token refresh request failed: {e}")))?;
 
-    let status = resp.status();
+    let status = response.status();
     if !status.is_success() {
-        let body = resp.text().unwrap_or_default();
+        let body = response.text().unwrap_or_default();
         return Err(AppError::Provider(format!(
             "token refresh rejected ({status}): {body}"
         )));
     }
 
-    let parsed: TokenResponse = resp
+    let parsed: TokenResponse = response
         .json()
         .map_err(|e| AppError::Provider(format!("failed to parse refresh response: {e}")))?;
 
     let expires_in = parsed.expires_in.unwrap_or(3600);
-    let expires_at_ms = now_millis().saturating_add(expires_in.saturating_mul(1000));
+    let expires_at_ms = get_unix_time_ms().saturating_add(expires_in.saturating_mul(1000));
 
     Ok(RefreshedTokens {
         access_token: parsed.access_token,
@@ -131,15 +131,15 @@ pub fn write_credentials_file(path: &Path, document: &Value) -> AppResult<()> {
     Ok(())
 }
 
-pub fn stynx_credentials_path() -> Option<PathBuf> {
+pub fn resolve_stynx_credentials_path() -> Option<PathBuf> {
     let home = std::env::var("HOME")
         .or_else(|_| std::env::var("USERPROFILE"))
         .ok()?;
     Some(PathBuf::from(home).join(".stynx").join(".credentials.json"))
 }
 
-pub fn persist_to_stynx_cache(document: &Value, fresh: &RefreshedTokens) {
-    let Some(path) = stynx_credentials_path() else {
+pub fn save_to_stynx_cache(document: &Value, fresh: &RefreshedTokens) {
+    let Some(path) = resolve_stynx_credentials_path() else {
         return;
     };
     let updated = apply_to_document(document, fresh);
@@ -152,7 +152,7 @@ pub fn persist_to_stynx_cache(document: &Value, fresh: &RefreshedTokens) {
 mod tests {
     use super::*;
 
-    fn state(expires_at_ms: u64) -> OAuthState {
+    fn build_state(expires_at_ms: u64) -> OAuthState {
         OAuthState {
             access_token: "at".to_string(),
             refresh_token: Some("rt".to_string()),
@@ -162,28 +162,28 @@ mod tests {
 
     #[test]
     fn test_unknown_expiry_never_refreshes() {
-        let s = state(0);
+        let s = build_state(0);
         assert!(!s.needs_refresh());
         assert!(!s.is_expired());
     }
 
     #[test]
     fn test_far_future_token_is_fresh() {
-        let s = state(now_millis() + 60 * 60 * 1000);
+        let s = build_state(get_unix_time_ms() + 60 * 60 * 1000);
         assert!(!s.needs_refresh());
         assert!(!s.is_expired());
     }
 
     #[test]
     fn test_token_within_margin_refreshes_but_is_not_expired() {
-        let s = state(now_millis() + 60 * 1000);
+        let s = build_state(get_unix_time_ms() + 60 * 1000);
         assert!(s.needs_refresh());
         assert!(!s.is_expired());
     }
 
     #[test]
     fn test_past_token_is_expired_and_refreshes() {
-        let s = state(now_millis().saturating_sub(1000));
+        let s = build_state(get_unix_time_ms().saturating_sub(1000));
         assert!(s.needs_refresh());
         assert!(s.is_expired());
     }

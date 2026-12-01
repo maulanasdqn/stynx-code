@@ -1,5 +1,5 @@
 use stynx_code_errors::{AppError, AppResult};
-use stynx_code_types::{PermissionLevel, SearchReadInfo, Tool};
+use stynx_code_types::{PermissionLevel, SearchReadFlags, Tool};
 use serde_json::{Value, json};
 use tokio::process::Command;
 
@@ -43,8 +43,8 @@ impl Tool for GrepTool {
     fn is_read_only(&self, _input: &Value) -> bool { true }
     fn is_concurrent_safe(&self, _input: &Value) -> bool { true }
 
-    fn is_search_or_read_command(&self, _input: &Value) -> SearchReadInfo {
-        SearchReadInfo { is_search: true, is_read: false, is_list: false }
+    fn get_search_read_flags(&self, _input: &Value) -> SearchReadFlags {
+        SearchReadFlags { is_search: true, is_read: false, is_list: false }
     }
 
     async fn run(&self, input: Value) -> AppResult<String> {
@@ -62,9 +62,9 @@ impl Tool for GrepTool {
 
         tracing::info!(pattern, search_path, "grepping");
 
-        let output = match try_ripgrep(pattern, search_path, file_glob).await {
+        let output = match run_ripgrep(pattern, search_path, file_glob).await {
             Ok(out) => out,
-            Err(_) => try_grep(pattern, search_path).await?,
+            Err(_) => run_grep(pattern, search_path).await?,
         };
 
         if output.is_empty() {
@@ -81,7 +81,7 @@ impl Tool for GrepTool {
     }
 }
 
-async fn try_ripgrep(
+async fn run_ripgrep(
     pattern: &str,
     path: &str,
     file_glob: Option<&str>,
@@ -107,7 +107,7 @@ async fn try_ripgrep(
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
-async fn try_grep(pattern: &str, path: &str) -> AppResult<String> {
+async fn run_grep(pattern: &str, path: &str) -> AppResult<String> {
     let output = Command::new("grep")
         .arg("-rn")
         .arg(pattern)

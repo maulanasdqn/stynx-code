@@ -3,7 +3,7 @@ use gpui_kit::{Context, Window};
 use crate::application::workspace::fs_ops;
 use crate::runtime;
 
-use super::{IdeEvent, IdeState, TabContent, name_of};
+use super::{IdeEvent, IdeState, TabContent, extract_name};
 
 impl IdeState {
     pub fn save_active(&mut self, cx: &mut Context<Self>) {
@@ -14,13 +14,13 @@ impl IdeState {
 
     pub fn save(&mut self, path: String, cx: &mut Context<Self>) {
         let Some(root) = self.root.clone() else { return };
-        let Some(document) = self.document(&path) else { return };
+        let Some(document) = self.find_document(&path) else { return };
         let content = document.editor.read(cx).value().to_string();
         let expected = document.fingerprint.clone();
         cx.spawn(async move |this, cx| {
             let saved = {
                 let path = path.clone();
-                runtime::blocking(move || fs_ops::save(&root, &path, &content, &expected)).await
+                runtime::run_blocking(move || fs_ops::save(&root, &path, &content, &expected)).await
             };
             this.update(cx, |ide, cx| match saved {
                 Ok(result) if result.conflict => {
@@ -33,8 +33,8 @@ impl IdeState {
                     cx.notify();
                 }
                 Ok(result) => {
-                    ide.mark_saved(&path, result.fingerprint);
-                    ide.set_message(format!("Saved {}", name_of(&path)), cx);
+                    ide.set_tab_saved(&path, result.fingerprint);
+                    ide.set_message(format!("Saved {}", extract_name(&path)), cx);
                     cx.emit(IdeEvent::DocumentSaved { path: path.clone() });
                     ide.refresh_git(cx);
                 }
@@ -45,7 +45,7 @@ impl IdeState {
         .detach();
     }
 
-    fn mark_saved(&mut self, path: &str, fingerprint: String) {
+    fn set_tab_saved(&mut self, path: &str, fingerprint: String) {
         if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.key == path) {
             tab.dirty = false;
             tab.conflict = false;
@@ -56,8 +56,8 @@ impl IdeState {
         }
     }
 
-    pub fn reload_from_disk(&mut self, path: &str, cx: &mut Context<Self>) {
-        let Some(document) = self.document(path) else { return };
+    pub fn refresh_from_disk(&mut self, path: &str, cx: &mut Context<Self>) {
+        let Some(document) = self.find_document(path) else { return };
         let Some(root) = self.root.clone() else { return };
         let known = document.fingerprint.clone();
         let path = path.to_string();
@@ -65,7 +65,7 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let read = {
                 let path = path.clone();
-                runtime::blocking(move || fs_ops::read(&root, &path)).await
+                runtime::run_blocking(move || fs_ops::read(&root, &path)).await
             };
             let _ = window.update(cx, |_, window, cx| {
                 this.update(cx, |ide, cx| ide.apply_disk_read(&path, read, &known, window, cx))
@@ -132,6 +132,6 @@ impl IdeState {
                 document.fingerprint = String::new();
             }
         }
-        self.reload_from_disk(&path, cx);
+        self.refresh_from_disk(&path, cx);
     }
 }

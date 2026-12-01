@@ -5,7 +5,7 @@ use stynx_code_errors::AppResult;
 use stynx_code_types::{PermissionLevel, Tool};
 
 use crate::client::ApiClient;
-use super::{api_err, limit_of, render_hits, required_str, resolve_project, search_props};
+use super::{to_tool_error, get_limit, render_hits, get_required_text, resolve_project, search_props};
 
 pub struct MemorySearchTool {
     pub(super) client: Arc<ApiClient>,
@@ -24,14 +24,14 @@ impl Tool for MemorySearchTool {
     fn permission_level(&self) -> PermissionLevel { PermissionLevel::ReadOnly }
     fn is_read_only(&self, _input: &Value) -> bool { true }
     async fn run(&self, input: Value) -> AppResult<String> {
-        let query = required_str(&input, "query")?;
+        let query = get_required_text(&input, "query")?;
         let project = resolve_project(&input, &self.project);
-        let resp = self
+        let response = self
             .client
-            .search(query, project.as_deref(), limit_of(&input, 8))
+            .search(query, project.as_deref(), get_limit(&input, 8))
             .await
-            .map_err(api_err)?;
-        Ok(render_hits(&resp.hits))
+            .map_err(to_tool_error)?;
+        Ok(render_hits(&response.hits))
     }
 }
 
@@ -52,13 +52,13 @@ impl Tool for KnowledgeSearchTool {
     fn permission_level(&self) -> PermissionLevel { PermissionLevel::ReadOnly }
     fn is_read_only(&self, _input: &Value) -> bool { true }
     async fn run(&self, input: Value) -> AppResult<String> {
-        let query = required_str(&input, "query")?;
+        let query = get_required_text(&input, "query")?;
         let project = resolve_project(&input, &self.project);
-        let resp = self
+        let response = self
             .client
-            .knowledge(query, project.as_deref(), limit_of(&input, 8))
+            .search_knowledge(query, project.as_deref(), get_limit(&input, 8))
             .await
-            .map_err(api_err)?;
-        Ok(render_hits(&resp.hits))
+            .map_err(to_tool_error)?;
+        Ok(render_hits(&response.hits))
     }
 }

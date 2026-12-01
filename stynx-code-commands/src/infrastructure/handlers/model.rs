@@ -1,5 +1,5 @@
 use crate::domain::CommandResult;
 
-pub fn handle_model(name: &str) -> CommandResult {
+pub fn run_model_command(name: &str) -> CommandResult {
     CommandResult::Output(format!("Model set to: {name}"))
 }

@@ -11,7 +11,7 @@ use crate::infrastructure::http_retry::send_with_retry;
 use crate::infrastructure::request_builder::build_request_body;
 use crate::infrastructure::sse_parser::{parse_sse_block, parse_sse_event};
 use super::{
-    AnthropicProvider, CONTEXT_1M_BETA_HEADER, EFFORT_BETA_HEADER, OAUTH_BETA_HEADER,
+    AnthropicProvider, LONG_CONTEXT_BETA_HEADER, EFFORT_BETA_HEADER, OAUTH_BETA_HEADER,
     is_native_1m, split_context_suffix,
 };
 
@@ -57,7 +57,7 @@ impl Provider for AnthropicProvider {
                 }
                 if long_context {
                     beta.push(',');
-                    beta.push_str(CONTEXT_1M_BETA_HEADER);
+                    beta.push_str(LONG_CONTEXT_BETA_HEADER);
                 }
 
                 self.client
@@ -92,7 +92,7 @@ impl Provider for AnthropicProvider {
                 }
                 if long_context {
                     beta.push(',');
-                    beta.push_str(CONTEXT_1M_BETA_HEADER);
+                    beta.push_str(LONG_CONTEXT_BETA_HEADER);
                 }
                 rb = rb.header("anthropic-beta", beta);
                 rb

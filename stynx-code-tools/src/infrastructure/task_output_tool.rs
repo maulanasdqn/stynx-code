@@ -4,15 +4,15 @@ use stynx_code_errors::{AppError, AppResult};
 use stynx_code_types::{PermissionLevel, Tool};
 use serde_json::{Value, json};
 
-use super::task_manager::TaskManager;
+use super::task_store::TaskStore;
 
 pub struct TaskOutputTool {
-    manager: Arc<dyn TaskManager>,
+    store: Arc<dyn TaskStore>,
 }
 
 impl TaskOutputTool {
-    pub fn new(manager: Arc<dyn TaskManager>) -> Self {
-        Self { manager }
+    pub fn new(store: Arc<dyn TaskStore>) -> Self {
+        Self { store }
     }
 }
 
@@ -52,7 +52,7 @@ impl Tool for TaskOutputTool {
             .and_then(|v| v.as_str())
             .ok_or_else(|| AppError::Tool("missing 'task_id' field".into()))?;
 
-        let output = self.manager.output(task_id).await?;
+        let output = self.store.get_output(task_id).await?;
 
         if output.is_empty() {
             Ok("No output available.".into())

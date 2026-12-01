@@ -1,11 +1,11 @@
-pub fn now_ms() -> i64 {
+pub fn get_unix_time_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
 }
 
-pub fn machine() -> String {
+pub fn detect_machine_name() -> String {
     std::env::var("HOSTNAME")
         .or_else(|_| std::env::var("COMPUTERNAME"))
         .ok()
@@ -21,14 +21,14 @@ pub fn machine() -> String {
         .unwrap_or_else(|| "unknown".to_string())
 }
 
-pub fn fmt_date(ts: i64) -> String {
+pub fn format_date(ts: i64) -> String {
     let secs = if ts > 1_000_000_000_000 { ts / 1000 } else { ts };
     let days = secs.div_euclid(86_400);
-    let (y, m, d) = civil_from_days(days);
+    let (y, m, d) = to_civil_date(days);
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
+fn to_civil_date(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
     let doe = z - era * 146_097;
@@ -52,12 +52,12 @@ pub fn truncate(s: &str, max: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{fmt_date, truncate};
+    use super::{format_date, truncate};
 
     #[test]
     fn test_fmt_date_accepts_seconds_and_millis() {
-        assert_eq!(fmt_date(1_700_000_000), "2023-11-14");
-        assert_eq!(fmt_date(1_700_000_000_000), "2023-11-14");
+        assert_eq!(format_date(1_700_000_000), "2023-11-14");
+        assert_eq!(format_date(1_700_000_000_000), "2023-11-14");
     }
 
     #[test]

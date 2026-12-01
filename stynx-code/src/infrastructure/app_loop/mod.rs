@@ -93,7 +93,7 @@ pub async fn run_loop(
     };
     tui.state.model_name = model_id.clone();
     tui.state.context_window = provider.context_window();
-    tui.state.git_branch = super::terminal::git_branch();
+    tui.state.git_branch = super::terminal::load_git_branch();
     tui.state.cwd = cwd.clone();
     tui.state.restore_conversation(&conversation);
     refresh_sidebar_sessions(&session_repo, &mut tui).await;
@@ -192,6 +192,6 @@ impl AppLoop {
         save_session(&self.session_repo, &self.conversation).await;
         let sid = self.session_repo.current().await.ok().flatten();
         stynx_code_truncus::capture(sid.as_deref(), &self.cwd, &self.conversation, true).await;
-        stynx_code_tui::persistence::save(&stynx_code_tui::persistence::snapshot(&self.tui.state));
+        stynx_code_tui::persistence::save(&stynx_code_tui::persistence::build_snapshot(&self.tui.state));
     }
 }

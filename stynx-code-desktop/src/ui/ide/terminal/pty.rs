@@ -5,22 +5,22 @@ use std::rc::Rc;
 use futures::channel::mpsc::{self, UnboundedReceiver};
 
 use super::view::GridSize;
-use crate::application::terminal::manager::TerminalManager;
+use crate::application::terminal::manager::TerminalRegistry;
 
 pub struct Pty {
-    manager: Rc<RefCell<TerminalManager>>,
+    registry: Rc<RefCell<TerminalRegistry>>,
     id: u32,
 }
 
 impl Pty {
     pub fn spawn(
-        manager: &Rc<RefCell<TerminalManager>>,
+        registry: &Rc<RefCell<TerminalRegistry>>,
         cwd: &Path,
         size: GridSize,
     ) -> Result<(Self, UnboundedReceiver<Vec<u8>>), String> {
         let (output, receiver) = mpsc::unbounded();
         let exit = output.clone();
-        let id = manager.borrow_mut().open(
+        let id = registry.borrow_mut().open(
             None,
             cwd,
             size.columns_u16(),
@@ -30,7 +30,7 @@ impl Pty {
             },
             move || exit.close_channel(),
         )?;
-        Ok((Self { manager: manager.clone(), id }, receiver))
+        Ok((Self { registry: registry.clone(), id }, receiver))
     }
 
     pub fn id(&self) -> u32 {
@@ -38,10 +38,10 @@ impl Pty {
     }
 
     pub fn write(&self, bytes: &[u8]) {
-        let _ = self.manager.borrow().write(self.id, bytes);
+        let _ = self.registry.borrow().write(self.id, bytes);
     }
 
     pub fn resize(&self, size: GridSize) {
-        let _ = self.manager.borrow().resize(self.id, size.columns_u16(), size.lines_u16());
+        let _ = self.registry.borrow().resize(self.id, size.columns_u16(), size.lines_u16());
     }
 }

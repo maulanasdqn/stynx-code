@@ -6,7 +6,7 @@ pub mod delegate_bar;
 pub mod diff_panel;
 pub mod dialog_select;
 pub mod footer;
-pub mod info_dialog;
+pub mod details_dialog;
 pub mod input_box;
 pub mod input_dialog;
 pub mod input_wrap;
@@ -30,7 +30,7 @@ pub mod tool_progress;
 
 pub use dialog_select::DialogSelect;
 pub use footer::Footer;
-pub use info_dialog::InfoDialog;
+pub use details_dialog::DetailsDialog;
 pub use input_box::InputBox;
 pub use input_dialog::InputDialog;
 pub use message_list::MessageList;

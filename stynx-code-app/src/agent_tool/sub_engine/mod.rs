@@ -35,7 +35,7 @@ struct Activity {
 
 pub(super) type ActionReporter = Arc<dyn Fn(String) + Send + Sync>;
 
-fn sub_agent_timeout() -> std::time::Duration {
+fn resolve_timeout() -> std::time::Duration {
     let secs = std::env::var("STYNX_SUBAGENT_TIMEOUT_SECS")
         .or_else(|_| std::env::var("INTERN_TIMEOUT_SECS"))
         .ok()
@@ -52,7 +52,7 @@ impl SubEngine {
         task: &str,
         reporter: Option<ActionReporter>,
     ) -> AppResult<String> {
-        let dur = sub_agent_timeout();
+        let dur = resolve_timeout();
         match tokio::time::timeout(dur, self.run(label, system, task, reporter)).await {
             Ok(r) => r,
             Err(_) => {
@@ -73,7 +73,7 @@ impl SubEngine {
         task: &str,
         reporter: Option<ActionReporter>,
     ) -> AppResult<String> {
-        let sub_registry = Arc::new(self.registry.clone_excluding(&["agent", "explore"]));
+        let sub_registry = Arc::new(self.registry.copy_without(&["agent", "explore"]));
         let engine = QueryEngine::new(
             self.provider.clone(),
             sub_registry,
@@ -98,7 +98,7 @@ impl SubEngine {
             error_count: 0,
         }));
         let act_ref = activity.clone();
-        let label_for_cb = label.to_string();
+        let callback_label = label.to_string();
         engine
             .run(conv, move |event| {
                 let mut a = act_ref.lock().unwrap();
@@ -106,7 +106,7 @@ impl SubEngine {
                     EngineEvent::TextDelta(text) => a.text.push_str(&text),
                     EngineEvent::ToolStart { name, .. } => {
                         sub_agent_sink::send(EngineEvent::SubAgentProgress {
-                            label: label_for_cb.clone(),
+                            label: callback_label.clone(),
                             summary: format!("{name}…"),
                         });
                         if let Some(r) = &reporter {
@@ -128,7 +128,7 @@ impl SubEngine {
                             .unwrap_or_default();
                         let summary = summarize_action(&name, &input, &output, is_error);
                         sub_agent_sink::send(EngineEvent::SubAgentProgress {
-                            label: label_for_cb.clone(),
+                            label: callback_label.clone(),
                             summary: summary.clone(),
                         });
                         if let Some(r) = &reporter {

@@ -5,7 +5,7 @@ use tokio::process::Command;
 
 use super::catalog::{ServerSpec, install_dir};
 
-pub async fn npm<F>(spec: &ServerSpec, uninstall: bool, path_var: Option<&str>, on_line: F) -> Result<(), String>
+pub async fn run_npm<F>(spec: &ServerSpec, uninstall: bool, path_var: Option<&str>, on_line: F) -> Result<(), String>
 where
     F: Fn(String) + Send + Sync + Clone + 'static,
 {

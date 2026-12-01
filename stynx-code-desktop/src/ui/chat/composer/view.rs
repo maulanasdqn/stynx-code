@@ -14,7 +14,7 @@ use super::Composer;
 
 impl Composer {
     fn render_mentions(&self, suggestions: &[String], cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let mono = cx.theme().mono_font_family.clone();
         let selected = self.mention_index.min(suggestions.len().saturating_sub(1));
         v_flex()
@@ -44,7 +44,7 @@ impl Composer {
         if attachments.is_empty() {
             return None;
         }
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         Some(h_flex().gap_2().px_3().pt_3().children(attachments.into_iter().map(|attachment| {
             let chat = self.chat.clone();
             let id = attachment.id;
@@ -71,14 +71,14 @@ impl Composer {
 
 impl Render for Composer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let chat = self.chat.read(cx);
         let streaming = chat.is_streaming();
         let has_attachments = !chat.attachments().is_empty();
         let has_text = !self.input.read(cx).value().trim().is_empty();
         let can_send = !streaming && (has_text || has_attachments);
-        let suggestions = self.suggestions(cx);
-        let above = self.active_hooks(cx).cloned().map(|hooks| (hooks.above)(window, cx));
+        let suggestions = self.list_suggestions(cx);
+        let above = self.find_active_hooks(cx).cloned().map(|hooks| (hooks.above)(window, cx));
 
         let send = if streaming {
             let chat = self.chat.clone();

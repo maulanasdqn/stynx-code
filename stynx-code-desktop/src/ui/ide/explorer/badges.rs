@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
 use crate::domain::ide_git::GitStatus;
-use crate::state::ide::parent_of;
+use crate::state::ide::extract_parent;
 use crate::ui::theme::Palette;
 
-pub(super) fn git_badges(status: &GitStatus) -> HashMap<String, char> {
-    fn priority(badge: char) -> u8 {
+pub(super) fn compute_git_badges(status: &GitStatus) -> HashMap<String, char> {
+    fn get_priority(badge: char) -> u8 {
         match badge {
             'U' => 4,
             'D' => 3,
@@ -20,19 +20,19 @@ pub(super) fn git_badges(status: &GitStatus) -> HashMap<String, char> {
         let Some(path) = entry.path.strip_prefix(prefix.as_str()) else { continue };
         let badge = entry.status.chars().next().unwrap_or('M');
         let current = badges.get(path).copied();
-        if current.is_none_or(|current| priority(badge) > priority(current)) {
+        if current.is_none_or(|current| get_priority(badge) > get_priority(current)) {
             badges.insert(path.to_string(), badge);
         }
-        let mut dir = parent_of(path);
+        let mut dir = extract_parent(path);
         while !dir.is_empty() {
             badges.entry(dir.to_string()).or_insert('•');
-            dir = parent_of(dir);
+            dir = extract_parent(dir);
         }
     }
     badges
 }
 
-pub(super) fn badge_color(badge: char, palette: Palette) -> gpui_kit::Hsla {
+pub(super) fn get_badge_color(badge: char, palette: Palette) -> gpui_kit::Hsla {
     match badge {
         '?' | 'A' => palette.green,
         'D' | 'U' => palette.red,
@@ -58,7 +58,7 @@ mod tests {
             conflicted: vec![GitEntry { path: "app/src/main.rs".into(), orig_path: None, status: "U".into() }],
             ..GitStatus::default()
         };
-        let badges = git_badges(&status);
+        let badges = compute_git_badges(&status);
         assert_eq!(badges.get("src/main.rs"), Some(&'U'));
         assert_eq!(badges.get("src"), Some(&'•'));
         assert!(!badges.contains_key("other/x.rs"));

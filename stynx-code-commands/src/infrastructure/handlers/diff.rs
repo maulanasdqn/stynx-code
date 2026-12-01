@@ -1,6 +1,6 @@
 use crate::domain::CommandResult;
 
-pub async fn handle_diff() -> CommandResult {
+pub async fn run_diff_command() -> CommandResult {
     let mut output = String::new();
 
     match tokio::process::Command::new("git")

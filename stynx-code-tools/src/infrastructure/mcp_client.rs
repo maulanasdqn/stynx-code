@@ -41,12 +41,12 @@ impl McpClient {
         );
 
         let mut client = Self { _process: process, stdin, stdout, next_id: AtomicU64::new(1) };
-        client.initialize().await?;
+        client.connect().await?;
         Ok(client)
     }
 
-    async fn write_msg(&mut self, msg: &Value) -> AppResult<()> {
-        let line = format!("{}\n", serde_json::to_string(msg)?);
+    async fn write_message(&mut self, message: &Value) -> AppResult<()> {
+        let line = format!("{}\n", serde_json::to_string(message)?);
         self.stdin.write_all(line.as_bytes()).await
             .map_err(|e| AppError::Tool(format!("MCP write: {e}")))?;
         self.stdin.flush().await
@@ -54,7 +54,7 @@ impl McpClient {
         Ok(())
     }
 
-    async fn read_msg(&mut self) -> AppResult<Value> {
+    async fn read_message(&mut self) -> AppResult<Value> {
         let mut line = String::new();
         let timeout = std::time::Duration::from_secs(30);
         let read = tokio::time::timeout(timeout, self.stdout.read_line(&mut line))
@@ -68,22 +68,22 @@ impl McpClient {
             .map_err(|e| AppError::Tool(format!("MCP parse: {e}")))
     }
 
-    async fn request(&mut self, method: &str, params: Option<Value>) -> AppResult<Value> {
+    async fn send_request(&mut self, method: &str, params: Option<Value>) -> AppResult<Value> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let mut req = json!({"jsonrpc": "2.0", "id": id, "method": method});
+        let mut request = json!({"jsonrpc": "2.0", "id": id, "method": method});
         if let Some(p) = params {
-            req["params"] = p;
+            request["params"] = p;
         }
-        self.write_msg(&req).await?;
-        let resp = self.read_msg().await?;
-        if let Some(err) = resp.get("error") {
+        self.write_message(&request).await?;
+        let response = self.read_message().await?;
+        if let Some(err) = response.get("error") {
             return Err(AppError::Tool(format!("MCP error: {err}")));
         }
-        Ok(resp["result"].clone())
+        Ok(response["result"].clone())
     }
 
-    async fn initialize(&mut self) -> AppResult<()> {
-        self.request(
+    async fn connect(&mut self) -> AppResult<()> {
+        self.send_request(
             "initialize",
             Some(json!({
                 "protocolVersion": "2024-11-05",
@@ -91,17 +91,17 @@ impl McpClient {
                 "clientInfo": {"name": "stynx-code", "version": "0.4.0"}
             })),
         ).await?;
-        self.write_msg(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).await?;
+        self.write_message(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).await?;
         Ok(())
     }
 
     pub async fn list_tools(&mut self) -> AppResult<Vec<(String, String, Value)>> {
-        let result = self.request("tools/list", None).await?;
-        let arr = result["tools"]
+        let result = self.send_request("tools/list", None).await?;
+        let tools = result["tools"]
             .as_array()
             .ok_or_else(|| AppError::Tool("tools/list: no tools array".into()))?;
         let mut out = Vec::new();
-        for t in arr {
+        for t in tools {
             let name = t["name"].as_str().unwrap_or("").to_string();
             let desc = t["description"].as_str().unwrap_or("").to_string();
             let schema = t.get("inputSchema")
@@ -114,9 +114,9 @@ impl McpClient {
         Ok(out)
     }
 
-    pub async fn call_tool(&mut self, name: &str, args: Value) -> AppResult<String> {
+    pub async fn run_tool(&mut self, name: &str, args: Value) -> AppResult<String> {
         let result = self
-            .request("tools/call", Some(json!({"name": name, "arguments": args})))
+            .send_request("tools/call", Some(json!({"name": name, "arguments": args})))
             .await?;
         if let Some(content) = result["content"].as_array() {
             let parts: Vec<&str> = content

@@ -13,13 +13,13 @@ pub struct Prefs {
     pub code_mode: bool,
 }
 
-fn path() -> Option<PathBuf> {
+fn find_prefs_path() -> Option<PathBuf> {
     std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".stynx").join("desktop.json"))
 }
 
 impl Prefs {
     pub fn load() -> Self {
-        let Some(path) = path() else { return Self::default() };
+        let Some(path) = find_prefs_path() else { return Self::default() };
         let mut prefs: Prefs = std::fs::read_to_string(path)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -29,7 +29,7 @@ impl Prefs {
     }
 
     pub fn save(&self) {
-        let Some(path) = path() else { return };
+        let Some(path) = find_prefs_path() else { return };
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -38,7 +38,7 @@ impl Prefs {
         }
     }
 
-    pub fn remember_workspace(&mut self, path: &str) {
+    pub fn add_recent_workspace(&mut self, path: &str) {
         if path.is_empty() || path == "/" {
             return;
         }
@@ -48,7 +48,7 @@ impl Prefs {
         self.save();
     }
 
-    pub fn forget_workspace(&mut self, path: &str) {
+    pub fn remove_recent_workspace(&mut self, path: &str) {
         self.recent_workspaces.retain(|existing| existing != path);
         self.save();
     }

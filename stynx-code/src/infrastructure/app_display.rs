@@ -2,14 +2,14 @@ use stynx_code_types::{ContentBlock, Message, Role};
 
 use super::terminal::{BOLD, CYAN, DIM, RESET};
 
-pub fn print_session_history(messages: &[Message]) {
+pub fn show_session_history(messages: &[Message]) {
     let mut pairs: Vec<(&Message, Option<&Message>)> = Vec::new();
     let mut i = 0;
     while i < messages.len() {
-        let msg = &messages[i];
-        if matches!(msg.role, Role::User) {
+        let message = &messages[i];
+        if matches!(message.role, Role::User) {
             let next = messages.get(i + 1).filter(|m| matches!(m.role, Role::Assistant));
-            pairs.push((msg, next));
+            pairs.push((message, next));
             i += if next.is_some() { 2 } else { 1 };
         } else { i += 1; }
     }

@@ -22,7 +22,7 @@ pub(super) fn flatten_symbols(response: Option<DocumentSymbolResponse>) -> Vec<S
         for symbol in symbols {
             out.push(SymbolEntry {
                 name: symbol.name.clone(),
-                detail: kind_label(symbol.kind).to_string(),
+                detail: format_kind(symbol.kind).to_string(),
                 depth,
                 line: symbol.selection_range.start.line + 1,
                 column: symbol.selection_range.start.character + 1,
@@ -36,7 +36,7 @@ pub(super) fn flatten_symbols(response: Option<DocumentSymbolResponse>) -> Vec<S
     match response {
         Some(DocumentSymbolResponse::Nested(symbols)) => walk(&symbols, 0, &mut out),
         Some(DocumentSymbolResponse::Flat(symbols)) => out.extend(symbols.into_iter().map(|symbol| SymbolEntry {
-            detail: kind_label(symbol.kind).to_string(),
+            detail: format_kind(symbol.kind).to_string(),
             name: symbol.name,
             depth: 0,
             line: symbol.location.range.start.line + 1,
@@ -47,7 +47,7 @@ pub(super) fn flatten_symbols(response: Option<DocumentSymbolResponse>) -> Vec<S
     out
 }
 
-fn kind_label(kind: SymbolKind) -> &'static str {
+fn format_kind(kind: SymbolKind) -> &'static str {
     match kind {
         SymbolKind::FUNCTION | SymbolKind::METHOD => "function",
         SymbolKind::CLASS | SymbolKind::STRUCT => "type",
@@ -67,7 +67,7 @@ pub(super) fn show_symbols(ide: Entity<IdeState>, path: String, symbols: Vec<Sym
         return;
     }
     window.open_dialog(cx, move |dialog, _, cx| {
-        let palette = *crate::ui::theme::palette(cx);
+        let palette = *crate::ui::theme::get_palette(cx);
         let rows = symbols.iter().enumerate().map(|(index, symbol)| {
             let ide = ide.clone();
             let path = path.clone();

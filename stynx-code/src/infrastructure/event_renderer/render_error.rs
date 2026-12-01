@@ -1,10 +1,10 @@
 use std::io::{self, Write};
 
 use super::super::terminal::{BOLD, RED, RESET};
-use super::super::terminal::term_width;
+use super::super::terminal::detect_terminal_width;
 
 pub fn render_error_box(msg: &str) {
-    let w = term_width().saturating_sub(4).max(24);
+    let w = detect_terminal_width().saturating_sub(4).max(24);
     let inner = w.saturating_sub(2);
 
     let top_label = "─ Error ";

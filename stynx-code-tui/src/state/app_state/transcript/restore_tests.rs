@@ -9,8 +9,8 @@ fn test_restored_session_keeps_tool_rows_in_one_turn() {
     let conversation = Conversation {
         system: None,
         messages: vec![
-            Message::user("fix it"),
-            Message::assistant(vec![
+            Message::new_user("fix it"),
+            Message::new_assistant(vec![
                 ContentBlock::Text { text: "Looking.".into() },
                 ContentBlock::ToolUse {
                     id: "t1".into(),
@@ -30,7 +30,7 @@ fn test_restored_session_keeps_tool_rows_in_one_turn() {
                     ContentBlock::ToolResult { tool_use_id: "t2".into(), content: "not found".into(), is_error: Some(true) },
                 ],
             },
-            Message::assistant(vec![ContentBlock::Text { text: "Done.".into() }]),
+            Message::new_assistant(vec![ContentBlock::Text { text: "Done.".into() }]),
         ],
     };
 
@@ -56,8 +56,8 @@ fn test_a_tool_without_a_saved_result_is_not_left_running() {
     let conversation = Conversation {
         system: None,
         messages: vec![
-            Message::user("run it"),
-            Message::assistant(vec![ContentBlock::ToolUse {
+            Message::new_user("run it"),
+            Message::new_assistant(vec![ContentBlock::ToolUse {
                 id: "t1".into(),
                 name: "bash".into(),
                 input: serde_json::json!({ "command": "sleep 100" }),

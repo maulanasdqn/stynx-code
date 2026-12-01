@@ -11,7 +11,7 @@ pub(super) mod mcp_config;
 pub(super) mod mcp_tool;
 mod plan_mode_tool;
 mod read_tool;
-pub mod task_manager;
+pub mod task_store;
 mod task_create_tool;
 mod task_get_tool;
 mod task_list_tool;

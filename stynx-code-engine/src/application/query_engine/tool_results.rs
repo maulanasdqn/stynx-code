@@ -67,7 +67,7 @@ where
         let block = ContentBlock::ToolResult { tool_use_id: id.clone(), content: output, is_error: None };
         let is_plan_exit = name == "exit_plan_mode";
         if is_plan_exit {
-            PermissionMode::Normal.store(&self.engine.mode);
+            PermissionMode::Normal.apply_to(&self.engine.mode);
             (self.on_event)(EngineEvent::ModeChanged { mode: PermissionMode::Normal });
         }
         (block, is_plan_exit)

@@ -39,12 +39,12 @@ fn scroll_down(state: &mut AppState, n: usize) {
     }
 }
 
-pub struct EventHandler;
+pub struct EventRouter;
 
-impl EventHandler {
+impl EventRouter {
     pub fn new() -> Self { Self }
 
-    pub fn handle(event: Event, state: &mut AppState) -> UiAction {
+    pub fn apply_event(event: Event, state: &mut AppState) -> UiAction {
         match event {
             Event::Mouse(m) => {
                 match m.kind {
@@ -74,17 +74,17 @@ impl EventHandler {
             }
             Event::Key(key) => {
                 if key.kind != KeyEventKind::Press { return UiAction::None; }
-                if state.modal.active.is_some() { return Self::modal_key(key, state); }
+                if state.modal.active.is_some() { return Self::apply_modal_key(key, state); }
                 if state.diff_panel.focused && !key.modifiers.contains(KeyModifiers::CONTROL) {
-                    return Self::diff_panel_key(key, state);
+                    return Self::apply_diff_panel_key(key, state);
                 }
-                Self::input_key(key, state)
+                Self::apply_input_key(key, state)
             }
             _ => UiAction::None,
         }
     }
 
-    fn diff_panel_key(key: KeyEvent, state: &mut AppState) -> UiAction {
+    fn apply_diff_panel_key(key: KeyEvent, state: &mut AppState) -> UiAction {
         let panel = &mut state.diff_panel;
         match key.code {
             KeyCode::Esc | KeyCode::Char('h') | KeyCode::Left => panel.focused = false,
@@ -100,6 +100,6 @@ impl EventHandler {
     }
 }
 
-impl Default for EventHandler {
+impl Default for EventRouter {
     fn default() -> Self { Self }
 }

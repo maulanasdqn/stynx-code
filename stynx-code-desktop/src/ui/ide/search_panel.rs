@@ -14,7 +14,7 @@ use gpui_kit::{
 
 use crate::application::workspace::search::{self, SearchResult};
 use crate::runtime;
-use crate::state::ide::{IdeState, name_of};
+use crate::state::ide::{IdeState, extract_name};
 use crate::ui::theme;
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
@@ -72,7 +72,7 @@ impl SearchPanel {
         cx.notify();
         self._search = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(DEBOUNCE).await;
-            let found = runtime::blocking(move || search::search(&root, &query, case_sensitive, regex)).await;
+            let found = runtime::run_blocking(move || search::search(&root, &query, case_sensitive, regex)).await;
             this.update(cx, |panel, cx| {
                 panel.busy = false;
                 match found {
@@ -94,7 +94,7 @@ impl SearchPanel {
 
 impl Render for SearchPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::palette(cx);
+        let palette = *theme::get_palette(cx);
         let mono = cx.theme().mono_font_family.clone();
         let files = self.result.as_ref().map(|result| result.files.clone()).unwrap_or_default();
         let truncated = self.result.as_ref().is_some_and(|result| result.truncated);
@@ -155,7 +155,7 @@ impl Render for SearchPanel {
                         .px_3()
                         .py_1()
                         .child(Icon::new(IconName::File).xsmall().text_color(palette.secondary))
-                        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(name_of(&path).to_string()))
+                        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(extract_name(&path).to_string()))
                         .child(div().flex_1().min_w_0().truncate().text_xs().text_color(palette.tertiary).child(path.clone()))
                         .child(div().text_xs().text_color(palette.secondary).child(file.matches.len().to_string())),
                 )

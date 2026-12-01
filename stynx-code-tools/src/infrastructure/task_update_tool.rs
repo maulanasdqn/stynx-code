@@ -4,15 +4,15 @@ use stynx_code_errors::{AppError, AppResult};
 use stynx_code_types::{PermissionLevel, Tool};
 use serde_json::{Value, json};
 
-use super::task_manager::TaskManager;
+use super::task_store::TaskStore;
 
 pub struct TaskUpdateTool {
-    manager: Arc<dyn TaskManager>,
+    store: Arc<dyn TaskStore>,
 }
 
 impl TaskUpdateTool {
-    pub fn new(manager: Arc<dyn TaskManager>) -> Self {
-        Self { manager }
+    pub fn new(store: Arc<dyn TaskStore>) -> Self {
+        Self { store }
     }
 }
 
@@ -80,7 +80,7 @@ impl Tool for TaskUpdateTool {
             updates.insert("owner".into(), v.clone());
         }
 
-        let task = self.manager.update(task_id, Value::Object(updates)).await?;
+        let task = self.store.update(task_id, Value::Object(updates)).await?;
 
         serde_json::to_string_pretty(&task)
             .map_err(|e| AppError::Tool(format!("failed to serialize task: {e}")))

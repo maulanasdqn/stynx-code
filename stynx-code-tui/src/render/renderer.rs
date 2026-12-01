@@ -7,18 +7,18 @@ use crate::state::{AppState, ModalKind};
 use crate::theme;
 use crate::widgets::delegate_bar::DelegateBar;
 use crate::widgets::diff_panel::DiffPanel;
-use crate::widgets::context_panel::panel_lines;
-use crate::widgets::{ContextPanel, DialogSelect, InfoDialog, InputBox, InputDialog, MessageList, PermissionDialog, SlashPopover, StatusLine, SummaryBar, ThinkingPanel, ToastStack};
+use crate::widgets::context_panel::render_panel_lines;
+use crate::widgets::{ContextPanel, DialogSelect, DetailsDialog, InputBox, InputDialog, MessageList, PermissionDialog, SlashPopover, StatusLine, SummaryBar, ThinkingPanel, ToastStack};
 
 pub struct Renderer;
 
 impl Renderer {
     pub fn new() -> Self { Self }
 
-    pub fn draw(frame: &mut Frame, state: &mut AppState) {
+    pub fn render(frame: &mut Frame, state: &mut AppState) {
         let full = frame.area();
         frame.render_widget(
-            Block::default().style(Style::default().bg(theme::BACKGROUND())),
+            Block::default().style(Style::default().bg(theme::get_background())),
             full,
         );
 
@@ -32,19 +32,19 @@ impl Renderer {
             0
         };
 
-        let delegate_lines = DelegateBar::total_lines(&state.sub_agents);
+        let delegate_lines = DelegateBar::count_lines(&state.sub_agents);
         let has_summary = state.last_summary.is_some();
         let summary_items: Option<Vec<(String, bool)>> = state.last_summary.clone();
         let layout = MainLayout::split(
             full,
-            crate::widgets::input_wrap::visual_line_count(
+            crate::widgets::input_wrap::count_visual_lines(
                 &state.input.buffer,
-                MainLayout::input_text_width(full),
+                MainLayout::compute_input_text_width(full),
             ),
             thinking_lines,
             delegate_lines,
             has_summary,
-            panel_lines(state, usize::from(MainLayout::TOOL_HISTORY_WIDTH)).len(),
+            render_panel_lines(state, usize::from(MainLayout::TOOL_HISTORY_WIDTH)).len(),
         );
 
         if let Some(area) = layout.diff {
@@ -115,8 +115,8 @@ impl Renderer {
                     full,
                 );
             }
-            Some(ModalKind::Info { title, rows }) => {
-                frame.render_widget(InfoDialog::new(title, rows), full);
+            Some(ModalKind::Details { title, rows }) => {
+                frame.render_widget(DetailsDialog::new(title, rows), full);
             }
             Some(ModalKind::Input { title, prompt, buffer, .. }) => {
                 frame.render_widget(InputDialog::new(title, prompt, buffer), full);

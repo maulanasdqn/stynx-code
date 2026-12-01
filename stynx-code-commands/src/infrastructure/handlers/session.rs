@@ -4,8 +4,8 @@ const BOLD: &str = "\x1b[1m";
 const DIM: &str = "\x1b[2m";
 const RESET: &str = "\x1b[0m";
 
-pub async fn handle_session(arg: &str) -> CommandResult {
-    let session_dir = session_directory();
+pub async fn run_session_command(arg: &str) -> CommandResult {
+    let session_dir = resolve_session_dir();
 
     if arg.is_empty() {
 
@@ -55,8 +55,8 @@ pub async fn handle_session(arg: &str) -> CommandResult {
     }
 }
 
-fn session_directory() -> std::path::PathBuf {
-    stynx_code_config::home_dir()
+fn resolve_session_dir() -> std::path::PathBuf {
+    stynx_code_config::resolve_home_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
         .join(".stynx-code")
         .join("sessions")

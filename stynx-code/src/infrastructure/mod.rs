@@ -12,7 +12,7 @@ pub mod conductor;
 pub mod conductor_tools;
 pub mod event_renderer;
 pub mod intern_bench;
-pub mod intern_manager;
+pub mod intern_registry;
 pub mod intern_tools;
 pub mod interns;
 pub mod main_provider_picker;

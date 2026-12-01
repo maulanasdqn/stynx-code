@@ -18,7 +18,7 @@ pub(crate) const MAX_TOKENS: u32 = 4096;
 
 pub(crate) const OAUTH_BETA_HEADER: &str = "oauth-2025-04-20,interleaved-thinking-2025-05-14,claude-code-20250219,prompt-caching-2024-07-31";
 pub(crate) const EFFORT_BETA_HEADER: &str = "effort-2025-11-24";
-pub(crate) const CONTEXT_1M_BETA_HEADER: &str = "context-1m-2025-08-07";
+pub(crate) const LONG_CONTEXT_BETA_HEADER: &str = "context-1m-2025-08-07";
 const CONTEXT_1M_SUFFIX: &str = "[1m]";
 
 pub(crate) fn split_context_suffix(model: &str) -> (&str, bool) {

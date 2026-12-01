@@ -5,14 +5,14 @@ use stynx_code_errors::{AppError, AppResult};
 use stynx_code_types::{PermissionChecker, PermissionDecision};
 use serde_json::Value;
 
-use crate::application::{format_permission_prompt, permission_title};
+use crate::application::{format_permission_prompt, format_permission_title};
 use crate::infrastructure::prompt_bridge::{OptionalBridge, PromptChoice, SharedBridge};
 
 mod terminal_menu;
 
-use terminal_menu::{SelectResult, prompt_select};
+use terminal_menu::{SelectResult, ask_in_terminal};
 
-fn input_signature(tool_name: &str, input: &Value) -> String {
+fn build_input_signature(tool_name: &str, input: &Value) -> String {
     match tool_name {
         "bash" => {
             let cmd = input.get("command").and_then(|v| v.as_str()).unwrap_or("");
@@ -27,7 +27,7 @@ fn input_signature(tool_name: &str, input: &Value) -> String {
     }
 }
 
-fn signature_label(tool_name: &str, input: &Value) -> String {
+fn format_signature_label(tool_name: &str, input: &Value) -> String {
     match tool_name {
         "bash" => {
             let cmd = input.get("command").and_then(|v| v.as_str()).unwrap_or("");
@@ -91,15 +91,15 @@ impl Default for InteractivePermissionChecker {
 
 #[async_trait::async_trait]
 impl PermissionChecker for InteractivePermissionChecker {
-    async fn check(&self, tool_name: &str, input: &Value) -> AppResult<PermissionDecision> {
-        let sig = input_signature(tool_name, input);
+    async fn validate(&self, tool_name: &str, input: &Value) -> AppResult<PermissionDecision> {
+        let sig = build_input_signature(tool_name, input);
         if self.session_allowed.lock().unwrap().contains(&sig) {
             return Ok(PermissionDecision::Allow);
         }
 
         let detail = format_permission_prompt(tool_name, input);
-        let title = permission_title(tool_name);
-        let allow_scope = signature_label(tool_name, input);
+        let title = format_permission_title(tool_name);
+        let allow_scope = format_signature_label(tool_name, input);
         let tool_name = tool_name.to_string();
         let session_sig = sig;
         let session_sig_blocking = session_sig.clone();
@@ -108,7 +108,7 @@ impl PermissionChecker for InteractivePermissionChecker {
         if let Some(bridge) = self.bridge.get() {
             let _guard = self.prompt_lock.lock().await;
             let scoped_detail = format!("{detail}\n\n(\"don't ask again\" only covers {allow_scope})");
-            let choice = bridge.request(title, scoped_detail).await;
+            let choice = bridge.ask(title, scoped_detail).await;
             return Ok(match choice {
                 Some(PromptChoice::AllowOnce) => PermissionDecision::Allow,
                 Some(PromptChoice::AllowAlways) => {
@@ -130,7 +130,7 @@ impl PermissionChecker for InteractivePermissionChecker {
         let decision = tokio::task::spawn_blocking(move || -> AppResult<SelectResult> {
             paused.store(true, Ordering::Relaxed);
             std::thread::sleep(std::time::Duration::from_millis(80));
-            let result = prompt_select(&title, &detail, &tool_name, &allow_scope_for_prompt);
+            let result = ask_in_terminal(&title, &detail, &tool_name, &allow_scope_for_prompt);
             paused.store(false, Ordering::Relaxed);
             std::thread::sleep(std::time::Duration::from_millis(50));
             result

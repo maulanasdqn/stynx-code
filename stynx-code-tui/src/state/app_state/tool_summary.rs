@@ -1,4 +1,4 @@
-pub(super) fn tool_kind(name: &str) -> &'static str {
+pub(super) fn get_tool_kind(name: &str) -> &'static str {
     match name {
         "bash" => "command",
         "read" => "read",
@@ -19,7 +19,7 @@ pub(super) fn try_parse(json: &str) -> Option<serde_json::Value> {
     serde_json::from_str(json).ok()
 }
 
-pub(super) fn shorten(s: &str, max: usize) -> String {
+pub(super) fn truncate_text(s: &str, max: usize) -> String {
     let trimmed = s.trim();
     if trimmed.chars().count() <= max {
         return trimmed.to_string();
@@ -29,7 +29,7 @@ pub(super) fn shorten(s: &str, max: usize) -> String {
     out
 }
 
-pub(super) fn first_line(s: &str) -> &str {
+pub(super) fn extract_first_line(s: &str) -> &str {
     s.lines().next().unwrap_or("")
 }
 
@@ -67,7 +67,7 @@ pub fn summarize_tool_input(tool: &str, json: &str, cwd: &str) -> String {
             if cmd.is_empty() { return String::new(); }
             let bg = parsed.as_ref().and_then(|v| v.get("background")).and_then(|v| v.as_bool()).unwrap_or(false);
             let suffix = if bg { "  &" } else { "" };
-            format!("$ {}{suffix}", shorten(first_line(&cmd), 140))
+            format!("$ {}{suffix}", truncate_text(extract_first_line(&cmd), 140))
         }
         "read" => {
             let path = rel(get("file_path"));
@@ -99,30 +99,30 @@ pub fn summarize_tool_input(tool: &str, json: &str, cwd: &str) -> String {
         "glob" => {
             let pattern = get("pattern");
             if pattern.is_empty() { return String::new(); }
-            shorten(&pattern, 140)
+            truncate_text(&pattern, 140)
         }
         "grep" => {
             let pattern = get("pattern");
             let path = rel(get("path"));
-            let mut s = shorten(&pattern, 100);
+            let mut s = truncate_text(&pattern, 100);
             if !path.is_empty() {
                 s.push_str(" in ");
-                s.push_str(&shorten(&path, 40));
+                s.push_str(&truncate_text(&path, 40));
             }
             s
         }
         "web_fetch" | "web_search" => {
             let url = get("url");
             let q = get("query");
-            if !url.is_empty() { shorten(&url, 140) } else { shorten(&q, 140) }
+            if !url.is_empty() { truncate_text(&url, 140) } else { truncate_text(&q, 140) }
         }
         "delegate_to_intern" => {
             let task = get("task");
-            shorten(first_line(&task), 140)
+            truncate_text(extract_first_line(&task), 140)
         }
         "agent" | "explore" => {
             let task = get("task");
-            shorten(first_line(&task), 140)
+            truncate_text(extract_first_line(&task), 140)
         }
         "todo_write" | "todo_read" => String::new(),
         "ask_user_question" => {
@@ -135,7 +135,7 @@ pub fn summarize_tool_input(tool: &str, json: &str, cwd: &str) -> String {
                 .and_then(|q| q.as_str())
                 .unwrap_or("");
             let q = if single.is_empty() { first } else { single.as_str() };
-            shorten(first_line(q), 80)
+            truncate_text(extract_first_line(q), 80)
         }
         _ => {
 
@@ -143,7 +143,7 @@ pub fn summarize_tool_input(tool: &str, json: &str, cwd: &str) -> String {
                 .as_ref()
                 .and_then(|v| v.as_object())
                 .and_then(|m| m.values().find_map(|v| v.as_str()))
-                .map(|s| shorten(first_line(s), 120))
+                .map(|s| truncate_text(extract_first_line(s), 120))
                 .unwrap_or_default()
         }
     }

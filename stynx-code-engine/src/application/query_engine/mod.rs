@@ -78,11 +78,11 @@ impl QueryEngine {
     fn build_tool_definitions(&self) -> Vec<serde_json::Value> {
         let is_plan = PermissionMode::load(&self.mode) == PermissionMode::Plan;
         if is_plan {
-            self.registry.tool_definitions_filtered(|t| {
+            self.registry.list_tool_definitions(|t| {
                 t.permission_level() == PermissionLevel::ReadOnly || t.name() == "exit_plan_mode"
             })
         } else {
-            self.registry.tool_definitions_filtered(|t| {
+            self.registry.list_tool_definitions(|t| {
                 t.name() != "enter_plan_mode" && t.name() != "exit_plan_mode"
             })
         }
@@ -132,7 +132,7 @@ where
         let tools = self.engine.build_tool_definitions();
         self.compact_if_large(conversation).await?;
         let (assistant_blocks, stop_reason) = self.fetch_reply(conversation, &tools).await?;
-        conversation.push(Message::assistant(assistant_blocks.clone()));
+        conversation.push(Message::new_assistant(assistant_blocks.clone()));
         Ok((assistant_blocks, stop_reason))
     }
 

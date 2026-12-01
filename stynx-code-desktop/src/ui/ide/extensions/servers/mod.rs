@@ -7,12 +7,12 @@ use futures::StreamExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{AppContext as _, Context, Entity, EventEmitter, Subscription, Task, Window};
 
-use crate::application::env_path::login_path;
-use crate::application::lsp::catalog::spec_by_id;
-use crate::application::lsp::install::npm;
-use crate::domain::ide_lsp::ServerInfo;
+use crate::application::env_path::detect_login_path;
+use crate::application::lsp::catalog::find_spec_by_id;
+use crate::application::lsp::install::run_npm;
+use crate::domain::ide_lsp::ServerListing;
 use crate::runtime;
-use status::scan;
+use status::detect_servers;
 
 const LOG_LINES: usize = 6;
 
@@ -22,7 +22,7 @@ pub enum ServersEvent {
 
 pub struct ServersTab {
     filter: Entity<InputState>,
-    servers: Vec<ServerInfo>,
+    servers: Vec<ServerListing>,
     busy: HashSet<String>,
     logs: HashMap<String, Vec<String>>,
     errors: HashMap<String, String>,
@@ -57,7 +57,7 @@ impl ServersTab {
 
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         self._scan = Some(cx.spawn(async move |this, cx| {
-            let scanned = runtime::blocking(|| Ok(scan())).await;
+            let scanned = runtime::run_blocking(|| Ok(detect_servers())).await;
             this.update(cx, |tab, cx| {
                 match scanned {
                     Ok(servers) => {
@@ -73,7 +73,7 @@ impl ServersTab {
     }
 
     fn run(&mut self, id: String, uninstall: bool, cx: &mut Context<Self>) {
-        let Some(spec) = spec_by_id(&id) else { return };
+        let Some(spec) = find_spec_by_id(&id) else { return };
         if !self.busy.insert(id.clone()) {
             return;
         }
@@ -93,13 +93,13 @@ impl ServersTab {
         .detach();
 
         cx.spawn(async move |this, cx| {
-            let result = match runtime::blocking(|| Ok(login_path())).await {
+            let result = match runtime::run_blocking(|| Ok(detect_login_path())).await {
                 Ok(path_var) => {
                     runtime::run(async move {
                         let sink = move |line: String| {
                             sender.unbounded_send(line).ok();
                         };
-                        npm(spec, uninstall, path_var, sink).await
+                        run_npm(spec, uninstall, path_var, sink).await
                     })
                     .await
                 }

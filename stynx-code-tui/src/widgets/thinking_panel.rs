@@ -43,17 +43,17 @@ impl<'a> Widget for ThinkingPanel<'a> {
 
         for y in area.y..area.y + area.height {
             for x in area.x..area.x + area.width {
-                buf[(x, y)].set_style(Style::default().bg(theme::BACKGROUND()));
+                buf[(x, y)].set_style(Style::default().bg(theme::get_background()));
             }
         }
 
-        let accent = theme::IRIS();
-        let bar_col = theme::OVERLAY();
+        let accent = theme::get_iris();
+        let bar_col = theme::get_overlay();
 
         for y in area.y..area.y + area.height {
             buf[(area.x, y)]
                 .set_char('▌')
-                .set_style(Style::default().fg(accent).bg(theme::BACKGROUND()));
+                .set_style(Style::default().fg(accent).bg(theme::get_background()));
         }
 
         let pad: u16 = 2;
@@ -71,7 +71,7 @@ impl<'a> Widget for ThinkingPanel<'a> {
             Span::styled(
                 "thinking",
                 Style::default()
-                    .fg(theme::SUBTLE())
+                    .fg(theme::get_subtle())
                     .add_modifier(Modifier::ITALIC),
             ),
         ]);
@@ -99,15 +99,15 @@ fn wrap_thinking_line(raw: &str, width: usize) -> Vec<Line<'static>> {
     let base_indent = indent_w;
 
     let (prefix, body, prefix_style) = if let Some(rest) = trimmed.strip_prefix("### ") {
-        ("### ".to_string(), rest, Style::default().fg(theme::SUBTLE()).add_modifier(Modifier::BOLD))
+        ("### ".to_string(), rest, Style::default().fg(theme::get_subtle()).add_modifier(Modifier::BOLD))
     } else if let Some(rest) = trimmed.strip_prefix("## ") {
-        ("## ".to_string(), rest, Style::default().fg(theme::SUBTLE()).add_modifier(Modifier::BOLD))
+        ("## ".to_string(), rest, Style::default().fg(theme::get_subtle()).add_modifier(Modifier::BOLD))
     } else if let Some(rest) = trimmed.strip_prefix("# ") {
-        ("# ".to_string(), rest, Style::default().fg(theme::SUBTLE()).add_modifier(Modifier::BOLD))
+        ("# ".to_string(), rest, Style::default().fg(theme::get_subtle()).add_modifier(Modifier::BOLD))
     } else if let Some(rest) = trimmed.strip_prefix("- ").or_else(|| trimmed.strip_prefix("* ")) {
-        ("• ".to_string(), rest, Style::default().fg(theme::SUBTLE()))
+        ("• ".to_string(), rest, Style::default().fg(theme::get_subtle()))
     } else if let Some((num, rest)) = split_numbered(trimmed) {
-        (format!("{num}. "), rest, Style::default().fg(theme::SUBTLE()))
+        (format!("{num}. "), rest, Style::default().fg(theme::get_subtle()))
     } else {
         (String::new(), trimmed, Style::default())
     };
@@ -166,9 +166,9 @@ fn split_numbered(s: &str) -> Option<(String, &str)> {
     while i < bytes.len() && bytes[i].is_ascii_digit() { i += 1; }
     if i == 0 || i >= bytes.len() { return None; }
     if bytes[i] == b'.' && i + 1 < bytes.len() && bytes[i + 1] == b' ' {
-        let num = s[..i].to_string();
+        let number = s[..i].to_string();
         let rest = &s[i + 2..];
-        Some((num, rest))
+        Some((number, rest))
     } else {
         None
     }
@@ -179,9 +179,9 @@ fn parse_thinking_inline(text: &str) -> Vec<Span<'static>> {
     let mut buf = String::new();
     let chars: Vec<char> = text.chars().collect();
     let mut i = 0;
-    let base = Style::default().fg(theme::MUTED()).add_modifier(Modifier::ITALIC);
-    let bold = Style::default().fg(theme::SUBTLE()).add_modifier(Modifier::BOLD);
-    let code = Style::default().fg(theme::FOAM()).add_modifier(Modifier::ITALIC);
+    let base = Style::default().fg(theme::get_muted()).add_modifier(Modifier::ITALIC);
+    let bold = Style::default().fg(theme::get_subtle()).add_modifier(Modifier::BOLD);
+    let code = Style::default().fg(theme::get_foam()).add_modifier(Modifier::ITALIC);
 
     let flush = |buf: &mut String, spans: &mut Vec<Span<'static>>| {
         if !buf.is_empty() {
