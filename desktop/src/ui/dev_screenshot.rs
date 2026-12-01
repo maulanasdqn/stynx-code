@@ -5,10 +5,13 @@ use gpui_kit::{AsyncWindowContext, WeakEntity};
 use crate::state::app_state::ViewMode;
 use crate::ui::root::StynxWindow;
 
+const STEP_SEPARATOR: char = ';';
+const DEFAULT_STEPS: &str = "chat;code";
+
 pub fn start(this: WeakEntity<StynxWindow>, window: &mut gpui_kit::Window, cx: &mut gpui_kit::App) {
     let Ok(dir) = std::env::var("STYNX_SCREENSHOT_DIR") else { return };
-    let steps = std::env::var("STYNX_SCREENSHOT_STEPS").unwrap_or_else(|_| "chat,code".into());
-    let steps: Vec<String> = steps.split(';').map(str::to_string).collect();
+    let steps = std::env::var("STYNX_SCREENSHOT_STEPS").unwrap_or_else(|_| DEFAULT_STEPS.into());
+    let steps: Vec<String> = steps.split(STEP_SEPARATOR).map(str::to_string).collect();
     window
         .spawn(cx, async move |cx: &mut AsyncWindowContext| {
             cx.background_executor().timer(Duration::from_secs(6)).await;
