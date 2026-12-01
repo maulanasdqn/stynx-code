@@ -1,0 +1,4 @@
+{
+  "lexicon": "LEXICON.md",
+  "exclude": ["target/*", "assets/*", "stynx-code-desktop/assets/*", "stynx-code-desktop/licenses/*"]
+}

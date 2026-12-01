@@ -54,3 +54,19 @@ stynx-code-compact = { version = "0.33.18", path = "stynx-code-compact" }
 stynx-code-tui = { version = "0.33.18", path = "stynx-code-tui" }
 stynx-code-app = { version = "0.33.18", path = "stynx-code-app" }
 stynx-code-truncus = { version = "0.33.18", path = "stynx-code-truncus" }
+
+[workspace.lints.rust]
+missing_docs = "allow"
+
+[workspace.lints.clippy]
+too_many_arguments = "warn"
+too_many_lines = "warn"
+cognitive_complexity = "warn"
+excessive_nesting = "warn"
+disallowed_names = "warn"
+min_ident_chars = "warn"
+wrong_self_convention = "warn"
+module_name_repetitions = "warn"
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
+unwrap_used = "warn"

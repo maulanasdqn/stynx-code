@@ -63,3 +63,6 @@ resources = ["THIRD_PARTY_NOTICES.md", "licenses"]
 [package.metadata.packager.macos]
 minimum-system-version = "11.0"
 signing-identity = "-"
+
+[lints]
+workspace = true

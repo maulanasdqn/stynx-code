@@ -36,3 +36,6 @@ stynx-code-truncus = { workspace = true }
 clap = { workspace = true }
 dotenvy = "0.15"
 getrandom = "0.2"
+
+[lints]
+workspace = true

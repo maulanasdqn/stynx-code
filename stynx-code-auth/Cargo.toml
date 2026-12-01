@@ -17,3 +17,6 @@ sha2 = { workspace = true }
 tokio = { workspace = true }
 reqwest = { workspace = true, features = ["blocking"] }
 getrandom = "0.2"
+
+[lints]
+workspace = true
