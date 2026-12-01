@@ -21,7 +21,7 @@ pub const fn build_stynx() -> Theme {
         overlay, muted, subtle, text,
         gold, rose, pine, foam, iris,
         background: base, background_panel: surface, background_element: overlay,
-        background_menu: hl_med, text_muted: muted, border: hl_med, border_active: iris,
+        text_muted: muted, border: hl_med, border_active: iris,
         primary: iris, accent: foam, success: pine, warning: gold, error: love,
     }
 }
@@ -46,7 +46,7 @@ pub const fn build_rose_pine() -> Theme {
         overlay, muted, subtle, text,
         gold, rose, pine, foam, iris,
         background: base, background_panel: surface, background_element: overlay,
-        background_menu: hl_med, text_muted: muted, border: hl_med, border_active: hl_high,
+        text_muted: muted, border: hl_med, border_active: hl_high,
         primary: iris, accent: foam, success: pine, warning: gold, error: love,
     }
 }
@@ -71,7 +71,7 @@ pub const fn build_catppuccin_mocha() -> Theme {
         overlay, muted, subtle, text,
         gold, rose, pine, foam, iris,
         background: base, background_panel: surface, background_element: overlay,
-        background_menu: hl_med, text_muted: muted, border: hl_med, border_active: hl_high,
+        text_muted: muted, border: hl_med, border_active: hl_high,
         primary: iris, accent: foam, success: pine, warning: gold, error: love,
     }
 }
@@ -96,7 +96,7 @@ pub const fn build_tokyo_night() -> Theme {
         overlay, muted, subtle, text,
         gold, rose, pine, foam, iris,
         background: base, background_panel: surface, background_element: overlay,
-        background_menu: hl_med, text_muted: muted, border: hl_med, border_active: hl_high,
+        text_muted: muted, border: hl_med, border_active: hl_high,
         primary: iris, accent: foam, success: pine, warning: gold, error: love,
     }
 }
@@ -121,7 +121,7 @@ pub const fn build_gruvbox_dark() -> Theme {
         overlay, muted, subtle, text,
         gold, rose, pine, foam, iris,
         background: base, background_panel: surface, background_element: overlay,
-        background_menu: hl_med, text_muted: muted, border: hl_med, border_active: hl_high,
+        text_muted: muted, border: hl_med, border_active: hl_high,
         primary: iris, accent: foam, success: pine, warning: gold, error: love,
     }
 }

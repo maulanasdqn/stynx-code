@@ -1,5 +1,8 @@
 use ratatui::layout::{Constraint, Layout, Rect};
 
+use crate::tui::widgets::context_panel::CARD_BORDER_ROWS;
+use crate::tui::widgets::input_box::COMPOSER_CHROME_ROWS;
+
 pub struct LayoutResult {
     pub diff: Option<Rect>,
     pub tool_info: Option<Rect>,
@@ -8,7 +11,7 @@ pub struct LayoutResult {
     pub delegate: Option<Rect>,
     pub summary: Option<Rect>,
     pub input: Rect,
-    pub footer: Option<Rect>,
+    pub header: Rect,
 }
 
 pub struct MainLayout;
@@ -17,6 +20,7 @@ impl MainLayout {
     pub const TOOL_HISTORY_WIDTH: u16 = 40;
     pub const MIN_MAIN_WIDTH: u16 = 60;
     const GUTTER: u16 = 1;
+    const HEADER_HEIGHT: u16 = 1;
 
     fn has_sidebar(area: Rect) -> bool {
         area.width > Self::TOOL_HISTORY_WIDTH + Self::MIN_MAIN_WIDTH
@@ -55,9 +59,11 @@ impl MainLayout {
     fn split_side_column(side: Option<Rect>, info_lines: usize) -> (Option<Rect>, Option<Rect>) {
         match side {
             Some(col) => {
-                let context_height = (info_lines as u16 + 1).min(col.height.saturating_sub(6));
-                let parts = Layout::vertical([Constraint::Length(context_height), Constraint::Min(1)]).split(col);
-                (Some(parts[0]), Some(parts[1]))
+                let col = Rect { width: col.width.saturating_sub(Self::GUTTER), ..col };
+                let card_rows = u16::try_from(info_lines + CARD_BORDER_ROWS).unwrap_or(u16::MAX);
+                let context_height = card_rows.min(col.height.saturating_sub(6));
+                let parts = Layout::vertical([Constraint::Length(context_height), Constraint::Length(Self::GUTTER), Constraint::Min(1)]).split(col);
+                (Some(parts[0]), Some(parts[2]))
             }
             None => (None, None),
         }
@@ -71,12 +77,14 @@ impl MainLayout {
         has_summary: bool,
         info_lines: usize,
     ) -> LayoutResult {
-        let (main, side) = Self::split_columns(area);
+        let bands = Layout::vertical([Constraint::Length(Self::HEADER_HEIGHT), Constraint::Min(1)]).split(area);
+        let header = bands[0];
+        let (main, side) = Self::split_columns(bands[1]);
 
         let (tool_info, diff) = Self::split_side_column(side, info_lines);
 
         let content = input_lines.clamp(1, 8) as u16;
-        let input_h = (content + 2).min(main.height.saturating_sub(5));
+        let input_h = (content + COMPOSER_CHROME_ROWS).min(main.height.saturating_sub(5));
         let thinking_h: u16 = if thinking_lines == 0 { 0 } else { (1 + thinking_lines.min(12)) as u16 };
         let delegate_h: u16 = delegate_lines.min(8) as u16;
 
@@ -85,7 +93,6 @@ impl MainLayout {
         if delegate_h > 0 { constraints.push(Constraint::Length(delegate_h)); }
         if has_summary { constraints.push(Constraint::Length(1)); }
         constraints.push(Constraint::Length(input_h));
-        constraints.push(Constraint::Length(1));
 
         let rows = Layout::vertical(constraints).split(main);
         let mut row_index = 0;
@@ -93,9 +100,8 @@ impl MainLayout {
         let thinking = if thinking_h > 0 { let r = Some(rows[row_index]); row_index += 1; r } else { None };
         let delegate = if delegate_h > 0 { let r = Some(rows[row_index]); row_index += 1; r } else { None };
         let summary = if has_summary { let r = Some(rows[row_index]); row_index += 1; r } else { None };
-        let input = rows[row_index]; row_index += 1;
-        let footer = Some(rows[row_index]);
+        let input = rows[row_index];
 
-        LayoutResult { diff, tool_info, messages, thinking, delegate, summary, input, footer }
+        LayoutResult { diff, tool_info, messages, thinking, delegate, summary, input, header }
     }
 }

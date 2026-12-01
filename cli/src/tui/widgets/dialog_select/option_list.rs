@@ -3,7 +3,6 @@ use ratatui::{
     layout::Rect,
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Paragraph, Widget},
 };
 
 use crate::tui::state::{DialogOption, filter_options};
@@ -13,6 +12,7 @@ use super::DialogSelect;
 
 struct OptionRow {
     line: Line<'static>,
+    shortcut: Option<Line<'static>>,
     background: Color,
 }
 
@@ -76,69 +76,42 @@ fn push_category_line(opt: &DialogOption, last_category: &mut Option<String>, li
 }
 
 fn build_option_row(opt: &DialogOption, is_selected: bool, is_current: bool) -> OptionRow {
-    let row_bg = if is_selected {
-        theme::get_background_menu()
-    } else {
-        theme::get_background_panel()
-    };
-    let arrow_span = build_arrow_span(is_selected, is_current, row_bg);
-    let title_style = build_title_style(opt.disabled, is_selected, row_bg);
-
-    let mut spans = vec![arrow_span, Span::styled(opt.title.clone(), title_style)];
-    if let Some(desc) = &opt.description {
-        spans.push(Span::styled(
-            format!("  {desc}"),
-            Style::default()
-                .fg(theme::get_text_muted())
-                .bg(row_bg)
-                .add_modifier(Modifier::DIM),
-        ));
-    }
-    if let Some(footer) = &opt.footer {
-        spans.push(Span::styled(
-            format!("  {footer}"),
-            Style::default().fg(theme::get_success()).bg(row_bg),
-        ));
-    }
-    OptionRow { line: Line::from(spans), background: row_bg }
-}
-
-fn build_arrow_span(is_selected: bool, is_current: bool, row_bg: Color) -> Span<'static> {
-    if is_selected {
-        Span::styled(" ▶ ", Style::default().fg(theme::get_accent()).bg(row_bg))
+    let row_bg = if is_selected { theme::get_background_element() } else { theme::get_background_panel() };
+    let marker = if is_selected {
+        Span::styled("▌ ", Style::default().fg(theme::get_primary()))
     } else if is_current {
-        Span::styled(" • ", Style::default().fg(theme::get_primary()).bg(row_bg))
+        Span::styled("• ", Style::default().fg(theme::get_primary()))
     } else {
-        Span::styled("   ", Style::default().bg(row_bg))
+        Span::raw("  ")
+    };
+    let mut spans = vec![marker, Span::styled(opt.title.clone(), build_title_style(opt.disabled, is_selected))];
+    if let Some(desc) = &opt.description {
+        spans.push(Span::styled(format!("  {desc}"), Style::default().fg(theme::get_text_muted())));
     }
+    let shortcut = opt.footer.as_ref().map(|footer| {
+        let chip = if is_selected { theme::get_background_panel() } else { theme::get_background_element() };
+        Line::from(Span::styled(format!(" {footer} "), Style::default().fg(theme::get_subtle()).bg(chip)))
+    });
+    OptionRow { line: Line::from(spans), shortcut, background: row_bg }
 }
 
-fn build_title_style(is_disabled: bool, is_selected: bool, row_bg: Color) -> Style {
+fn build_title_style(is_disabled: bool, is_selected: bool) -> Style {
     if is_disabled {
-        Style::default()
-            .fg(theme::get_text_muted())
-            .bg(row_bg)
-            .add_modifier(Modifier::DIM)
+        Style::default().fg(theme::get_text_muted()).add_modifier(Modifier::DIM)
     } else if is_selected {
-        Style::default()
-            .fg(theme::get_text())
-            .bg(row_bg)
-            .add_modifier(Modifier::BOLD)
+        Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(theme::get_text()).bg(row_bg)
+        Style::default().fg(theme::get_text())
     }
 }
 
 fn render_option_row(row: OptionRow, row_area: Rect, buf: &mut Buffer) {
-    let line_width = row.line.width() as u16;
-    for x in row_area.x..row_area.x + row_area.width {
-        buf[(x, row_area.y)].set_style(Style::default().bg(row.background));
+    buf.set_style(row_area, Style::default().bg(row.background));
+    let shortcut_width = row.shortcut.as_ref().map_or(0, |line| u16::try_from(line.width()).unwrap_or(0));
+    let left_width = row_area.width.saturating_sub(shortcut_width + 2);
+    buf.set_line(row_area.x, row_area.y, &row.line, left_width);
+    if let Some(shortcut) = row.shortcut {
+        let x = row_area.x + row_area.width.saturating_sub(shortcut_width + 1);
+        buf.set_line(x, row_area.y, &shortcut, shortcut_width);
     }
-    let row_rect = Rect {
-        x: row_area.x,
-        y: row_area.y,
-        width: line_width.min(row_area.width),
-        height: 1,
-    };
-    Paragraph::new(row.line).render(row_rect, buf);
 }

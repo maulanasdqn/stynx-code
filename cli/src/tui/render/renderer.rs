@@ -63,7 +63,7 @@ impl Renderer {
             thinking_lines,
             delegate_lines,
             has_summary,
-            render_panel_lines(state, usize::from(MainLayout::TOOL_HISTORY_WIDTH)).len(),
+            render_panel_lines(state).len(),
         )
     }
 
@@ -103,17 +103,15 @@ impl Renderer {
         if !state.input.slash_matches.is_empty() {
             frame.render_widget(SlashPopover::new(&state.input, layout.input), full);
         }
-        if let Some(footer_area) = layout.footer {
-            frame.render_widget(StatusLine { state }, footer_area);
-        }
+        frame.render_widget(StatusLine { state }, layout.header);
     }
 
     fn build_permission_area(chat: Rect, full: Rect) -> Rect {
         Rect {
             x: chat.x,
-            y: full.y,
+            y: chat.y,
             width: chat.width,
-            height: full.height,
+            height: (full.y + full.height).saturating_sub(chat.y),
         }
     }
 

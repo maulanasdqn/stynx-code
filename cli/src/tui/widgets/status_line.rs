@@ -1,15 +1,16 @@
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::Widget,
 };
-use unicode_width::UnicodeWidthStr;
 
 use crate::tui::state::AppState;
 use crate::tui::theme;
 use crate::tui::widgets::spinner::FRAMES;
+
+const PILL_TINT: f32 = 0.22;
 
 pub struct StatusLine<'a> {
     pub state: &'a AppState,
@@ -36,50 +37,59 @@ pub fn format_model_name(model: &str) -> String {
     name
 }
 
-fn compact(n: u64) -> String {
-    match n {
-        0..=999 => n.to_string(),
-        1_000..=999_999 => format!("{:.1}k", n as f64 / 1_000.0),
-        _ => format!("{:.1}M", n as f64 / 1_000_000.0),
-    }
+fn build_pill(text: String, color: Color) -> Span<'static> {
+    let fill = theme::blend(color, theme::get_background(), PILL_TINT);
+    Span::styled(format!(" {text} "), Style::default().fg(color).bg(fill))
 }
 
-fn build_left_spans(state: &AppState, dim: Style) -> Vec<Span<'static>> {
-    let (mode_label, mode_color) = match state.permission_mode.as_str() {
-        "Plan" => ("PLAN", theme::get_warning()),
-        "Auto-accept" => ("AUTO", theme::get_success()),
-        "Bypass" => ("BYPASS", theme::get_error()),
-        _ => ("BUILD", theme::get_primary()),
-    };
-    let mut left = vec![
-        Span::styled(
-            format!(" {mode_label} "),
-            Style::default().fg(theme::get_background()).bg(mode_color).add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(format!(" {}", format_model_name(&state.model_name)), Style::default().fg(theme::get_text())),
+fn build_brand_spans(state: &AppState) -> Vec<Span<'static>> {
+    let muted = Style::default().fg(theme::get_text_muted());
+    let workspace = state.cwd.rsplit('/').find(|part| !part.is_empty()).unwrap_or("~").to_string();
+    let mut spans = vec![
+        Span::styled(" ✦ ", Style::default().fg(theme::get_primary())),
+        Span::styled("Stynx", Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD)),
+        Span::styled(format!(" · {workspace}"), muted),
     ];
+    if let Some(branch) = &state.git_branch {
+        spans.push(Span::styled(format!(" · {branch}"), muted));
+    }
+    spans
+}
+
+fn build_mode_pill(state: &AppState) -> Span<'static> {
+    let color = match state.permission_mode.as_str() {
+        "Plan" => theme::get_warning(),
+        "Auto-accept" => theme::get_success(),
+        "Bypass" => theme::get_error(),
+        _ => theme::get_subtle(),
+    };
+    let label = if state.permission_mode.is_empty() { "Normal".to_string() } else { state.permission_mode.clone() };
+    build_pill(label, color)
+}
+
+fn build_activity_pill(state: &AppState) -> Span<'static> {
     let spin = FRAMES[state.spinner_frame % FRAMES.len()];
     if state.is_pending {
-        left.push(Span::styled(format!("  {spin} connecting"), dim));
-    } else if state.is_streaming {
-        left.push(Span::styled(
-            format!("  {spin} working {}", format_elapsed(state.elapsed_secs)),
-            Style::default().fg(theme::get_primary()),
-        ));
+        return build_pill(format!("{spin} Connecting"), theme::get_primary());
     }
-    left
+    if state.is_streaming {
+        return build_pill(format!("{spin} Working {}", format_elapsed(state.elapsed_secs)), theme::get_primary());
+    }
+    build_pill("● Ready".to_string(), theme::get_success())
 }
 
-fn build_right_parts(state: &AppState) -> Vec<String> {
+fn build_usage_text(state: &AppState) -> String {
     let percent = state.last_input_tokens as f64 / state.context_window.max(1) as f64 * 100.0;
-    let mut right_parts = vec![format_cwd(&state.cwd, 32)];
-    if let Some(branch) = &state.git_branch {
-        right_parts.push(format!("({branch})"));
-    }
-    right_parts.push(format!("↑{} ↓{}", compact(state.total_input), compact(state.total_output)));
-    right_parts.push(format!("{percent:.0}% ctx"));
-    right_parts.push(format!("${:.2}", state.total_cost));
-    right_parts
+    format!("{percent:.0}% ctx · ${:.2}", state.total_cost)
+}
+
+fn build_right_groups(state: &AppState) -> Vec<Vec<Span<'static>>> {
+    let muted = Style::default().fg(theme::get_text_muted());
+    vec![
+        vec![Span::styled(format!("{}  ", build_usage_text(state)), muted)],
+        vec![Span::styled(format!("{}  ", format_model_name(&state.model_name)), muted)],
+        vec![build_mode_pill(state), Span::raw(" "), build_activity_pill(state), Span::raw(" ")],
+    ]
 }
 
 impl<'a> Widget for StatusLine<'a> {
@@ -87,50 +97,21 @@ impl<'a> Widget for StatusLine<'a> {
         if area.height == 0 {
             return;
         }
-        let s = self.state;
         buf.set_style(area, Style::default().bg(theme::get_background()));
-        let dim = Style::default().fg(theme::get_text_muted());
-
-        let left = build_left_spans(s, dim);
-        let mut right_parts = build_right_parts(s);
-
-        let left_line = Line::from(left);
-        let left_width = left_line.width();
-        buf.set_line(area.x, area.y, &left_line, area.width);
-        while !right_parts.is_empty() {
-            let right = format!("{} ", right_parts.join("  "));
+        let left = Line::from(build_brand_spans(self.state));
+        buf.set_line(area.x, area.y, &left, area.width);
+        let mut groups = build_right_groups(self.state);
+        while !groups.is_empty() {
+            let right = Line::from(groups.concat());
             let right_width = right.width();
-            if usize::from(area.width) > left_width + right_width + 2 {
-                let x = area.x + area.width - right_width as u16;
-                buf.set_string(x, area.y, &right, dim);
-                break;
+            if usize::from(area.width) > left.width() + right_width + 2 {
+                let x = area.x + area.width - u16::try_from(right_width).unwrap_or(area.width);
+                buf.set_line(x, area.y, &right, area.width);
+                return;
             }
-            right_parts.remove(0);
+            groups.remove(0);
         }
     }
-}
-
-fn format_cwd(cwd: &str, max: usize) -> String {
-    let with_tilde = if let Some(home) = std::env::var_os("HOME") {
-        if let Some(home) = home.to_str() {
-            if cwd.starts_with(home) {
-                format!("~{}", &cwd[home.len()..])
-            } else {
-                cwd.to_string()
-            }
-        } else {
-            cwd.to_string()
-        }
-    } else {
-        cwd.to_string()
-    };
-
-    if with_tilde.len() <= max {
-        return with_tilde;
-    }
-    let take = max.saturating_sub(1);
-    let start = with_tilde.len().saturating_sub(take);
-    format!("…{}", &with_tilde[start..])
 }
 
 fn format_elapsed(secs: u64) -> String {

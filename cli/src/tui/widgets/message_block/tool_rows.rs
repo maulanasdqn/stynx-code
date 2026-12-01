@@ -1,74 +1,94 @@
 use ratatui::{
-    style::Style,
-    text::{Line, Span},
+    style::{Color, Modifier, Style},
+    text::Span,
 };
 use unicode_width::UnicodeWidthStr;
 
-use crate::tui::state::{DisplayToolUse, ToolUseStatus};
+use crate::tui::state::{DiffLineKind, DisplayToolUse, ToolUseStatus};
 use crate::tui::theme;
-use crate::tui::widgets::toast::wrap_plain;
 
-use super::tool_blocks::{render_bash_block, render_edit_block};
-use super::{INDENT, Row};
+use super::card::{CardRow, build_card, compute_card_text_width};
+use super::tool_blocks::build_detail_rows;
+use super::Row;
 
-pub(super) fn render_tool_row(tool: &DisplayToolUse, width: usize, spin: char, details: bool) -> Row {
-    let is_bash = tool.name == "bash";
-    let is_edit = matches!(tool.name.as_str(), "file_edit" | "file_write");
-    if details && tool.status != ToolUseStatus::Error {
-        if is_bash && !tool.input_summary.is_empty() {
-            return Row::Block(render_bash_block(tool, width, spin));
-        }
-        if is_edit && !tool.diff.is_empty() {
-            return Row::Block(render_edit_block(tool, width));
-        }
-    }
-
-    let (glyph, label) = build_tool_label(tool);
-    let (icon, icon_style, text_style) = match tool.status {
-        ToolUseStatus::Running => (spin.to_string(), Style::default().fg(theme::get_text()), Style::default().fg(theme::get_text_muted())),
-        ToolUseStatus::Completed => (glyph.to_string(), Style::default().fg(theme::get_text_muted()), Style::default().fg(theme::get_text_muted())),
-        ToolUseStatus::Error => ("✗".to_string(), Style::default().fg(theme::get_error()), Style::default().fg(theme::get_error())),
-    };
-    let mut lines = vec![Line::from(vec![
-        Span::styled(format!("{INDENT}{icon} "), icon_style),
-        Span::styled(truncate_text(&label, width.saturating_sub(6)), text_style),
-    ])];
-
-    let detail_style = Style::default().fg(theme::get_text_muted());
-    if tool.status == ToolUseStatus::Error && !tool.output_preview.trim().is_empty() {
-        for row in wrap_plain(tool.output_preview.trim(), width.saturating_sub(7).max(8)).into_iter().take(3) {
-            lines.push(Line::from(Span::styled(format!("{INDENT}  {row}"), Style::default().fg(theme::get_error()))));
-        }
-    }
-    for step in tool.sub_progress.iter().rev().take(3).rev() {
-        lines.push(Line::from(Span::styled(
-            format!("{INDENT}  ↳ {}", truncate_text(step, width.saturating_sub(9))),
-            detail_style,
-        )));
-    }
-    Row::Inline(lines)
+struct ToolLabel {
+    icon: &'static str,
+    title: String,
+    subtitle: String,
 }
 
-fn build_tool_label(tool: &DisplayToolUse) -> (&'static str, String) {
-    let summary = tool.input_summary.trim();
-    let with = |name: &str| if summary.is_empty() { name.to_string() } else { format!("{name} {summary}") };
-    match tool.name.as_str() {
-        "bash" => ("$", summary.strip_prefix("$ ").unwrap_or(summary).to_string()),
-        "read" => ("→", with("Read")),
-        "grep" => ("✱", with("Grep")),
-        "glob" => ("✱", with("Glob")),
-        "web_fetch" => ("%", with("WebFetch")),
-        "web_search" => ("◈", with("Web Search")),
-        "file_edit" => ("←", with("Edit")),
-        "file_write" => ("←", with("Write")),
-        "todo_write" | "todo_read" => ("⚙", with("Todos")),
-        "ask_user_question" => ("?", with("Question")),
-        name if name == "agent" || name == "explore" || name.starts_with("delegate_to_") => {
-            let who = name.strip_prefix("delegate_to_").unwrap_or(name);
-            ("↳", with(&format!("{} Subagent", capitalize(who))))
-        }
-        other => ("⚙", with(&capitalize(&other.replace('_', " ")))),
+pub(super) fn render_tool_row(tool: &DisplayToolUse, width: usize, spin: char, details: bool) -> Row {
+    let label = build_tool_label(tool);
+    let text_width = compute_card_text_width(width);
+    let status = build_status_spans(tool, spin);
+    let status_width: usize = status.iter().map(|span| span.content.width()).sum();
+    let title_width = text_width.saturating_sub(status_width + 4);
+    let mut rows = vec![
+        CardRow {
+            left: vec![
+                Span::styled(format!("{}  ", label.icon), Style::default().fg(compute_bar_color(tool))),
+                Span::styled(truncate_text(&label.title, title_width), Style::default().fg(theme::get_text())),
+            ],
+            right: status,
+            fill: None,
+        },
+        CardRow::from_left(vec![Span::styled(format!("   {}", label.subtitle), Style::default().fg(theme::get_text_muted()))]),
+    ];
+    rows.extend(build_detail_rows(tool, text_width, details));
+    Row::Block(build_card(rows, width, compute_bar_color(tool)))
+}
+
+fn compute_bar_color(tool: &DisplayToolUse) -> Color {
+    match tool.status {
+        ToolUseStatus::Error => theme::get_error(),
+        ToolUseStatus::Running => theme::get_primary(),
+        ToolUseStatus::Completed if is_edit_tool(tool) => theme::get_primary(),
+        ToolUseStatus::Completed => theme::get_border(),
     }
+}
+
+fn is_edit_tool(tool: &DisplayToolUse) -> bool {
+    matches!(tool.name.as_str(), "file_edit" | "file_write")
+}
+
+fn build_status_spans(tool: &DisplayToolUse, spin: char) -> Vec<Span<'static>> {
+    match tool.status {
+        ToolUseStatus::Running => vec![Span::styled(spin.to_string(), Style::default().fg(theme::get_primary()))],
+        ToolUseStatus::Error => vec![Span::styled("✗", Style::default().fg(theme::get_error()))],
+        ToolUseStatus::Completed if is_edit_tool(tool) => build_change_spans(tool),
+        ToolUseStatus::Completed => vec![Span::styled("✓", Style::default().fg(theme::get_success()))],
+    }
+}
+
+fn build_change_spans(tool: &DisplayToolUse) -> Vec<Span<'static>> {
+    let added = tool.diff.iter().filter(|line| line.kind == DiffLineKind::Added).count();
+    let removed = tool.diff.iter().filter(|line| line.kind == DiffLineKind::Removed).count();
+    let badge = if tool.name == "file_write" { " A " } else { " M " };
+    let primary = theme::get_primary();
+    vec![
+        Span::styled(format!("+{added}"), Style::default().fg(theme::get_success())),
+        Span::styled(format!(" −{removed}  "), Style::default().fg(theme::get_error())),
+        Span::styled(badge, Style::default().fg(theme::compute_contrast_text(primary)).bg(primary).add_modifier(Modifier::BOLD)),
+    ]
+}
+
+fn build_tool_label(tool: &DisplayToolUse) -> ToolLabel {
+    let summary = tool.input_summary.trim();
+    let title = summary.strip_prefix("$ ").unwrap_or(summary);
+    let title = if title.is_empty() { tool.name.replace('_', " ") } else { title.to_string() };
+    let icon = match tool.name.as_str() {
+        "bash" => "$",
+        "read" => "≡",
+        "grep" | "glob" | "web_search" => "⌕",
+        "web_fetch" => "↓",
+        "file_edit" => "✎",
+        "file_write" => "+",
+        "todo_write" | "todo_read" => "☐",
+        "ask_user_question" => "?",
+        name if name == "agent" || name == "explore" || name.starts_with("delegate_to_") => "◆",
+        _ => "⚙",
+    };
+    ToolLabel { icon, title, subtitle: tool.name.clone() }
 }
 
 pub(super) fn truncate_text(text: &str, width: usize) -> String {
@@ -84,14 +104,4 @@ pub(super) fn truncate_text(text: &str, width: usize) -> String {
     }
     out.push('…');
     out
-}
-
-fn capitalize(text: &str) -> String {
-    text.split_whitespace()
-        .map(|word| {
-            let mut chars = word.chars();
-            chars.next().map(|first| first.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default()
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
 }

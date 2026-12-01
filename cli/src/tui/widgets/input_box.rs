@@ -12,6 +12,8 @@ use crate::tui::state::InputState;
 use crate::tui::theme;
 use crate::tui::widgets::input_wrap::{wrap, Wrapped};
 
+pub const COMPOSER_CHROME_ROWS: u16 = 3;
+
 pub struct InputBox<'a> {
     pub state: &'a InputState,
     pub focused: bool,
@@ -23,18 +25,18 @@ impl<'a> InputBox<'a> {
     }
 }
 
-fn build_hint_line() -> Line<'static> {
+fn build_hint_spans(hints: &[(&'static str, &'static str)]) -> Vec<Span<'static>> {
     let key = Style::default().fg(theme::get_text());
     let label = Style::default().fg(theme::get_text_muted());
-    Line::from(vec![
-        Span::styled(" ↵ ", key),
-        Span::styled("send  ", label),
-        Span::styled("⇧↵ ", key),
-        Span::styled("newline  ", label),
-        Span::styled("esc ", key),
-        Span::styled("stop ", label),
-    ])
-    .right_aligned()
+    let mut spans = Vec::new();
+    for (index, (shortcut, action)) in hints.iter().enumerate() {
+        if index > 0 {
+            spans.push(Span::raw("   "));
+        }
+        spans.push(Span::styled(*shortcut, key));
+        spans.push(Span::styled(format!(" {action}"), label));
+    }
+    spans
 }
 
 fn paint_cursor(buf: &mut Buffer, inner: Rect, cursor: (usize, usize)) {
@@ -50,12 +52,21 @@ fn paint_cursor(buf: &mut Buffer, inner: Rect, cursor: (usize, usize)) {
 
 impl<'a> InputBox<'a> {
     fn build_frame_block(&self) -> Block<'static> {
-        let border_color = if self.focused { theme::get_border_active() } else { theme::get_border() };
         Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(border_color))
-            .title_bottom(build_hint_line())
+            .border_style(Style::default().fg(theme::get_border()))
+    }
+
+    fn render_hint_row(&self, row: Rect, buf: &mut Buffer) {
+        let left = Line::from(build_hint_spans(&[("@", "files"), ("/", "commands")]));
+        let right_hints: &[(&'static str, &'static str)] = if self.focused { &[("⇧↵", "newline"), ("↵", "send")] } else { &[("esc", "stop")] };
+        let right = Line::from(build_hint_spans(right_hints));
+        buf.set_line(row.x + 1, row.y, &left, row.width.saturating_sub(1));
+        let right_width = u16::try_from(right.width()).unwrap_or(u16::MAX);
+        if row.width > u16::try_from(left.width()).unwrap_or(u16::MAX) + right_width + 4 {
+            buf.set_line(row.x + row.width - right_width - 1, row.y, &right, right_width);
+        }
     }
 
     fn build_placeholder_line(&self) -> Line<'static> {
@@ -88,37 +99,38 @@ impl<'a> InputBox<'a> {
             })
             .collect()
     }
+
+    fn render_text(&self, text_area: Rect, buf: &mut Buffer) {
+        if self.state.buffer.is_empty() {
+            Paragraph::new(self.build_placeholder_line()).render(text_area, buf);
+            if self.focused && text_area.width > 1 && text_area.height > 0 {
+                paint_cursor(buf, text_area, (0, 0));
+            }
+            return;
+        }
+        let text_width = usize::from(text_area.width.saturating_sub(2)).max(1);
+        let visible_rows = usize::from(text_area.height).max(1);
+        let wrapped = wrap(&self.state.buffer, self.state.cursor_pos, text_width);
+        let top = (wrapped.cursor_row + 1).saturating_sub(visible_rows);
+        Paragraph::new(self.build_visible_lines(&wrapped, top..top + visible_rows)).render(text_area, buf);
+        if self.focused && text_area.width > 0 {
+            paint_cursor(buf, text_area, (wrapped.cursor_col, wrapped.cursor_row - top));
+        }
+    }
 }
 
 impl<'a> Widget for InputBox<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let block = self.build_frame_block();
         let inner = block.inner(area);
-
-        let text_width = usize::from(inner.width.saturating_sub(2)).max(1);
-        let visible_rows = usize::from(inner.height).max(1);
-
-        if self.state.buffer.is_empty() {
-            Paragraph::new(self.build_placeholder_line())
-                .block(block)
-                .style(Style::default().bg(theme::get_background()))
-                .render(area, buf);
-            if self.focused && inner.width > 1 && inner.height > 0 {
-                buf[(inner.x + 1, inner.y)].set_style(Style::default().bg(theme::get_primary()).fg(theme::get_background()));
-            }
+        block.render(area, buf);
+        if inner.height < 2 {
+            self.render_text(inner, buf);
             return;
         }
-
-        let wrapped = wrap(&self.state.buffer, self.state.cursor_pos, text_width);
-        let top = (wrapped.cursor_row + 1).saturating_sub(visible_rows);
-
-        Paragraph::new(self.build_visible_lines(&wrapped, top..top + visible_rows))
-            .block(block)
-            .style(Style::default().bg(theme::get_background()))
-            .render(area, buf);
-
-        if self.focused && inner.width > 0 && inner.height > 0 {
-            paint_cursor(buf, inner, (wrapped.cursor_col, wrapped.cursor_row - top));
-        }
+        let text_area = Rect { height: inner.height - 1, ..inner };
+        let hint_row = Rect { y: inner.y + inner.height - 1, height: 1, ..inner };
+        self.render_text(text_area, buf);
+        self.render_hint_row(hint_row, buf);
     }
 }

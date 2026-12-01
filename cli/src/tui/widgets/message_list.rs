@@ -1,8 +1,7 @@
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
-    style::{Modifier, Style},
-    text::{Line, Span},
+    text::Line,
     widgets::{Paragraph, Widget, Wrap},
 };
 
@@ -16,7 +15,7 @@ mod block_cache;
 mod empty_state;
 
 use block_cache::{refresh_render_cache, BlockOptions};
-use empty_state::{build_hint_lines, build_logo_lines};
+use empty_state::build_empty_lines;
 
 pub struct MessageList<'a> {
     pub state: &'a mut ConversationState,
@@ -136,47 +135,11 @@ fn compute_tools_signature(msg: &DisplayMessage) -> u64 {
     hasher.finish()
 }
 
-const LOGO_ART: &[&str] = &[
-    r" ____   _____ __   __ _   _ __  __",
-    r"/ ___| |_   _|\ \ / /| \ | |\ \/ /",
-    r"\___ \   | |   \ V / |  \| | \  / ",
-    r" ___) |  | |    | |  | |\  | /  \ ",
-    r"|____/   |_|    |_|  |_| \_|/_/\_\",
-];
-const LOGO_SUBTITLE: &str = "c   o   d   e";
-
-const HINTS: &[(&str, &str)] = &[
-    ("^P",    "command palette"),
-    ("^T",    "focus diff"),
-    ("^M",    "switch model"),
-    ("/help", "show help"),
-];
-
 fn render_empty_state(area: Rect, buf: &mut Buffer) {
-    let mut lines: Vec<Line<'static>> = Vec::new();
-
-    let top_pad = area.height.saturating_sub(16) / 3;
-    for _ in 0..top_pad { lines.push(Line::from("")); }
-
-    lines.extend(build_logo_lines());
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
-        format!("v{}", env!("CARGO_PKG_VERSION")),
-        Style::default().fg(theme::get_text_muted()),
-    )));
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
-        "────────────────────".to_string(),
-        Style::default().fg(theme::get_border()),
-    )));
-    lines.push(Line::from(""));
-
-    lines.extend(build_hint_lines());
-    lines.push(Line::from(""));
-    lines.push(Line::from(Span::styled(
-        "type a message to begin…".to_string(),
-        Style::default().fg(theme::get_text_muted()).add_modifier(Modifier::ITALIC),
-    )));
-
+    let content = build_empty_lines();
+    let height = u16::try_from(content.len()).unwrap_or(area.height);
+    let top_pad = area.height.saturating_sub(height) / 2;
+    let mut lines: Vec<Line<'static>> = vec![Line::from(""); usize::from(top_pad)];
+    lines.extend(content);
     Paragraph::new(lines).alignment(Alignment::Center).render(area, buf);
 }

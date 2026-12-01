@@ -24,7 +24,6 @@ pub struct Theme {
     pub background: Color,
     pub background_panel: Color,
     pub background_element: Color,
-    pub background_menu: Color,
     pub text_muted: Color,
     pub border: Color,
     pub border_active: Color,
@@ -70,7 +69,6 @@ pub fn set_theme(id: &str) -> bool {
 #[allow(non_snake_case)] pub fn get_background()         -> Color { get_current().background }
 #[allow(non_snake_case)] pub fn get_background_panel()   -> Color { get_current().background_panel }
 #[allow(non_snake_case)] pub fn get_background_element() -> Color { get_current().background_element }
-#[allow(non_snake_case)] pub fn get_background_menu()    -> Color { get_current().background_menu }
 #[allow(non_snake_case)] pub fn get_text_muted()         -> Color { get_current().text_muted }
 #[allow(non_snake_case)] pub fn get_border()             -> Color { get_current().border }
 #[allow(non_snake_case)] pub fn get_border_active()      -> Color { get_current().border_active }
@@ -87,5 +85,13 @@ pub fn blend(fg: Color, bg: Color, amount: f32) -> Color {
             Color::Rgb(mix(fr, br), mix(fg_, bg_), mix(fb, bb))
         }
         _ => bg,
+    }
+}
+
+pub fn compute_contrast_text(bg: Color) -> Color {
+    const LIGHT_LUMA: f32 = 150.0;
+    match bg {
+        Color::Rgb(r, g, b) if 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b) > LIGHT_LUMA => get_background(),
+        _ => Color::Rgb(255, 255, 255),
     }
 }

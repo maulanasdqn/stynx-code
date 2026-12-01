@@ -36,16 +36,17 @@ fn list_body_lines(text: &str, visible_body: usize) -> Vec<&str> {
 }
 
 fn paint_panel_background(area: Rect, buf: &mut Buffer, accent: Color) {
+    let panel = theme::get_background_panel();
     for y in area.y..area.y + area.height {
         for x in area.x..area.x + area.width {
-            buf[(x, y)].set_style(Style::default().bg(theme::get_background()));
+            buf[(x, y)].set_style(Style::default().bg(panel));
         }
     }
 
     for y in area.y..area.y + area.height {
         buf[(area.x, y)]
             .set_char('▌')
-            .set_style(Style::default().fg(accent).bg(theme::get_background()));
+            .set_style(Style::default().fg(accent).bg(panel));
     }
 }
 
@@ -58,10 +59,10 @@ fn build_header_line(frame: char, accent: Color) -> Line<'static> {
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(
-            "thinking",
+            " Thinking",
             Style::default()
-                .fg(theme::get_subtle())
-                .add_modifier(Modifier::ITALIC),
+                .fg(theme::get_text_muted())
+                .add_modifier(Modifier::BOLD),
         ),
     ])
 }
@@ -78,14 +79,13 @@ impl<'a> Widget for ThinkingPanel<'a> {
         let body_lines = list_body_lines(self.text, visible_body);
 
         let accent = theme::get_iris();
-        let bar_col = theme::get_overlay();
+        let area = Rect { x: area.x + 1, width: area.width.saturating_sub(3), ..area };
 
         paint_panel_background(area, buf, accent);
 
         let pad: u16 = 2;
         let inner_x = area.x + pad;
         let inner_width = area.width.saturating_sub(pad + 1) as usize;
-        let _ = bar_col;
 
         let header = build_header_line(frame, accent);
 

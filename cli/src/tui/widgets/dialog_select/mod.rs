@@ -5,7 +5,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, Paragraph, Widget},
+    widgets::{Clear, Widget},
 };
 
 use crate::tui::state::DialogOption;
@@ -56,106 +56,73 @@ impl<'a> DialogSelect<'a> {
     }
 
     fn render_title(&self, area: Rect, buf: &mut Buffer) {
-        Paragraph::new(Line::from(Span::styled(
-            format!(" {} ", self.title),
-            Style::default()
-                .fg(theme::get_text())
-                .bg(theme::get_background_panel())
-                .add_modifier(Modifier::BOLD),
-        )))
-        .style(Style::default().bg(theme::get_background_panel()))
-        .render(area, buf);
+        let title = Line::from(Span::styled(
+            self.title.to_string(),
+            Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD),
+        ));
+        buf.set_line(area.x, area.y, &title, area.width);
     }
 
     fn render_query(&self, area: Rect, buf: &mut Buffer) {
-        let query_display = if self.query.is_empty() {
-            Line::from(vec![
-                Span::styled("  › ", Style::default().fg(theme::get_accent()).bg(theme::get_background_panel())),
-                Span::styled(
-                    "type to filter…",
-                    Style::default()
-                        .fg(theme::get_text_muted())
-                        .bg(theme::get_background_panel())
-                        .add_modifier(Modifier::ITALIC),
-                ),
-            ])
+        let band = theme::get_background_element();
+        buf.set_style(area, Style::default().bg(band));
+        let text = if self.query.is_empty() {
+            Span::styled("type to filter…", Style::default().fg(theme::get_text_muted()))
         } else {
-            Line::from(vec![
-                Span::styled("  › ", Style::default().fg(theme::get_accent()).bg(theme::get_background_panel())),
-                Span::styled(
-                    self.query.to_string(),
-                    Style::default().fg(theme::get_text()).bg(theme::get_background_panel()),
-                ),
-                Span::styled("▏", Style::default().fg(theme::get_accent()).bg(theme::get_background_panel())),
-            ])
+            Span::styled(format!("{}▏", self.query), Style::default().fg(theme::get_text()))
         };
-        Paragraph::new(query_display)
-            .style(Style::default().bg(theme::get_background_panel()))
-            .render(area, buf);
+        let line = Line::from(vec![Span::styled(" ⌕  ", Style::default().fg(theme::get_text_muted())), text]);
+        buf.set_line(area.x, area.y, &line, area.width);
     }
 
     fn render_footer(&self, area: Rect, buf: &mut Buffer) {
-        let footer = build_footer_line(self.footer_hint);
-        for x in area.x..area.x + area.width {
-            buf[(x, area.y)].set_style(Style::default().bg(theme::get_background_element()));
-        }
-        Paragraph::new(footer)
-            .style(Style::default().bg(theme::get_background_element()))
-            .render(area, buf);
+        buf.set_line(area.x, area.y, &build_footer_line(self.footer_hint), area.width);
     }
 }
 
-fn render_divider(area: Rect, buf: &mut Buffer) {
-    let divider_line = "─".repeat(area.width as usize);
-    Paragraph::new(Line::from(Span::styled(
-        divider_line,
-        Style::default().fg(theme::get_border()).bg(theme::get_background_panel()),
-    )))
-    .render(area, buf);
-}
-
 fn build_footer_line(footer_hint: Option<&str>) -> Line<'static> {
-    let key_style = Style::default().fg(theme::get_text()).bg(theme::get_background_panel());
-    let label_style = Style::default().fg(theme::get_text_muted()).bg(theme::get_background_panel());
-    let close_label = match footer_hint {
-        Some(hint) => format!("close   {hint}"),
-        None => "close".to_string(),
-    };
-    Line::from(vec![
-        Span::styled(" ↑↓ ", key_style),
-        Span::styled("navigate ", label_style),
-        Span::styled("↵ ", key_style),
-        Span::styled("select ", label_style),
-        Span::styled("esc ", key_style),
-        Span::styled(close_label, label_style),
-    ])
+    let key_style = Style::default().fg(theme::get_text());
+    let label_style = Style::default().fg(theme::get_text_muted());
+    let mut spans = vec![
+        Span::styled("↑↓", key_style),
+        Span::styled(" navigate   ", label_style),
+        Span::styled("↵", key_style),
+        Span::styled(" select   ", label_style),
+        Span::styled("esc", key_style),
+        Span::styled(" close", label_style),
+    ];
+    if let Some(hint) = footer_hint {
+        spans.push(Span::styled(format!("   {hint}"), label_style));
+    }
+    Line::from(spans)
 }
 
 impl<'a> Widget for DialogSelect<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let dialog = Self::compute_dialog_rect(area);
         Clear.render(dialog, buf);
-
-        let block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(Style::default().fg(theme::get_border_active()))
-            .style(Style::default().bg(theme::get_background_panel()));
-        let inner = block.inner(dialog);
-        block.render(dialog, buf);
+        buf.set_style(dialog, Style::default().bg(theme::get_background_panel()));
+        let inner = Rect {
+            x: dialog.x + 2,
+            y: dialog.y + 1,
+            width: dialog.width.saturating_sub(4),
+            height: dialog.height.saturating_sub(2),
+        };
 
         let rows = Layout::vertical([
             Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Length(1),
+            Constraint::Length(1),
             Constraint::Min(1),
+            Constraint::Length(1),
             Constraint::Length(1),
         ])
         .split(inner);
 
         self.render_title(rows[0], buf);
-        self.render_query(rows[1], buf);
-        render_divider(rows[2], buf);
-        self.render_options(rows[3], buf);
-        self.render_footer(rows[4], buf);
+        self.render_query(rows[2], buf);
+        self.render_options(rows[4], buf);
+        self.render_footer(rows[6], buf);
     }
 }

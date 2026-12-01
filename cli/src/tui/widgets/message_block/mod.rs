@@ -1,19 +1,21 @@
+mod card;
 mod markdown_text;
 mod tool_blocks;
 mod tool_rows;
+mod user_bubble;
 
 use ratatui::{
-    style::Style,
+    style::{Modifier, Style},
     text::{Line, Span},
 };
 
 use crate::tui::state::{DisplayMessage, MessagePart};
 use crate::tui::theme;
-use super::toast::wrap_plain;
 
+use card::{CardRow, build_card, compute_card_text_width};
 use markdown_text::render_markdown;
-use tool_blocks::build_padded_line;
 use tool_rows::{truncate_text, render_tool_row};
+use user_bubble::render_user_bubble;
 
 const INDENT: &str = "   ";
 const BASH_LINES: usize = 10;
@@ -34,7 +36,7 @@ pub fn render_message(
 ) -> Vec<Line<'static>> {
     let mut lines: Vec<Line<'static>> = Vec::new();
     match msg.role.as_str() {
-        "user" => lines.extend(render_user_block(&msg.content, width)),
+        "user" => lines.extend(render_user_bubble(&msg.content, width)),
         "error" => {
             for (i, raw) in msg.content.lines().enumerate() {
                 let text = if i == 0 { format!("{INDENT}Error: {}", raw.trim_end()) } else { format!("{INDENT}{}", raw.trim_end()) };
@@ -61,25 +63,35 @@ fn find_spinner_row(message: &DisplayMessage, spin: char, thinking_active: bool)
         return None;
     }
     Some(Row::Inline(vec![Line::from(vec![
-        Span::styled(format!("{INDENT}{spin} "), Style::default().fg(theme::get_text())),
-        Span::styled("Thinking", Style::default().fg(theme::get_text())),
+        Span::styled(format!("{INDENT}{spin} "), Style::default().fg(theme::get_primary())),
+        Span::styled("Thinking", Style::default().fg(theme::get_text_muted())),
     ])]))
 }
 
 fn find_thought_row(message: &DisplayMessage, width: usize) -> Option<Row> {
-    if message.thinking.is_empty() || message.is_streaming {
+    if message.thinking.trim().is_empty() || message.is_streaming {
         return None;
     }
-    let count = message.thinking.lines().filter(|l| !l.trim().is_empty()).count();
-    let title = message.thinking.trim_start().strip_prefix("**")
-        .and_then(|rest| rest.split_once("**"))
-        .map(|(title, _)| format!(": {}", title.trim()))
-        .unwrap_or_default();
-    let dim_warning = theme::blend(theme::get_warning(), theme::get_background(), 0.6);
-    Some(Row::Inline(vec![Line::from(Span::styled(
-        truncate_text(&format!("{INDENT}+ Thought{title} · {count} lines"), width),
-        Style::default().fg(dim_warning),
-    ))]))
+    let first_line = message.thinking.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or_default();
+    let preview = first_line.trim_start_matches("**").replace("**", "");
+    let muted = Style::default().fg(theme::get_text_muted());
+    let rows = vec![
+        CardRow::from_left(vec![Span::styled("◌  Thinking", muted.add_modifier(Modifier::BOLD))]),
+        CardRow::from_left(vec![Span::styled(
+            format!("{INDENT}{}", truncate_text(&preview, compute_card_text_width(width).saturating_sub(INDENT.len()))),
+            muted.add_modifier(Modifier::ITALIC),
+        )]),
+    ];
+    Some(Row::Block(build_card(rows, width, theme::get_border())))
+}
+
+fn build_text_row(text: &str, width: usize) -> Row {
+    let mut lines = vec![Line::from(Span::styled(
+        format!("{INDENT}STYNX"),
+        Style::default().fg(theme::get_text_muted()).add_modifier(Modifier::BOLD),
+    ))];
+    lines.extend(render_markdown(text, width));
+    Row::Text(lines)
 }
 
 fn join_rows(rows: Vec<Row>) -> Vec<Line<'static>> {
@@ -103,10 +115,7 @@ fn push_footer_line(lines: &mut Vec<Line<'static>>, footer: &str) {
     if !lines.is_empty() {
         lines.push(Line::from(""));
     }
-    lines.push(Line::from(vec![
-        Span::styled(format!("{INDENT}Stynx"), Style::default().fg(theme::get_primary())),
-        Span::styled(format!(" · {footer}"), Style::default().fg(theme::get_text_muted())),
-    ]));
+    lines.push(Line::from(Span::styled(format!("{INDENT}{footer}"), Style::default().fg(theme::get_text_muted()))));
 }
 
 fn render_assistant_rows(msg: &DisplayMessage, width: usize, spin: char, thinking_active: bool, details: bool) -> Vec<Line<'static>> {
@@ -127,7 +136,7 @@ fn render_assistant_rows(msg: &DisplayMessage, width: usize, spin: char, thinkin
 
     for part in parts {
         match part {
-            MessagePart::Text(text) if !text.trim().is_empty() => rows.push(Row::Text(render_markdown(text, width))),
+            MessagePart::Text(text) if !text.trim().is_empty() => rows.push(build_text_row(text, width)),
             MessagePart::Text(_) => {}
             MessagePart::Tool(index) => {
                 if let Some(tool) = msg.tool_uses.get(*index) {
@@ -141,21 +150,5 @@ fn render_assistant_rows(msg: &DisplayMessage, width: usize, spin: char, thinkin
     if let Some(footer) = &msg.footer {
         push_footer_line(&mut lines, footer);
     }
-    lines
-}
-
-fn render_user_block(content: &str, width: usize) -> Vec<Line<'static>> {
-    let raised = theme::get_background_panel();
-    let bar = Style::default().fg(theme::get_primary()).bg(raised);
-    let text = Style::default().fg(theme::get_text()).bg(raised);
-    let text_w = width.saturating_sub(5).max(8);
-
-    let mut lines = vec![build_padded_line(vec![Span::styled("┃", bar)], width, raised)];
-    for raw in content.lines() {
-        for row in wrap_plain(raw, text_w) {
-            lines.push(build_padded_line(vec![Span::styled("┃  ", bar), Span::styled(row, text)], width, raised));
-        }
-    }
-    lines.push(build_padded_line(vec![Span::styled("┃", bar)], width, raised));
     lines
 }
