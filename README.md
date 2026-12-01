@@ -315,6 +315,8 @@ A large paste becomes a `[Pasted N lines, M chars]` token in the input.
 /doctor               check the environment
 /version              show stynx version
 /clear                clear the conversation
+/compact              summarize older turns to free up context
+/cost                 show token usage and cost
 /quit, /exit          exit
 
 /model [name]         switch model
@@ -330,12 +332,15 @@ A large paste becomes a `[Pasted N lines, M chars]` token in the input.
 /review               review the current diff
 /commit               generate a commit message
 /memory               show CLAUDE.md
+/add <path>           pin a file to every message
+/files                list the pinned files
 
 /skills                    list available skills
 /intern <task>             hand work to the first intern
 /intern <name> <task>      hand work to a specific intern by name
 /intern-bench [name]       benchmark & rank interns by capability (alias: /bench)
 
+/session [id]         open the session list, or load a session by id
 /rewind [n]           remove last n exchanges
 /export               write transcript to disk
 /copy                 copy last response to clipboard
@@ -344,7 +349,7 @@ A large paste becomes a `[Pasted N lines, M chars]` token in the input.
 /permissions          show allow / deny rules
 ```
 
-The command palette (`Ctrl+P`) has more actions: compact the session, new, rename, and export session, switch the theme, and show the status.
+The command palette (`Ctrl+P`) has more actions: new, rename, and export session, switch the theme, and show the status.
 
 > stynx uses `CLAUDE.md`, not `STYNX.md`, for the project memory. So stynx and Claude Code share the same file.
 

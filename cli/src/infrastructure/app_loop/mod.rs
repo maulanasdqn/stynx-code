@@ -6,6 +6,7 @@ mod prompt_bridges;
 mod sidebar;
 mod slash_handler;
 mod startup;
+mod tui_commands;
 mod ui_actions;
 
 use std::collections::VecDeque;

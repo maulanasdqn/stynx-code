@@ -64,6 +64,9 @@ impl AppLoop {
             self.run_intern_command(rest.trim()).await;
             return ControlFlow::Continue(());
         }
+        if self.run_tui_command(&trimmed).await {
+            return ControlFlow::Continue(());
+        }
         if trimmed.starts_with('/') {
             return self.run_slash_command(&trimmed).await;
         }
@@ -74,7 +77,7 @@ impl AppLoop {
 
     async fn run_slash_command(&mut self, trimmed: &str) -> ControlFlow<()> {
         let action = slash_handler::run_tui_slash_command(trimmed, &self.provider, self.anthropic.as_deref(), &self.config, &self.mode_flag,
-            &self.system_prompt, &self.cwd, &self.conversation, &self.skills, &mut self.pinned_files, &mut self.tui).await;
+            &self.system_prompt, &self.cwd, &self.conversation, &self.skills, &mut self.tui).await;
         match action {
             Some(CommandAction::ReplaceConversation(c)) => {
                 self.tui.state.restore_conversation(&c);
@@ -113,7 +116,7 @@ impl AppLoop {
         self.tui.state.toasts.show_success(format!("model → {effective}"));
     }
 
-    async fn load_session(&mut self, session_id: String) {
+    pub(super) async fn load_session(&mut self, session_id: String) {
         match self.session_repo.load(&session_id).await {
             Ok(Some(loaded)) => {
                 self.tui.state.restore_conversation(&loaded);

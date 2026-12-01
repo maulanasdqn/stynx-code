@@ -34,21 +34,6 @@ pub fn show_skills(skills: &[Skill]) {
     }
 }
 
-pub fn show_files(pinned_files: &[String]) {
-    if pinned_files.is_empty() { println!("  {DIM}No files pinned. Use /add <path> to pin files.{RESET}\n"); }
-    else { println!("  {DIM}Pinned files:{RESET}"); for f in pinned_files { println!("  {DIM}  · {f}{RESET}"); } println!(); }
-}
-
-pub fn add_pinned_file(path: &str, pinned_files: &mut Vec<String>) {
-    let path = path.trim().to_string();
-    if std::path::Path::new(&path).exists() {
-        println!("  {DIM}✓ Added {path} to context{RESET}\n");
-        pinned_files.push(path);
-    } else {
-        println!("  {DIM}✗ File not found: {path}{RESET}\n");
-    }
-}
-
 pub fn copy_last_response(conversation: &Conversation) {
     use std::io::Write;
     let last_text = conversation.messages.iter().rev()

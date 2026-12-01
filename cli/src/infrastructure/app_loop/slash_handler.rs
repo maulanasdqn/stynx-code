@@ -18,10 +18,9 @@ pub(super) async fn run_tui_slash_command(
     cwd: &str,
     conversation: &Conversation,
     skills: &[Skill],
-    pinned_files: &mut Vec<String>,
     tui: &mut TuiApp,
 ) -> Option<CommandAction> {
-    use crate::infrastructure::app_actions::{copy_last_response, add_pinned_file, show_files, show_skills};
+    use crate::infrastructure::app_actions::{copy_last_response, show_skills};
     use crate::infrastructure::app_help::show_help;
 
     match cmd {
@@ -30,15 +29,10 @@ pub(super) async fn run_tui_slash_command(
             tui.state.push_system_message(format!("stynx-code v{}", env!("CARGO_PKG_VERSION")));
             return None;
         }
-        "/files" => { show_files(pinned_files); return None; }
         "/copy" => { copy_last_response(conversation); return None; }
         "/help" => { show_until_enter(tui, || show_help(skills)); return None; }
         "/skills" => { show_until_enter(tui, || show_skills(skills)); return None; }
         _ => {}
-    }
-    if let Some(path) = cmd.strip_prefix("/add ") {
-        add_pinned_file(path, pinned_files);
-        return None;
     }
 
     tui.leave_alt();

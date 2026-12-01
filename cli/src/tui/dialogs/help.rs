@@ -42,7 +42,7 @@ const SLASH: &[(&str, &str)] = &[
     ("/add <path>", "Pin a file to every message"),
     ("/files", "List pinned files"),
     ("/skills", "List available skills"),
-    ("/session", "Manage sessions"),
+    ("/session [id]", "Open the session list, or load a session"),
     ("/rewind [n]", "Remove last n exchanges"),
     ("/export", "Export conversation"),
     ("/copy", "Copy last response"),
