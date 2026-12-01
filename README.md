@@ -39,7 +39,7 @@ Highlights:
 
 ## Desktop
 
-Tauri v2 + Svelte app in `stynx-code-desktop/`, targeting macOS, Windows, and Linux from one codebase. Its Rust backend links `stynx-code-app` directly, so the desktop app runs the same engine as the TUI in one process. It has two modes, toggled from the toolbar or with `⌘⇧E`.
+Native GPUI app in `stynx-code-desktop/`, targeting macOS, Windows, and Linux from one Rust codebase (no webview, no Node toolchain). It links `stynx-code-app` directly, so the desktop app runs the same engine as the TUI in one process. It has two modes, toggled from the toolbar or with `⌘⇧E`.
 
 **Chat mode** — the agent conversation, with workspaces, sessions, model and permission controls, interns, and a live diff panel for every file the agent touches.
 
@@ -50,10 +50,10 @@ Tauri v2 + Svelte app in `stynx-code-desktop/`, targeting macOS, Windows, and Li
 
 **Code mode** — a full IDE with the agent docked beside it.
 
-- **Explorer and editor** — lazy file tree, Monaco tabs, `⌘P` quick open, save with on-disk conflict detection, live reload when the agent edits an open file.
-- **Syntax highlighting** — TextMate grammars (Shiki) for every common language; extra grammars are installable on demand.
-- **Search** — find across files with case and regex toggles; format document, outline, and parameter hints.
-- **Terminal** — real PTY terminals (xterm.js) using your login shell, multiple tabs, `` ⌘` `` to toggle.
+- **Explorer and editor** — lazy file tree, editor tabs, `⌘P` quick open, save with on-disk conflict detection, live reload when the agent edits an open file.
+- **Syntax highlighting** — built-in tree-sitter grammars for the common languages.
+- **Search** — find across files with case and regex toggles; format document and go to symbol.
+- **Terminal** — real PTY terminals (`alacritty_terminal`) using your login shell, multiple tabs, `` ⌘` `` to toggle.
 - **Git** — status, stage, unstage, discard, commit, and side-by-side diffs.
 - **Language servers** — completion, hover, go to definition, and diagnostics for Rust, TypeScript, Python, Go, and C/C++; missing servers can be installed from the app.
 - **MCP marketplace** — browse the official MCP registry and add servers to the project or globally.
@@ -61,10 +61,10 @@ Tauri v2 + Svelte app in `stynx-code-desktop/`, targeting macOS, Windows, and Li
 - **Stynx Agent panel** — asks about the current file or selection (`⌘L`) with the context attached as a chip.
 
 ```bash
-cd stynx-code-desktop
-npm install
-npm run tauri dev     # develop
-npm run tauri build   # .dmg / .msi / .deb / .AppImage per host OS
+cargo run -p stynx-code-desktop -- .             # develop: open this folder
+cargo install cargo-packager --locked
+cargo build --release -p stynx-code-desktop
+cargo packager -p stynx-code-desktop --release   # .dmg / .deb / .AppImage / NSIS .exe per host OS
 ```
 
 Code mode includes code ported from [Koma](https://github.com/aula-id/koma) (Apache-2.0); see `stynx-code-desktop/THIRD_PARTY_NOTICES.md`.
@@ -485,7 +485,7 @@ The project is a 16-crate Rust workspace. Most crates follow Clean Architecture 
 - `stynx-code-tui`: `ratatui` terminal UI — state management, rendering, themes, widgets.
 - `stynx-code-app`: Application orchestration — agent tool registration, intern delegation (including background mode), system prompt assembly, main provider picker.
 - `stynx-code-truncus`: Truncus memory integration — recalls past session summaries and lessons, captures conversations, and exposes memory search tools.
-- `stynx-code-desktop`: Tauri backend for the desktop app — session commands, IDE file system, terminals, git, language servers, MCP.
+- `stynx-code-desktop`: GPUI desktop app — Chat and Code modes, IDE file system, terminals, git, language servers, MCP.
 
 ## License
 

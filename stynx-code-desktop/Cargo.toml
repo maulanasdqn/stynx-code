@@ -1,0 +1,65 @@
+[package]
+name = "stynx-code-desktop"
+version = "0.33.18"
+edition = "2024"
+description = "Cross-platform desktop app for stynx (GPUI)"
+license = "MIT"
+repository = "https://github.com/maulanasdqn/stynx-code"
+
+[[bin]]
+name = "stynx-desktop"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit = { version = "0.12", features = ["tree-sitter-languages"] }
+alacritty_terminal = "0.26"
+anyhow = { workspace = true }
+base64 = { workspace = true }
+futures = { workspace = true }
+ignore = "0.4"
+notify = "8"
+portable-pty = "0.9"
+regex = { workspace = true }
+lsp-types = { version = "0.97", features = ["proposed"] }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+similar = "2"
+tokio = { workspace = true }
+tracing = { workspace = true }
+stynx-code-app = { workspace = true }
+stynx-code-commands = { workspace = true }
+stynx-code-engine = { workspace = true }
+stynx-code-memory = { workspace = true }
+stynx-code-permission = { workspace = true }
+stynx-code-provider = { workspace = true }
+stynx-code-tools = { workspace = true }
+stynx-code-truncus = { workspace = true }
+stynx-code-types = { workspace = true }
+
+[features]
+# Saves rendered frames of the real window as PNGs (STYNX_SCREENSHOT_DIR) to
+# check the UI without screen-recording access. Development only.
+dev-screenshot = ["gpui-kit/test-support"]
+
+[dev-dependencies]
+tempfile = "3"
+
+[package.metadata.packager]
+product-name = "Stynx"
+identifier = "dev.stynx.code.desktop"
+category = "DeveloperTool"
+binaries = [{ path = "stynx-desktop", main = true }]
+icons = [
+    "assets/icons/32x32.png",
+    "assets/icons/128x128.png",
+    "assets/icons/128x128@2x.png",
+    "assets/icons/icon.icns",
+    "assets/icons/icon.ico",
+]
+resources = ["THIRD_PARTY_NOTICES.md", "licenses"]
+
+[package.metadata.packager.macos]
+minimum-system-version = "11.0"
+signing-identity = "-"

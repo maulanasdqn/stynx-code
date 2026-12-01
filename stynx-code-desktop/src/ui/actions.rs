@@ -1,0 +1,19 @@
+gpui_kit::actions!(
+    stynx,
+    [
+        Quit,
+        ToggleViewMode,
+        NewSession,
+        OpenWorkspace,
+        SaveFile,
+        QuickOpen,
+        FindInFiles,
+        ToggleTerminal,
+        AskAgent,
+        CloseTab,
+        GoToSymbol,
+        FormatDocument,
+        AllowOnce,
+        DenyPermission,
+    ]
+);

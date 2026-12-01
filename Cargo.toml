@@ -15,7 +15,7 @@ members = [
     "stynx-code-tui",
     "stynx-code-app",
     "stynx-code-truncus",
-    "stynx-code-desktop/src-tauri",
+    "stynx-code-desktop",
 ]
 resolver = "3"
 

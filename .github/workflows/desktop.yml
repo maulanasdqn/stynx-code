@@ -23,28 +23,29 @@ jobs:
           - name: macOS (Apple Silicon)
             os: macos-latest
             target: aarch64-apple-darwin
-            args: --target aarch64-apple-darwin
+            formats: app,dmg
           - name: macOS (Intel)
             os: macos-latest
             target: x86_64-apple-darwin
-            args: --target x86_64-apple-darwin
+            formats: app,dmg
           - name: Linux
             os: ubuntu-22.04
-            target: ''
-            args: ''
+            target: x86_64-unknown-linux-gnu
+            formats: deb,appimage
           - name: Windows
             os: windows-latest
-            target: ''
-            args: ''
+            target: x86_64-pc-windows-msvc
+            formats: nsis
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Linux system dependencies
-        if: matrix.os == 'ubuntu-22.04'
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libfontconfig-dev libwayland-dev libx11-xcb-dev \
+            libxkbcommon-x11-dev libxcb1-dev libvulkan1 libssl-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -54,28 +55,27 @@ jobs:
         with:
           key: desktop-${{ matrix.os }}-${{ matrix.target }}
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: stynx-code-desktop/package-lock.json
+      - name: Install cargo-packager
+        run: cargo install cargo-packager --locked
 
-      - name: Install frontend dependencies
-        working-directory: stynx-code-desktop
-        run: npm ci
+      - name: Build
+        run: cargo build --release -p stynx-code-desktop --target ${{ matrix.target }}
 
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package
+        run: cargo packager -p stynx-code-desktop --release --target ${{ matrix.target }} --formats ${{ matrix.formats }}
+
+      - uses: softprops/action-gh-release@v2
         with:
-          projectPath: stynx-code-desktop
-          tagName: ${{ inputs.tag || github.ref_name }}
-          releaseName: 'Stynx Desktop ${{ inputs.tag || github.ref_name }}'
-          releaseBody: |
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: 'Stynx Desktop ${{ inputs.tag || github.ref_name }}'
+          body: |
             Desktop app for macOS, Windows, and Linux. Download links: https://stynx.app/#download
 
             **macOS:** the app is not notarized yet. After moving Stynx to Applications, run
             `xattr -dr com.apple.quarantine /Applications/Stynx.app` once before opening it.
-          releaseDraft: false
-          prerelease: false
-          args: ${{ matrix.args }}
+          files: |
+            target/${{ matrix.target }}/release/*.dmg
+            target/${{ matrix.target }}/release/*.deb
+            target/${{ matrix.target }}/release/*.AppImage
+            target/${{ matrix.target }}/release/*-setup.exe
+          fail_on_unmatched_files: false
