@@ -136,7 +136,10 @@ mod tests {
         qa.toggle(1);
         match qa.confirm() {
             QaOutcome::Done(answer) => assert_eq!(answer, "Diff view: Right\nExtras: Stats, Paths"),
-            QaOutcome::Pending => panic!("expected done"),
+            QaOutcome::Pending => panic!(
+                "QaState::confirm returned Pending at question {}, but each question has an answer. Check how confirm ends the last question.",
+                qa.index
+            ),
         }
     }
 

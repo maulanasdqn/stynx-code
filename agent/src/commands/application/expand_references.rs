@@ -1,8 +1,13 @@
 use regex::Regex;
 use std::sync::LazyLock;
 
-static FILE_REF_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?:^|\s)@([\w./\-~]+)").expect("invalid regex"));
+const FILE_REF_PATTERN: &str = r"(?:^|\s)@([\w./\-~]+)";
+
+static FILE_REF_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(FILE_REF_PATTERN).unwrap_or_else(|err| {
+        panic!("Failed to compile the file reference pattern {FILE_REF_PATTERN:?}: {err}. Fix FILE_REF_PATTERN.")
+    })
+});
 
 const MAX_FILE_SIZE: u64 = 100 * 1024;
 
