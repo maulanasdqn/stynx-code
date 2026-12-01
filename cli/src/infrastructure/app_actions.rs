@@ -34,42 +34,40 @@ pub fn show_skills(skills: &[Skill]) {
     }
 }
 
-pub fn copy_last_response(conversation: &Conversation) {
-    use std::io::Write;
-    let last_text = conversation.messages.iter().rev()
+pub enum CopyError {
+    NoResponse,
+    MissingClipboardTool,
+}
+
+fn find_last_response(conversation: &Conversation) -> Option<String> {
+    conversation.messages.iter().rev()
         .find(|m| m.role == Role::Assistant)
         .map(|m| m.content.iter().filter_map(|b| match b {
             stynx_core::ContentBlock::Text { text } => Some(text.as_str()),
             _ => None,
-        }).collect::<Vec<_>>().join("\n"));
-    if let Some(text) = last_text {
-        let mut child = if cfg!(windows) {
-            std::process::Command::new("powershell")
-                .args(["-NoProfile", "-Command", "Set-Clipboard -Value $input"])
-                .stdin(std::process::Stdio::piped())
-                .spawn()
-        } else {
-            std::process::Command::new("sh")
-                .arg("-c")
-                .arg("xclip -selection clipboard 2>/dev/null || xsel --clipboard 2>/dev/null || pbcopy 2>/dev/null")
-                .stdin(std::process::Stdio::piped())
-                .spawn()
-        };
-        match child {
-            Ok(ref mut c) => {
-                if let Some(ref mut stdin) = c.stdin { let _ = stdin.write_all(text.as_bytes()); }
-                let _ = c.wait();
-                println!("  {DIM}✓ Copied to clipboard{RESET}\n");
-            }
-            Err(_) => {
-                if cfg!(windows) {
-                    println!("  {DIM}✗ Failed to copy (powershell not available){RESET}\n");
-                } else {
-                    println!("  {DIM}✗ Install xclip or xsel for clipboard support{RESET}\n");
-                }
-            }
-        }
+        }).collect::<Vec<_>>().join("\n"))
+}
+
+fn spawn_clipboard_writer() -> std::io::Result<std::process::Child> {
+    if cfg!(windows) {
+        std::process::Command::new("powershell")
+            .args(["-NoProfile", "-Command", "Set-Clipboard -Value $input"])
+            .stdin(std::process::Stdio::piped())
+            .spawn()
     } else {
-        println!("  {DIM}No response to copy.{RESET}\n");
+        std::process::Command::new("sh")
+            .arg("-c")
+            .arg("xclip -selection clipboard 2>/dev/null || xsel --clipboard 2>/dev/null || pbcopy 2>/dev/null")
+            .stdin(std::process::Stdio::piped())
+            .spawn()
     }
+}
+
+pub fn copy_last_response(conversation: &Conversation) -> Result<(), CopyError> {
+    use std::io::Write;
+    let text = find_last_response(conversation).ok_or(CopyError::NoResponse)?;
+    let mut child = spawn_clipboard_writer().map_err(|_| CopyError::MissingClipboardTool)?;
+    if let Some(ref mut stdin) = child.stdin { let _ = stdin.write_all(text.as_bytes()); }
+    let _ = child.wait();
+    Ok(())
 }
