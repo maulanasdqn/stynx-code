@@ -26,9 +26,6 @@ pub enum SlashCommand {
     Effort(String),
     Usage,
     Copy,
-    Login,
-    Logout,
-    Vim,
     Version,
     Quit,
 }

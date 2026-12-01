@@ -24,6 +24,7 @@ impl AppLoop {
             "/cost" => self.show_cost(),
             "/files" => self.show_pinned_files(),
             "/session" => open_session_list(&mut self.tui.state),
+            "/add" => self.tui.state.toasts.show_warning("usage: /add <path>"),
             _ => return self.run_argument_command(trimmed).await,
         }
         true

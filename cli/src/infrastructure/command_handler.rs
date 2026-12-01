@@ -35,7 +35,10 @@ pub async fn run_slash_command(
         return Some(start_plan_task(task, mode_flag));
     }
 
-    let cmd = parse_command(input)?;
+    let Some(cmd) = parse_command(input) else {
+        let name = input.split_whitespace().next().unwrap_or(input);
+        return Some(CommandAction::Output(format!("Unknown command: {name}. Type /help to see the commands.")));
+    };
 
     if let SlashCommand::Model(ref name) = cmd {
         return select_model(name, provider, mode_flag);
