@@ -28,7 +28,7 @@ icons = [
     "assets/icons/icon.icns",
     "assets/icons/icon.ico",
 ]
-resources = ["THIRD_PARTY_NOTICES.md", "licenses"]
+resources = ["THIRD_PARTY_NOTICES.md"]
 
 [package.metadata.packager.macos]
 minimum-system-version = "11.0"

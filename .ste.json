@@ -1,4 +1,4 @@
 {
   "lexicon": "LEXICON.md",
-  "exclude": ["target/*", "assets/*", "desktop/assets/*", "desktop/licenses/*"]
+  "exclude": ["target/*", "assets/*", "desktop/assets/*"]
 }

@@ -4,8 +4,8 @@
 
 Portions of the Stynx desktop IDE (Code mode) are derived from **Koma**,
 https://github.com/aula-id/koma, Copyright the Koma authors (aula-id),
-licensed under the Apache License, Version 2.0. The full license text is in
-[`licenses/koma-APACHE-2.0.txt`](licenses/koma-APACHE-2.0.txt).
+licensed under the Apache License, Version 2.0. The full license text is at
+https://www.apache.org/licenses/LICENSE-2.0.
 
 These files were modified by Stynx: they were translated from Koma's Rust host
 (and earlier its TypeScript/React UI), renamed, restructured, and adapted to
