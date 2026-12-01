@@ -5,7 +5,7 @@ edition = "2024"
 description = "The stynx agent: engine, sessions, commands, and app assembly"
 license = "MIT"
 repository = "https://github.com/maulanasdqn/stynx-code"
-readme = "../README.md"
+readme = "README.md"
 
 [dependencies]
 stynx-core = { workspace = true }

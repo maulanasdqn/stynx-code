@@ -1,92 +1,94 @@
-# Stynx Desktop (cross-platform)
+# stynx-desktop
 
-A native GPUI app for the stynx engine, targeting macOS, Windows, and Linux.
-It is one Rust binary: the UI is built with [GPUI](https://gpui.rs) through
-[`gpui-kit`](https://gpui-kit.com) (GPUI plus the gpui-component library), and
-it links `stynx-agent` directly, so the app runs the same engine as the TUI
-in one process. Engine work runs on a tokio runtime; engine events reach the
-UI over a channel and are applied to GPUI entities on the main thread.
+`stynx-desktop` is the native desktop app of stynx for macOS, Windows, and Linux.
+It is one Rust binary, `stynx-desktop`. It uses [GPUI](https://gpui.rs) through
+[`gpui-kit`](https://gpui-kit.com), which adds the gpui-component library.
+
+The app links `stynx-agent` directly. So it runs the same engine as the terminal app, in one process.
+The engine runs on a tokio runtime. A channel sends the engine events to the UI.
+The UI applies them to GPUI entities on the main thread.
 
 ## Layout
 
-- `src/domain/` — plain data types (UI events, session, git, LSP, MCP models).
-- `src/application/` — UI-independent services: the engine session and
-  dispatch loop, permission/question bridges, workspace file system, git,
-  language servers, terminals (PTY), MCP registry and config, interns.
-- `src/state/` — GPUI models: `AppState` (workspace, session, settings),
-  `ChatState` (transcript, queue, attachments, references, file changes),
-  `IdeState` (file tree, documents, git status, diagnostics), and pure helpers
-  (tool titles, diffs, Q&A parsing, mentions, fuzzy matching).
-- `src/ui/` — views: toolbar, sidebar, chat (transcript, composer, prompt
-  cards), files-changed panel, and `ui/ide/` for Code mode.
+| Folder | Contents |
+|---|---|
+| `src/domain/` | Plain data types: UI events, session, git, LSP, and MCP models. |
+| `src/application/` | Services with no UI: the engine session and its event loop, the permission and question bridges, the workspace files, git, language servers, terminals, the MCP registry and config, and interns. |
+| `src/state/` | GPUI models: `AppState` (workspace, session, settings), `ChatState` (transcript, queue, attachments, references, file changes), and `IdeState` (file tree, documents, git status, diagnostics). Also pure functions for tool titles, diffs, Q&A forms, mentions, and fuzzy search. |
+| `src/ui/` | The views: toolbar, sidebar, chat, the panel of changed files, and `ui/ide/` for Code mode. |
+| `src/runtime.rs`, `src/prefs.rs` | The tokio runtime, and the app preferences in `~/.stynx/desktop.json`. |
 
 ## Chat mode
 
-The agent conversation with workspaces, saved sessions, model and permission
-controls, reference documents, interns, and a live diff panel for every file
-the agent touches (select diff lines and quote them into the composer).
+Chat mode shows the agent conversation. It has workspaces, saved sessions, model and permission controls, reference documents, and interns.
+A diff panel shows each file that the agent changes. You can select diff lines and quote them in the composer.
 
-## Code mode (IDE)
+## Code mode
 
-Switch between Chat and Code with the toolbar control or ⌘⇧E. Code mode is a
-lightweight IDE on the agent's workspace, ported from
-[Koma](https://github.com/aula-id/koma) (see `THIRD_PARTY_NOTICES.md`):
+Code mode is a small IDE on the workspace of the agent. The IDE starts the first time that you open Code mode, so Chat mode stays light.
+Parts of Code mode come from [Koma](https://github.com/aula-id/koma). See `THIRD_PARTY_NOTICES.md`.
 
-- Explorer, editor tabs, quick open (⌘P), save (⌘S) guarded against on-disk
-  changes; agent edits refresh open files.
-- Syntax highlighting with built-in tree-sitter grammars (Rust, TypeScript,
-  JavaScript, Python, Go, C/C++, Java, Kotlin, Swift, Ruby, PHP, HTML, CSS,
-  JSON, TOML, YAML, Markdown, SQL, Bash and more).
-- Search across files (⌘⇧F) with case and regex options.
-- Integrated terminal (⌘\`) backed by a real PTY and `alacritty_terminal`.
-- Source Control: stage, unstage, discard, commit, side-by-side diffs.
-- Language servers: completions, hover, go to definition (⌘-click or F12),
-  diagnostics, format document (⇧⌥F) and go to symbol (⌘⇧O). npm-based servers
-  install into `~/.stynx/lsp` from Extensions → LSP.
-- MCP marketplace: search the official registry and install servers into
-  `.mcp.json` or `~/.claude/mcp.json` from Extensions → MCP.
-- Interns: add, edit and remove delegate models and their API keys.
-- Stynx Agent panel (⌘L): the same conversation, with the open file or the
-  selected code attached as context.
+- Explorer, editor tabs, and quick open. A save fails when the file changed on disk. Agent edits reload the open files.
+- Syntax colors from built-in tree-sitter grammars. The languages include Rust, TypeScript, JavaScript, Python, Go, C/C++, Java, Kotlin, Swift, Ruby, PHP, HTML, CSS, JSON, TOML, YAML, Markdown, SQL, Bash, and more.
+- Search across files, with case and regex options.
+- Terminals with a real PTY, through `alacritty_terminal`.
+- Source control: stage, unstage, discard, commit, and diffs side by side.
+- Language servers: completion, hover, go to definition, diagnostics, format document, and go to symbol. Extensions → LSP installs npm servers into `~/.stynx/lsp`.
+- MCP marketplace: Extensions → MCP searches the official registry. It adds a server to `.mcp.json` or `~/.claude/mcp.json`.
+- Interns: add, edit, and remove intern models and their API keys.
+- Stynx Agent panel: the same conversation, with the open file or the selected code as context.
 
-The IDE is built the first time Code mode opens, so Chat stays light.
+## Shortcuts
+
+On Windows and Linux, use Ctrl in place of ⌘.
+
+| Key | Action |
+|---|---|
+| ⌘⇧E | Switch between Chat mode and Code mode. |
+| ⌘N | Start a new session. |
+| ⌘S | Save the file. |
+| ⌘P | Open quick open. |
+| ⌘⇧F | Search across files. |
+| ⌘` | Show or hide the terminal. |
+| ⌘L | Ask the agent about the file or the selection. |
+| ⌘W | Close the tab. |
+| ⌘⇧O | Go to a symbol. |
+| ⇧⌥F | Format the document. |
+| F12 or ⌘-click | Go to the definition. |
+| Enter / Esc | Allow or deny a permission request. |
 
 ## Develop
 
-```bash
-cargo run -p stynx-desktop                 # opens the last workspace
-cargo run -p stynx-desktop -- . --code     # open a folder, start in Code mode
+```sh
+cargo run -p stynx-desktop                 # open the last workspace
+cargo run -p stynx-desktop -- . --code     # open a folder in Code mode
 cargo test -p stynx-desktop
 ```
 
-No Node toolchain is needed. On macOS the Metal shaders are compiled at
-runtime, so the Command Line Tools are enough (no full Xcode).
+The app needs no Node toolchain. On macOS, GPUI compiles the Metal shaders at run time. So the Command Line Tools are enough, and you do not need Xcode.
 
-To check the UI without screen-recording access, the `dev-screenshot` feature
-saves rendered frames of the real window and then quits:
+The `dev-screenshot` feature saves frames of the real window as PNG files, and then the app stops.
+Use it to check the UI without screen-recording access. Put a `;` between the steps:
 
-```bash
-STYNX_SCREENSHOT_DIR=/tmp/shots STYNX_SCREENSHOT_STEPS="chat,code,git,quick" \
+```sh
+STYNX_SCREENSHOT_DIR=/tmp/shots STYNX_SCREENSHOT_STEPS="chat;code;git;quick" \
   cargo run -p stynx-desktop --features dev-screenshot -- .
 ```
 
 ## Build installers
 
-Packaging uses [cargo-packager](https://github.com/crabnebula-dev/cargo-packager)
-with the config in `Cargo.toml` (`[package.metadata.packager]`):
+[cargo-packager](https://github.com/crabnebula-dev/cargo-packager) makes the installers.
+Its config is in `Cargo.toml`, in `[package.metadata.packager]`.
 
-```bash
+```sh
 cargo install cargo-packager --locked
 cargo build --release -p stynx-desktop
-cargo packager -p stynx-desktop --release   # .app/.dmg, .deb/.AppImage, or NSIS .exe per host OS
+cargo packager -p stynx-desktop --release   # .app/.dmg, .deb/.AppImage, or NSIS .exe for the host OS
 ```
 
-The `Desktop release` workflow builds and publishes these for every
-`desktop-v*` tag.
+The `Desktop release` workflow builds and publishes the installers for each `desktop-v*` tag.
 
 ## Platform notes
 
-- Linux needs the GPUI system libraries: `libxkbcommon-x11`, `libwayland`,
-  `libfontconfig`, `libx11-xcb` and a Vulkan driver.
-- The engine's bash tool assumes a POSIX shell; on Windows run under WSL or
-  Git Bash until a PowerShell adapter lands in `stynx-tools`.
+- On Linux, GPUI needs these system libraries: `libxkbcommon-x11`, `libwayland`, `libfontconfig`, `libx11-xcb`, and a Vulkan driver.
+- The `bash` tool of the engine needs a POSIX shell. On Windows, run the app under WSL or Git Bash. `stynx-tools` has a `powershell` tool, but the app does not register it yet.

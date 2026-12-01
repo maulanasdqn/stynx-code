@@ -5,7 +5,7 @@ edition = "2024"
 description = "Cross-platform desktop app for stynx (GPUI)"
 license = "MIT"
 repository = "https://github.com/maulanasdqn/stynx-code"
-readme = "../README.md"
+readme = "README.md"
 
 [[bin]]
 name = "stynx-desktop"

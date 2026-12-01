@@ -5,7 +5,7 @@ edition = "2024"
 description = "Shared types, errors, and settings for stynx"
 license = "MIT"
 repository = "https://github.com/maulanasdqn/stynx-code"
-readme = "../README.md"
+readme = "README.md"
 
 [dependencies]
 async-trait = { workspace = true }
