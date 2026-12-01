@@ -11,7 +11,7 @@ An AI coding assistant for the terminal and the desktop.
             c o d e
 ```
 
-![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 The product is `stynx-code`. The command that you type is `stynx`.
 
@@ -528,4 +528,4 @@ The dependency order is `core` → `providers`, `tools` → `agent` → `cli`, `
 
 ## License
 
-MIT
+stynx-code is under the MIT license. See [`LICENSE`](LICENSE).
