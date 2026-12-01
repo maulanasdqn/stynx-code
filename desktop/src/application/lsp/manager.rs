@@ -76,10 +76,7 @@ impl LspRegistry {
         let root = self.root.clone();
         let name = spec.name;
         let notify = move |method: String, params: Value| emit_notification(&events, &root, name, &method, params);
-        let init = match find_typescript_sdk(&self.root).filter(|_| spec.needs_tsdk) {
-            Some(sdk) => json!({ "typescript": { "tsdk": sdk.to_string_lossy() } }),
-            None => Value::Null,
-        };
+        let init = self.detect_init_options(spec);
         match LspServer::start(&program, args, &self.root, self.path_var.as_deref(), init, notify).await {
             Ok(server) => {
                 self.emit_status(spec, "ready", format!("{} ready", spec.name));
@@ -87,15 +84,17 @@ impl LspRegistry {
                 Some(server)
             }
             Err(error) => {
-                let error = if error.contains("unavailable for the active toolchain") {
-                    format!("{error} — run `rustup component add rust-analyzer`")
-                } else {
-                    error
-                };
-                self.emit_status(spec, "error", error);
+                self.emit_status(spec, "error", format_start_error(error));
                 self.servers.insert(spec.id, Slot::Unavailable);
                 None
             }
+        }
+    }
+
+    fn detect_init_options(&self, spec: &ServerSpec) -> Value {
+        match find_typescript_sdk(&self.root).filter(|_| spec.needs_tsdk) {
+            Some(sdk) => json!({ "typescript": { "tsdk": sdk.to_string_lossy() } }),
+            None => Value::Null,
         }
     }
 
@@ -134,6 +133,14 @@ impl LspRegistry {
                 server.shutdown().await;
             }
         }
+    }
+}
+
+fn format_start_error(error: String) -> String {
+    if error.contains("unavailable for the active toolchain") {
+        format!("{error} — run `rustup component add rust-analyzer`")
+    } else {
+        error
     }
 }
 

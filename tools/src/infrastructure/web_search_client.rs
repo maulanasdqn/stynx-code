@@ -63,33 +63,8 @@ fn parse_duckduckgo_results(html: &str, max: usize) -> Vec<SearchResult> {
         let url = extract_href(href_area).unwrap_or_default();
 
         let after_marker = link_start + link_marker.len();
-        let title = if let Some(gt) = html[after_marker..].find('>') {
-            let text_start = after_marker + gt + 1;
-            if let Some(end_tag) = html[text_start..].find("</a>") {
-                strip_tags(&html[text_start..text_start + end_tag])
-            } else {
-                String::new()
-            }
-        } else {
-            String::new()
-        };
-
-        let snippet_marker = "class=\"result__snippet\"";
-        let snippet = if let Some(snippet_start) = html[after_marker..].find(snippet_marker) {
-            let snippet_start = after_marker + snippet_start + snippet_marker.len();
-            if let Some(gt) = html[snippet_start..].find('>') {
-                let text_start = snippet_start + gt + 1;
-                if let Some(end) = html[text_start..].find("</") {
-                    strip_tags(&html[text_start..text_start + end])
-                } else {
-                    String::new()
-                }
-            } else {
-                String::new()
-            }
-        } else {
-            String::new()
-        };
+        let title = parse_result_title(html, after_marker);
+        let snippet = parse_result_snippet(html, after_marker);
 
         pos = after_marker;
 
@@ -105,6 +80,38 @@ fn parse_duckduckgo_results(html: &str, max: usize) -> Vec<SearchResult> {
     }
 
     results
+}
+
+fn parse_result_title(html: &str, after_marker: usize) -> String {
+    if let Some(gt) = html[after_marker..].find('>') {
+        let text_start = after_marker + gt + 1;
+        if let Some(end_tag) = html[text_start..].find("</a>") {
+            strip_tags(&html[text_start..text_start + end_tag])
+        } else {
+            String::new()
+        }
+    } else {
+        String::new()
+    }
+}
+
+fn parse_result_snippet(html: &str, after_marker: usize) -> String {
+    let snippet_marker = "class=\"result__snippet\"";
+    if let Some(snippet_start) = html[after_marker..].find(snippet_marker) {
+        let snippet_start = after_marker + snippet_start + snippet_marker.len();
+        if let Some(gt) = html[snippet_start..].find('>') {
+            let text_start = snippet_start + gt + 1;
+            if let Some(end) = html[text_start..].find("</") {
+                strip_tags(&html[text_start..text_start + end])
+            } else {
+                String::new()
+            }
+        } else {
+            String::new()
+        }
+    } else {
+        String::new()
+    }
 }
 
 fn extract_href(html: &str) -> Option<String> {

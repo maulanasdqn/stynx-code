@@ -8,8 +8,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::message_scroller::{MessageScroller, MessageScrollerState};
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Context, Entity, FontWeight, IntoElement, ParentElement as _,
-    Render, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _,
+    AnyElement, App, AppContext as _, Context, Entity, FontWeight, Hsla, IntoElement,
+    ParentElement as _, Render, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _,
 };
 
 use crate::state::app_state::{AppState, ViewMode};
@@ -75,23 +75,16 @@ impl ChatView {
     pub fn set_agent_empty(&mut self, empty: EmptyRenderer) {
         self.agent_empty = Some(empty);
     }
-}
 
-impl Render for ChatView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = *theme::get_palette(cx);
+    fn render_transcript(&self, surface: Hsla, cx: &App) -> MessageScroller {
         let feed_len = self.chat.read(cx).feed().len();
         let streaming = self.chat.read(cx).is_streaming();
-        let is_empty = self.rows == 0;
-        let in_agent_panel = self.app.read(cx).view_mode() == ViewMode::Code;
-        let surface = if in_agent_panel { palette.agent_surface } else { palette.text_bg };
-
         let chat = self.chat.clone();
         let feed_ui = self.feed_ui.clone();
         let prompts = self.prompts.clone();
         let trailing = self.trailing.clone();
         let toggle = self.toggle_row();
-        let list = MessageScroller::new("transcript", self.scroller.clone(), move |index, _window, cx| {
+        MessageScroller::new("transcript", self.scroller.clone(), move |index, _window, cx| {
             if index < feed_len {
                 let Some(item) = chat.read(cx).feed().get(index).cloned() else {
                     return div().into_any_element();
@@ -103,19 +96,21 @@ impl Render for ChatView {
                     .child(feed::render_item(&item, &feed_ui, toggle.clone(), streaming_last, cx))
                     .into_any_element();
             }
-            match trailing.get(index - feed_len) {
-                Some(Trailing::Prompts) => div().px_5().py_1p5().child(prompts.clone()).into_any_element(),
-                Some(Trailing::Typing) => div()
-                    .px_5()
-                    .py_1p5()
-                    .child(h_flex().child(feed::render_typing_indicator(*theme::get_palette(cx))))
-                    .into_any_element(),
-                None => div().into_any_element(),
-            }
+            render_trailing_row(trailing.get(index - feed_len), &prompts, cx)
         })
         .with_bottom_fade(surface)
         .flex_1()
-        .min_h_0();
+        .min_h_0()
+    }
+}
+
+impl Render for ChatView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let palette = *theme::get_palette(cx);
+        let is_empty = self.rows == 0;
+        let in_agent_panel = self.app.read(cx).view_mode() == ViewMode::Code;
+        let surface = if in_agent_panel { palette.agent_surface } else { palette.text_bg };
+        let list = self.render_transcript(surface, cx);
 
         let empty = is_empty.then(|| match self.agent_empty.as_ref().filter(|_| in_agent_panel) {
             Some(render) => render(window, cx),
@@ -132,6 +127,18 @@ impl Render for ChatView {
             })
             .children(self.render_queue(cx))
             .child(div().px_4().pb_4().child(self.composer.clone()))
+    }
+}
+
+fn render_trailing_row(trailing: Option<&Trailing>, prompts: &Entity<PromptsView>, cx: &App) -> AnyElement {
+    match trailing {
+        Some(Trailing::Prompts) => div().px_5().py_1p5().child(prompts.clone()).into_any_element(),
+        Some(Trailing::Typing) => div()
+            .px_5()
+            .py_1p5()
+            .child(h_flex().child(feed::render_typing_indicator(*theme::get_palette(cx))))
+            .into_any_element(),
+        None => div().into_any_element(),
     }
 }
 

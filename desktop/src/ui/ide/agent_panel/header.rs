@@ -28,55 +28,65 @@ impl AgentPanel {
             .border_b_1()
             .border_color(palette.agent_edge)
             .child(Icon::new(IconName::Sparkles).small().text_color(palette.accent))
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Stynx Agent"))
-                    .child(div().text_xs().text_color(palette.secondary).truncate().child(model)),
-            )
-            .child(
-                h_flex()
-                    .gap_1()
-                    .max_w(px(140.))
-                    .text_xs()
-                    .text_color(palette.secondary)
-                    .map(|row| {
-                        if streaming {
-                            row.child(Spinner::new().xsmall())
-                        } else {
-                            row.child(div().size(px(6.)).rounded_full().bg(palette.green))
-                        }
-                    })
-                    .child(div().truncate().child(status)),
-            )
-            .child({
-                let chat = self.chat.clone();
-                Button::new("agent-new")
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::SquarePen)
-                    .tooltip("New conversation")
-                    .disabled(streaming)
-                    .on_click(move |_, _, cx| chat.update(cx, |chat, cx| chat.start_new_session(cx)))
-            })
-            .child({
-                let app = self.app.clone();
-                Button::new("agent-expand")
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Maximize2)
-                    .tooltip("Open in Chat mode")
-                    .on_click(move |_, _, cx| app.update(cx, |app, cx| app.set_view_mode(ViewMode::Chat, cx)))
-            })
-            .child({
-                let ide = self.ide.clone();
-                Button::new("agent-hide")
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::X)
-                    .tooltip("Hide agent")
-                    .on_click(move |_, _, cx| ide.update(cx, |ide, cx| ide.set_agent_visible(false, cx)))
-            })
+            .child(render_title(model, palette))
+            .child(render_status(streaming, status, palette))
+            .child(self.render_new_button(streaming))
+            .child(self.render_expand_button())
+            .child(self.render_hide_button())
     }
+
+    fn render_new_button(&self, is_streaming: bool) -> impl IntoElement {
+        let chat = self.chat.clone();
+        Button::new("agent-new")
+            .ghost()
+            .xsmall()
+            .icon(IconName::SquarePen)
+            .tooltip("New conversation")
+            .disabled(is_streaming)
+            .on_click(move |_, _, cx| chat.update(cx, |chat, cx| chat.start_new_session(cx)))
+    }
+
+    fn render_expand_button(&self) -> impl IntoElement {
+        let app = self.app.clone();
+        Button::new("agent-expand")
+            .ghost()
+            .xsmall()
+            .icon(IconName::Maximize2)
+            .tooltip("Open in Chat mode")
+            .on_click(move |_, _, cx| app.update(cx, |app, cx| app.set_view_mode(ViewMode::Chat, cx)))
+    }
+
+    fn render_hide_button(&self) -> impl IntoElement {
+        let ide = self.ide.clone();
+        Button::new("agent-hide")
+            .ghost()
+            .xsmall()
+            .icon(IconName::X)
+            .tooltip("Hide agent")
+            .on_click(move |_, _, cx| ide.update(cx, |ide, cx| ide.set_agent_visible(false, cx)))
+    }
+}
+
+fn render_title(model: String, palette: Palette) -> impl IntoElement {
+    v_flex()
+        .flex_1()
+        .min_w_0()
+        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Stynx Agent"))
+        .child(div().text_xs().text_color(palette.secondary).truncate().child(model))
+}
+
+fn render_status(is_streaming: bool, status: String, palette: Palette) -> impl IntoElement {
+    h_flex()
+        .gap_1()
+        .max_w(px(140.))
+        .text_xs()
+        .text_color(palette.secondary)
+        .map(|row| {
+            if is_streaming {
+                row.child(Spinner::new().xsmall())
+            } else {
+                row.child(div().size(px(6.)).rounded_full().bg(palette.green))
+            }
+        })
+        .child(div().truncate().child(status))
 }

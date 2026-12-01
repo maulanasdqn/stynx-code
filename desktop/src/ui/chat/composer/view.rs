@@ -67,6 +67,43 @@ impl Composer {
                 )
         })))
     }
+
+    fn render_stop_button(&self) -> Button {
+        let chat = self.chat.clone();
+        Button::new("stop")
+            .icon(IconName::CircleStop)
+            .danger()
+            .rounded(gpui_kit::component::button::ButtonRounded::Large)
+            .tooltip("Stop")
+            .on_click(move |_, _, cx| chat.update(cx, |chat, cx| chat.cancel(cx)))
+    }
+
+    fn render_send_button(can_send: bool, cx: &mut Context<Self>) -> Button {
+        Button::new("send")
+            .icon(IconName::ArrowUp)
+            .primary()
+            .disabled(!can_send)
+            .tooltip("Send")
+            .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))
+    }
+
+    fn render_footer(&self, send: Button) -> impl IntoElement {
+        h_flex()
+            .px_2()
+            .pb_2()
+            .gap_1()
+            .child({
+                let chat = self.chat.clone();
+                Button::new("attach")
+                    .ghost()
+                    .small()
+                    .icon(IconName::Paperclip)
+                    .tooltip("Attach image")
+                    .on_click(move |_, _, cx| chat.update(cx, |chat, cx| chat.pick_images(cx)))
+            })
+            .child(div().flex_1())
+            .child(send)
+    }
 }
 
 impl Render for Composer {
@@ -80,22 +117,7 @@ impl Render for Composer {
         let suggestions = self.list_suggestions(cx);
         let above = self.find_active_hooks(cx).cloned().map(|hooks| (hooks.above)(window, cx));
 
-        let send = if streaming {
-            let chat = self.chat.clone();
-            Button::new("stop")
-                .icon(IconName::CircleStop)
-                .danger()
-                .rounded(gpui_kit::component::button::ButtonRounded::Large)
-                .tooltip("Stop")
-                .on_click(move |_, _, cx| chat.update(cx, |chat, cx| chat.cancel(cx)))
-        } else {
-            Button::new("send")
-                .icon(IconName::ArrowUp)
-                .primary()
-                .disabled(!can_send)
-                .tooltip("Send")
-                .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))
-        };
+        let send = if streaming { self.render_stop_button() } else { Self::render_send_button(can_send, cx) };
 
         v_flex()
             .id("composer")
@@ -119,22 +141,6 @@ impl Render for Composer {
                     .pt_3()
                     .child(Textarea::new(&self.input).appearance(false).bg(palette.panel)),
             )
-            .child(
-                h_flex()
-                    .px_2()
-                    .pb_2()
-                    .gap_1()
-                    .child({
-                        let chat = self.chat.clone();
-                        Button::new("attach")
-                            .ghost()
-                            .small()
-                            .icon(IconName::Paperclip)
-                            .tooltip("Attach image")
-                            .on_click(move |_, _, cx| chat.update(cx, |chat, cx| chat.pick_images(cx)))
-                    })
-                    .child(div().flex_1())
-                    .child(send),
-            )
+            .child(self.render_footer(send))
     }
 }

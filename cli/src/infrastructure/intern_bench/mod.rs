@@ -65,13 +65,7 @@ pub async fn run_intern_bench(
     judge_hooks: HooksConfig,
     filter: Option<&str>,
 ) -> (String, String) {
-    let selected: Vec<&Arc<InternTool>> = interns
-        .iter()
-        .filter(|t| match filter {
-            Some(f) => t.label().eq_ignore_ascii_case(f),
-            None => true,
-        })
-        .collect();
+    let selected = select_interns(interns, filter);
 
     if selected.is_empty() {
         let message = match filter {
@@ -93,28 +87,7 @@ pub async fn run_intern_bench(
     let mut reports: Vec<InternReport> = Vec::new();
 
     for intern in &selected {
-        let mut results: Vec<TaskResult> = Vec::new();
-        for task in BENCH_TASKS {
-            let started = Instant::now();
-            let output = match tokio::time::timeout(PER_TASK_TIMEOUT, intern.run_task(task.prompt)).await {
-                Ok(Ok(out)) => out,
-                Ok(Err(e)) => format!("[intern error] {e}"),
-                Err(_) => "[timeout] intern did not finish in time".to_string(),
-            };
-            let secs = started.elapsed().as_secs_f64();
-            let (score, note) = judge(&judge_engine, task, &output).await;
-            results.push(TaskResult {
-                task_id: task.id,
-                category: task.category,
-                score,
-                secs,
-                note,
-            });
-        }
-        reports.push(InternReport {
-            name: intern.label().to_string(),
-            results,
-        });
+        reports.push(run_intern_tasks(intern, &judge_engine).await);
     }
 
     reports.sort_by(|a, b| {
@@ -125,4 +98,43 @@ pub async fn run_intern_bench(
     });
 
     (format_summary(&reports), format_markdown(&reports))
+}
+
+fn select_interns<'a>(interns: &'a [Arc<InternTool>], filter: Option<&str>) -> Vec<&'a Arc<InternTool>> {
+    interns
+        .iter()
+        .filter(|t| match filter {
+            Some(f) => t.label().eq_ignore_ascii_case(f),
+            None => true,
+        })
+        .collect()
+}
+
+async fn run_intern_tasks(intern: &InternTool, judge_engine: &QueryEngine) -> InternReport {
+    let mut results: Vec<TaskResult> = Vec::new();
+    for task in BENCH_TASKS {
+        results.push(run_bench_task(intern, task, judge_engine).await);
+    }
+    InternReport {
+        name: intern.label().to_string(),
+        results,
+    }
+}
+
+async fn run_bench_task(intern: &InternTool, task: &BenchTask, judge_engine: &QueryEngine) -> TaskResult {
+    let started = Instant::now();
+    let output = match tokio::time::timeout(PER_TASK_TIMEOUT, intern.run_task(task.prompt)).await {
+        Ok(Ok(out)) => out,
+        Ok(Err(e)) => format!("[intern error] {e}"),
+        Err(_) => "[timeout] intern did not finish in time".to_string(),
+    };
+    let secs = started.elapsed().as_secs_f64();
+    let (score, note) = judge(judge_engine, task, &output).await;
+    TaskResult {
+        task_id: task.id,
+        category: task.category,
+        score,
+        secs,
+        note,
+    }
 }

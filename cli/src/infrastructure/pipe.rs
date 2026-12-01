@@ -14,15 +14,7 @@ pub async fn run_pipe(
     extra_prompt: Option<&str>,
     json_mode: bool,
 ) -> Result<(), String> {
-    let mut stdin_buf = String::new();
-    std::io::stdin()
-        .read_to_string(&mut stdin_buf)
-        .map_err(|e| format!("failed to read stdin: {e}"))?;
-
-    let prompt = match extra_prompt {
-        Some(p) => format!("{p}\n\n```\n{stdin_buf}\n```"),
-        None => stdin_buf,
-    };
+    let prompt = read_pipe_prompt(extra_prompt)?;
 
     let content = expand_message_content(&prompt);
     let conversation = Conversation {
@@ -48,18 +40,35 @@ pub async fn run_pipe(
         .map_err(|e| e.to_string())?;
 
     if json_mode {
-        let final_text = result.messages.last()
-            .map(|m| extract_text(&m.content))
-            .unwrap_or_default();
-        let output = serde_json::json!({
-            "response": final_text,
-            "input_tokens": total_input.load(Ordering::Relaxed),
-            "output_tokens": total_output.load(Ordering::Relaxed),
-        });
-        println!("{}", serde_json::to_string_pretty(&output).unwrap_or_default());
+        report_json_result(&result, &total_input, &total_output);
     }
 
     Ok(())
+}
+
+fn read_pipe_prompt(extra_prompt: Option<&str>) -> Result<String, String> {
+    let mut stdin_buf = String::new();
+    std::io::stdin()
+        .read_to_string(&mut stdin_buf)
+        .map_err(|e| format!("failed to read stdin: {e}"))?;
+
+    let prompt = match extra_prompt {
+        Some(p) => format!("{p}\n\n```\n{stdin_buf}\n```"),
+        None => stdin_buf,
+    };
+    Ok(prompt)
+}
+
+fn report_json_result(result: &Conversation, total_input: &AtomicU64, total_output: &AtomicU64) {
+    let final_text = result.messages.last()
+        .map(|m| extract_text(&m.content))
+        .unwrap_or_default();
+    let output = serde_json::json!({
+        "response": final_text,
+        "input_tokens": total_input.load(Ordering::Relaxed),
+        "output_tokens": total_output.load(Ordering::Relaxed),
+    });
+    println!("{}", serde_json::to_string_pretty(&output).unwrap_or_default());
 }
 
 fn extract_text(blocks: &[ContentBlock]) -> String {

@@ -7,15 +7,7 @@ pub fn build_diff_for(tool: &str, input_json: &str) -> Vec<DiffLine> {
     let context_lines = 2usize;
 
     if tool == "file_write" {
-        let content = v.get("content").and_then(|c| c.as_str()).unwrap_or("");
-        return content
-            .lines()
-            .take(max_lines)
-            .map(|l| DiffLine {
-                kind: DiffLineKind::Added,
-                text: l.to_string(),
-            })
-            .collect();
+        return build_write_diff(&v, max_lines);
     }
 
     let old_s = v.get("old_string").and_then(|s| s.as_str()).unwrap_or("");
@@ -24,17 +16,9 @@ pub fn build_diff_for(tool: &str, input_json: &str) -> Vec<DiffLine> {
     let old_lines: Vec<&str> = old_s.split('\n').collect();
     let new_lines: Vec<&str> = new_s.split('\n').collect();
 
-    let mut p = 0;
-    while p < old_lines.len() && p < new_lines.len() && old_lines[p] == new_lines[p] {
-        p += 1;
-    }
+    let p = compute_common_prefix(&old_lines, &new_lines);
 
-    let mut s = 0;
-    while s < old_lines.len() - p && s < new_lines.len() - p
-        && old_lines[old_lines.len() - 1 - s] == new_lines[new_lines.len() - 1 - s]
-    {
-        s += 1;
-    }
+    let s = compute_common_suffix(&old_lines, &new_lines, p);
 
     let mut out: Vec<DiffLine> = Vec::new();
 
@@ -61,6 +45,36 @@ pub fn build_diff_for(tool: &str, input_json: &str) -> Vec<DiffLine> {
     }
 
     out
+}
+
+fn build_write_diff(input: &serde_json::Value, max_lines: usize) -> Vec<DiffLine> {
+    let content = input.get("content").and_then(|c| c.as_str()).unwrap_or("");
+    content
+        .lines()
+        .take(max_lines)
+        .map(|l| DiffLine {
+            kind: DiffLineKind::Added,
+            text: l.to_string(),
+        })
+        .collect()
+}
+
+fn compute_common_prefix(old_lines: &[&str], new_lines: &[&str]) -> usize {
+    let mut prefix = 0;
+    while prefix < old_lines.len() && prefix < new_lines.len() && old_lines[prefix] == new_lines[prefix] {
+        prefix += 1;
+    }
+    prefix
+}
+
+fn compute_common_suffix(old_lines: &[&str], new_lines: &[&str], prefix: usize) -> usize {
+    let mut suffix = 0;
+    while suffix < old_lines.len() - prefix && suffix < new_lines.len() - prefix
+        && old_lines[old_lines.len() - 1 - suffix] == new_lines[new_lines.len() - 1 - suffix]
+    {
+        suffix += 1;
+    }
+    suffix
 }
 
 pub fn build_excerpt(text: &str, max_lines: usize, max_width: usize) -> Vec<String> {

@@ -44,24 +44,13 @@ impl SidebarView {
         let subscriptions = vec![
             cx.observe_in(&app, window, |this, _, window, cx| this.sync(window, cx)),
             cx.subscribe_in(&provider, window, |this, _, event: &SelectEvent<Choices>, _, cx| {
-                let SelectEvent::Confirm(Some(choice)) = event else { return };
-                let current = this.app.read(cx).session_settings().map(|info| info.current_provider.clone());
-                if current.as_deref() != Some(choice.as_ref()) {
-                    let choice = choice.to_string();
-                    this.app.update(cx, |app, cx| app.select_provider(choice, cx));
-                }
+                this.apply_provider_choice(event, cx)
             }),
             cx.subscribe_in(&model, window, |this, _, event: &SelectEvent<Choices>, _, cx| {
-                if let SelectEvent::Confirm(Some(choice)) = event {
-                    let choice = choice.to_string();
-                    this.app.update(cx, |app, cx| app.set_model(&choice, cx));
-                }
+                this.apply_model_choice(event, cx)
             }),
             cx.subscribe_in(&mode, window, |this, _, event: &SelectEvent<Choices>, _, cx| {
-                let SelectEvent::Confirm(Some(choice)) = event else { return };
-                if let Some(mode) = ModeChoice::ALL.into_iter().find(|mode| mode.label() == choice.as_ref()) {
-                    this.app.update(cx, |app, cx| app.set_mode(mode, cx));
-                }
+                this.apply_mode_choice(event, cx)
             }),
             cx.subscribe_in(&model_input, window, |this, input, event: &InputEvent, _, cx| {
                 if let InputEvent::PressEnter { .. } = event {
@@ -80,6 +69,29 @@ impl SidebarView {
             model_input,
             synced_info: None,
             _subscriptions: subscriptions,
+        }
+    }
+
+    fn apply_provider_choice(&self, event: &SelectEvent<Choices>, cx: &mut Context<Self>) {
+        let SelectEvent::Confirm(Some(choice)) = event else { return };
+        let current = self.app.read(cx).session_settings().map(|info| info.current_provider.clone());
+        if current.as_deref() != Some(choice.as_ref()) {
+            let choice = choice.to_string();
+            self.app.update(cx, |app, cx| app.select_provider(choice, cx));
+        }
+    }
+
+    fn apply_model_choice(&self, event: &SelectEvent<Choices>, cx: &mut Context<Self>) {
+        if let SelectEvent::Confirm(Some(choice)) = event {
+            let choice = choice.to_string();
+            self.app.update(cx, |app, cx| app.set_model(&choice, cx));
+        }
+    }
+
+    fn apply_mode_choice(&self, event: &SelectEvent<Choices>, cx: &mut Context<Self>) {
+        let SelectEvent::Confirm(Some(choice)) = event else { return };
+        if let Some(mode) = ModeChoice::ALL.into_iter().find(|mode| mode.label() == choice.as_ref()) {
+            self.app.update(cx, |app, cx| app.set_mode(mode, cx));
         }
     }
 }

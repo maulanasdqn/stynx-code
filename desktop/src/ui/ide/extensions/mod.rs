@@ -13,7 +13,7 @@ use gpui_kit::{
     ParentElement as _, Render, Styled as _, Subscription, Window, div,
 };
 
-use crate::ui::theme;
+use crate::ui::theme::{self, Palette};
 use mcp::McpTab;
 use servers::{ServersEvent, ServersTab};
 
@@ -75,47 +75,53 @@ impl Render for ExtensionsPanel {
         };
         v_flex()
             .size_full()
-            .child(
-                h_flex()
-                    .gap_1()
-                    .pl_3()
-                    .pr_2()
-                    .pt_2()
-                    .pb_1()
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(palette.secondary)
-                            .child("Extensions"),
-                    )
-                    .child(
-                        Button::new("extensions-refresh")
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::RefreshCw)
-                            .tooltip("Refresh")
-                            .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
-                    ),
-            )
-            .child(
-                div().px_3().pb_2().child(
-                    TabBar::new("extensions-sections")
-                        .segmented()
-                        .small()
-                        .w_full()
-                        .selected_index(match self.section {
-                            Section::Servers => 0,
-                            Section::Mcp => 1,
-                        })
-                        .child(Tab::new().label("LSP").flex_1())
-                        .child(Tab::new().label("MCP").flex_1())
-                        .on_click(cx.listener(|this, index: &usize, _, cx| {
-                            this.select(if *index == 0 { Section::Servers } else { Section::Mcp }, cx)
-                        })),
-                ),
-            )
+            .child(Self::render_header(palette, cx))
+            .child(self.render_section_tabs(cx))
             .child(div().flex_1().min_h_0().child(body))
+    }
+}
+
+impl ExtensionsPanel {
+    fn render_header(palette: Palette, cx: &Context<Self>) -> impl IntoElement {
+        h_flex()
+            .gap_1()
+            .pl_3()
+            .pr_2()
+            .pt_2()
+            .pb_1()
+            .child(
+                div()
+                    .flex_1()
+                    .text_sm()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(palette.secondary)
+                    .child("Extensions"),
+            )
+            .child(
+                Button::new("extensions-refresh")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::RefreshCw)
+                    .tooltip("Refresh")
+                    .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+            )
+    }
+
+    fn render_section_tabs(&self, cx: &Context<Self>) -> impl IntoElement {
+        div().px_3().pb_2().child(
+            TabBar::new("extensions-sections")
+                .segmented()
+                .small()
+                .w_full()
+                .selected_index(match self.section {
+                    Section::Servers => 0,
+                    Section::Mcp => 1,
+                })
+                .child(Tab::new().label("LSP").flex_1())
+                .child(Tab::new().label("MCP").flex_1())
+                .on_click(cx.listener(|this, index: &usize, _, cx| {
+                    this.select(if *index == 0 { Section::Servers } else { Section::Mcp }, cx)
+                })),
+        )
     }
 }

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub struct Skill {
     pub name: String,
@@ -64,16 +64,7 @@ fn load_skills_from_dir(dir: &str, skills: &mut Vec<Skill>, skills_dir_only: boo
         let p = entry.path();
 
         if p.is_dir() {
-            let skill_file = p.join("SKILL.md");
-            let skill_file_lower = p.join("skill.md");
-            let actual = if skill_file.is_file() {
-                Some(skill_file)
-            } else if skill_file_lower.is_file() {
-                Some(skill_file_lower)
-            } else {
-                None
-            };
-            if let Some(file_path) = actual {
+            if let Some(file_path) = find_skill_file(&p) {
                 let dir_name = p.file_name()
                     .and_then(|n| n.to_str())
                     .unwrap_or_default()
@@ -92,6 +83,18 @@ fn load_skills_from_dir(dir: &str, skills: &mut Vec<Skill>, skills_dir_only: boo
                 && !skills.iter().any(|s| s.name == skill.name) {
                     skills.push(skill);
                 }
+    }
+}
+
+fn find_skill_file(dir: &Path) -> Option<PathBuf> {
+    let skill_file = dir.join("SKILL.md");
+    let skill_file_lower = dir.join("skill.md");
+    if skill_file.is_file() {
+        Some(skill_file)
+    } else if skill_file_lower.is_file() {
+        Some(skill_file_lower)
+    } else {
+        None
     }
 }
 

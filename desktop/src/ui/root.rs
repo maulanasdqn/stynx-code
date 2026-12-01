@@ -1,9 +1,11 @@
+mod layout;
+
 use futures::channel::mpsc;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::{
     AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
+    Render, Styled as _, Subscription, Window, div,
 };
 
 use crate::state::app_state::{AppState, ViewMode};
@@ -127,38 +129,7 @@ impl StynxWindow {
 impl Render for StynxWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *theme::get_palette(cx);
-        let app = self.app.read(cx);
-        let mode = app.view_mode();
-        let show_sidebar = app.show_sidebar();
-        let show_files = app.show_files();
-        let needs_workspace = app.needs_workspace();
-        let boot_error = app.boot_error().map(str::to_string);
-
-        let body = if needs_workspace {
-            self.render_welcome(cx).into_any_element()
-        } else if mode == ViewMode::Code
-            && let Some(ide) = &self.ide
-        {
-            ide.clone().into_any_element()
-        } else {
-            h_flex()
-                .flex_1()
-                .min_h_0()
-                .items_stretch()
-                .child(div().flex_1().min_w(px(400.)).flex().child(self.chat_view.clone()))
-                .when(show_files, |row| {
-                    row.child(
-                        div()
-                            .w(gpui_kit::relative(0.42))
-                            .min_w(px(360.))
-                            .flex()
-                            .pr_2()
-                            .pb_2()
-                            .child(self.files.clone()),
-                    )
-                })
-                .into_any_element()
-        };
+        let body = self.render_body(cx);
 
         v_flex()
             .id("stynx-window")
@@ -176,37 +147,6 @@ impl Render for StynxWindow {
                 this.app.update(cx, |app, cx| app.pick_workspace(cx));
             }))
             .child(toolbar::render(&self.app, &self.chat, window, cx))
-            .child(
-                h_flex()
-                    .flex_1()
-                    .min_h_0()
-                    .items_stretch()
-                    .when(show_sidebar, |row| {
-                        row.child(div().w(px(272.)).flex_shrink_0().flex().pl_2().pb_2().child(self.sidebar.clone()))
-                    })
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .min_h_0()
-                            .when_some(boot_error, |column, error| {
-                                column.child(
-                                    div()
-                                        .mx_4()
-                                        .mb_2()
-                                        .px_3()
-                                        .py_2()
-                                        .rounded(cx.theme().radius)
-                                        .bg(palette.red.opacity(0.12))
-                                        .border_1()
-                                        .border_color(palette.red.opacity(0.4))
-                                        .text_color(palette.red)
-                                        .text_sm()
-                                        .child(format!("Could not start the engine: {error}")),
-                                )
-                            })
-                            .child(body),
-                    ),
-            )
+            .child(self.render_content_row(body, cx))
     }
 }

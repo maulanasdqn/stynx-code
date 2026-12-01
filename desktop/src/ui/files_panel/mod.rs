@@ -6,7 +6,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
-    Context, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    AnyElement, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, ScrollHandle, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
     prelude::FluentBuilder as _, px,
 };
@@ -81,36 +81,10 @@ impl Render for FilesPanel {
         let palette = *theme::get_palette(cx);
         let changes = self.chat.read(cx).changes().to_vec();
         let last_id = changes.last().map(|change| change.id);
-        let header = h_flex()
-            .gap_2()
-            .px_4()
-            .py_3()
-            .border_b_1()
-            .border_color(palette.separator)
-            .child(Icon::new(IconName::Diff).small().text_color(palette.secondary))
-            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Diff"))
-            .child(div().flex_1())
-            .when(!changes.is_empty(), |row| {
-                row.child(
-                    div()
-                        .px_2()
-                        .rounded_full()
-                        .bg(palette.hover)
-                        .text_xs()
-                        .text_color(palette.secondary)
-                        .child(changes.len().to_string()),
-                )
-            });
+        let header = render_header(&changes, palette);
 
         let body = if changes.is_empty() {
-            v_flex()
-                .flex_1()
-                .items_center()
-                .justify_center()
-                .gap_2()
-                .child(Icon::new(IconName::FileSearch).large().text_color(palette.tertiary))
-                .child(div().text_sm().text_color(palette.secondary).child("No changes yet"))
-                .into_any_element()
+            render_empty_state(palette)
         } else {
             v_flex()
                 .id("changes-list")
@@ -138,4 +112,38 @@ impl Render for FilesPanel {
             .child(header)
             .child(body)
     }
+}
+
+fn render_header(changes: &[FileChange], palette: theme::Palette) -> impl IntoElement {
+    h_flex()
+        .gap_2()
+        .px_4()
+        .py_3()
+        .border_b_1()
+        .border_color(palette.separator)
+        .child(Icon::new(IconName::Diff).small().text_color(palette.secondary))
+        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("Diff"))
+        .child(div().flex_1())
+        .when(!changes.is_empty(), |row| {
+            row.child(
+                div()
+                    .px_2()
+                    .rounded_full()
+                    .bg(palette.hover)
+                    .text_xs()
+                    .text_color(palette.secondary)
+                    .child(changes.len().to_string()),
+            )
+        })
+}
+
+fn render_empty_state(palette: theme::Palette) -> AnyElement {
+    v_flex()
+        .flex_1()
+        .items_center()
+        .justify_center()
+        .gap_2()
+        .child(Icon::new(IconName::FileSearch).large().text_color(palette.tertiary))
+        .child(div().text_sm().text_color(palette.secondary).child("No changes yet"))
+        .into_any_element()
 }

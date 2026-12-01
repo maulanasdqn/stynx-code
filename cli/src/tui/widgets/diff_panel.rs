@@ -6,7 +6,7 @@ use ratatui::{
     widgets::{Block, Borders, Paragraph, Widget},
 };
 
-use crate::tui::state::{AppState, DiffLineKind, ToolUseStatus};
+use crate::tui::state::{AppState, DiffLine, DiffLineKind, DisplayToolUse, ToolUseStatus};
 use crate::tui::theme;
 
 pub struct DiffPanel<'a> {
@@ -43,6 +43,37 @@ fn truncate_path(path: &str, width: usize) -> String {
     format!("…{}", chars[chars.len() - keep..].iter().collect::<String>())
 }
 
+fn build_edit_header(tool: &DisplayToolUse, cwd: &str, width: usize) -> Line<'static> {
+    let path = extract_tool_path(&tool.input_json).unwrap_or_else(|| tool.name.clone());
+    let path = path.strip_prefix(cwd).map(|p| p.trim_start_matches('/').to_string()).unwrap_or(path);
+    let (added, removed) = tool.diff.iter().fold((0, 0), |(a, r), line| match line.kind {
+        DiffLineKind::Added => (a + 1, r),
+        DiffLineKind::Removed => (a, r + 1),
+        DiffLineKind::Context => (a, r),
+    });
+    let stats = format!(" +{added} -{removed}");
+    Line::from(vec![
+        Span::styled(
+            format!("  {}", truncate_path(&path, width.saturating_sub(stats.len() + 2).max(8))),
+            Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(format!(" +{added}"), Style::default().fg(theme::get_success())),
+        Span::styled(format!(" -{removed}"), Style::default().fg(theme::get_error())),
+    ])
+}
+
+fn build_diff_line(line: &DiffLine, text_width: usize) -> Line<'static> {
+    let (sign, sign_color, text_color) = match line.kind {
+        DiffLineKind::Added => ("+", theme::get_success(), theme::get_text()),
+        DiffLineKind::Removed => ("-", theme::get_error(), theme::get_text_muted()),
+        DiffLineKind::Context => (" ", theme::get_text_muted(), theme::get_text_muted()),
+    };
+    Line::from(vec![
+        Span::styled(format!("  {sign} "), Style::default().fg(sign_color)),
+        Span::styled(truncate_text(&line.text, text_width), Style::default().fg(text_color)),
+    ])
+}
+
 fn render_diff_lines(state: &AppState, width: usize) -> (Vec<Line<'static>>, usize) {
     let mut lines: Vec<Line<'static>> = Vec::new();
     let mut edits = 0;
@@ -57,39 +88,12 @@ fn render_diff_lines(state: &AppState, width: usize) -> (Vec<Line<'static>>, usi
         .filter(|tool| tool.status == ToolUseStatus::Completed && !tool.diff.is_empty());
 
     for tool in tools.collect::<Vec<_>>().into_iter().rev() {
-        let path = extract_tool_path(&tool.input_json).unwrap_or_else(|| tool.name.clone());
-        let path = path.strip_prefix(&state.cwd).map(|p| p.trim_start_matches('/').to_string()).unwrap_or(path);
-        let (added, removed) = tool.diff.iter().fold((0, 0), |(a, r), line| match line.kind {
-            DiffLineKind::Added => (a + 1, r),
-            DiffLineKind::Removed => (a, r + 1),
-            DiffLineKind::Context => (a, r),
-        });
-        let stats = format!(" +{added} -{removed}");
-
         if edits > 0 {
             lines.push(Line::from(""));
         }
         edits += 1;
-        lines.push(Line::from(vec![
-            Span::styled(
-                format!("  {}", truncate_path(&path, width.saturating_sub(stats.len() + 2).max(8))),
-                Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(format!(" +{added}"), Style::default().fg(theme::get_success())),
-            Span::styled(format!(" -{removed}"), Style::default().fg(theme::get_error())),
-        ]));
-
-        for line in &tool.diff {
-            let (sign, sign_color, text_color) = match line.kind {
-                DiffLineKind::Added => ("+", theme::get_success(), theme::get_text()),
-                DiffLineKind::Removed => ("-", theme::get_error(), theme::get_text_muted()),
-                DiffLineKind::Context => (" ", theme::get_text_muted(), theme::get_text_muted()),
-            };
-            lines.push(Line::from(vec![
-                Span::styled(format!("  {sign} "), Style::default().fg(sign_color)),
-                Span::styled(truncate_text(&line.text, text_w), Style::default().fg(text_color)),
-            ]));
-        }
+        lines.push(build_edit_header(tool, &state.cwd, width));
+        lines.extend(tool.diff.iter().map(|line| build_diff_line(line, text_w)));
     }
     (lines, edits)
 }

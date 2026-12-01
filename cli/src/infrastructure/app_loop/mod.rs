@@ -5,6 +5,7 @@ mod palette_commands;
 mod prompt_bridges;
 mod sidebar;
 mod slash_handler;
+mod startup;
 mod ui_actions;
 
 use std::collections::VecDeque;
@@ -13,8 +14,8 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::Event;
 use stynx_agent::engine::QueryEngine;
-use stynx_agent::permission::{ConfigAwarePermissionChecker, PromptBridge, PromptChoice, PromptRequest};
-use stynx_tools::{QuestionBridge, QuestionRequest, SharedQuestionBridge};
+use stynx_agent::permission::{ConfigAwarePermissionChecker, PromptChoice, PromptRequest};
+use stynx_tools::{QuestionRequest, SharedQuestionBridge};
 
 use super::agent_tool::InternTool;
 use stynx_core::{Conversation, Provider};
@@ -24,9 +25,9 @@ use tokio::sync::mpsc;
 
 use super::app_actions::save_session;
 use super::skills::Skill;
-use super::terminal::set_current_model;
 
 use sidebar::{refresh_sidebar_sessions, EngineSlot};
+use startup::{LoopChannels, apply_saved_settings, open_tui, start_input_channels};
 
 struct AppLoop {
     engine: Arc<QueryEngine>,
@@ -85,52 +86,23 @@ pub async fn run_loop(
     let total_input = Arc::new(AtomicU64::new(0));
     let total_output = Arc::new(AtomicU64::new(0));
     let pinned_files: Vec<String> = Vec::new();
-    let model_id = provider.model_name();
 
-    let mut tui = match TuiApp::new() {
-        Ok(t) => t,
-        Err(e) => { eprintln!("TUI init failed: {e}"); return; }
-    };
-    tui.state.model_name = model_id.clone();
-    tui.state.context_window = provider.context_window();
-    tui.state.git_branch = super::terminal::load_git_branch();
-    tui.state.cwd = cwd.clone();
+    let Some(mut tui) = open_tui(&provider, &cwd) else { return; };
     tui.state.restore_conversation(&conversation);
     refresh_sidebar_sessions(&session_repo, &mut tui).await;
-    let persisted = crate::tui::persistence::load();
-    crate::tui::persistence::apply_to(&mut tui.state, &persisted);
-    set_current_model(&model_id);
-    if anthropic.is_some() {
-        provider.toggle_thinking();
-    }
+    apply_saved_settings(&mut tui, &provider, anthropic.as_ref());
 
-    let (key_tx, key_rx) = mpsc::unbounded_channel::<Event>();
-    let stop = Arc::new(AtomicBool::new(false));
-    start_key_reader(key_tx, stop.clone(), pause_flag.clone());
-
-    let (prompt_bridge, prompt_rx) = PromptBridge::new();
-    permission.install_prompt_bridge(prompt_bridge);
-
-    let (question_bridge, question_rx) = QuestionBridge::new();
-    ask_user_bridge_handle.set(question_bridge);
+    let LoopChannels { key_rx, stop, prompt_rx, question_rx } =
+        start_input_channels(&pause_flag, &permission, ask_user_bridge_handle);
 
     let mut app = AppLoop {
         engine, session_repo, provider, anthropic, config, mode_flag, cwd, system_prompt,
         conversation, skills, pause_flag, permission, intern_tools,
         total_input, total_output, pinned_files, tui, key_rx, stop,
-        engine_task: None,
-        engine_started: None,
-        last_event_at: None,
-        tokens_at_start: (0, 0),
-        prompt_rx,
-        pending_prompt: None,
-        question_rx,
-        pending_question: None,
-        queued_prompts: VecDeque::new(),
-        deferred: VecDeque::new(),
-        early_keys: VecDeque::new(),
-        needs_draw: true,
-        last_signature: 0u64,
+        engine_task: None, engine_started: None, last_event_at: None, tokens_at_start: (0, 0),
+        prompt_rx, pending_prompt: None, question_rx, pending_question: None,
+        queued_prompts: VecDeque::new(), deferred: VecDeque::new(), early_keys: VecDeque::new(),
+        needs_draw: true, last_signature: 0u64,
     };
     app.run().await;
     app.save_on_exit().await;

@@ -8,10 +8,15 @@ use ratatui::{
 
 use ratatui::layout::Alignment;
 
-use crate::tui::state::conversation_state::{BlockKey, RenderedBlock};
-use crate::tui::state::{ConversationState, DisplayMessage, ToolUseStatus};
+use crate::tui::state::conversation_state::RenderedBlock;
+use crate::tui::state::{ConversationState, DisplayMessage};
 use crate::tui::theme;
-use super::message_block::render_message;
+
+mod block_cache;
+mod empty_state;
+
+use block_cache::{refresh_render_cache, BlockOptions};
+use empty_state::{build_hint_lines, build_logo_lines};
 
 pub struct MessageList<'a> {
     pub state: &'a mut ConversationState,
@@ -36,6 +41,39 @@ impl<'a> MessageList<'a> {
     }
 }
 
+fn update_scroll_offset(state: &mut ConversationState, total_rows: usize, visible: usize) -> usize {
+    if total_rows <= visible {
+        state.scroll_offset = 0;
+        return 0;
+    }
+    let max_offset = total_rows - visible;
+    let offset = if state.auto_scroll { max_offset } else { state.scroll_offset.min(max_offset) };
+    state.scroll_offset = offset;
+    offset
+}
+
+fn build_visible_lines(cache: &[RenderedBlock], offset: usize, visible: usize) -> (Vec<Line<'static>>, usize) {
+    let mut lines: Vec<Line<'static>> = Vec::new();
+    let mut row = 0usize;
+    let mut skip = 0usize;
+    let mut started = false;
+    for block in cache.iter() {
+        let end = row + block.height;
+        if end > offset && row < offset + visible {
+            if !started {
+                skip = offset - row.min(offset);
+                started = true;
+            }
+            lines.extend(block.lines.iter().cloned());
+        }
+        row = end;
+        if row >= offset + visible {
+            break;
+        }
+    }
+    (lines, skip)
+}
+
 impl<'a> Widget for MessageList<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let area = Rect {
@@ -50,76 +88,27 @@ impl<'a> Widget for MessageList<'a> {
             return;
         }
 
-        let width = area.width;
-        let theme_id = theme::get_current().id;
-        let spin = super::spinner::FRAMES[self.spinner_frame % super::spinner::FRAMES.len()];
-        let messages = &self.state.messages;
-        let cache = &mut self.state.render_cache;
-        cache.truncate(messages.len());
-
-        for (i, msg) in messages.iter().enumerate() {
-            let running_tool = msg.tool_uses.iter().any(|t| t.status == ToolUseStatus::Running);
-            let live_spinner = running_tool || (msg.is_streaming && self.thinking_active && msg.content.trim().is_empty());
-            let key = BlockKey {
-                content_len: msg.content.len(),
-                thinking_len: msg.thinking.len(),
-                streaming: msg.is_streaming,
-                width,
-                theme: theme_id,
-                spin: if live_spinner { spin } else { ' ' },
-                tools: compute_tools_signature(msg),
-                details: self.tool_details,
-            };
-            if cache.get(i).is_some_and(|block| block.key == key) {
-                continue;
-            }
-            let mut lines = render_message(msg, usize::from(width), spin, self.thinking_active, self.tool_details);
-            lines.push(Line::from(""));
-            let height = Paragraph::new(lines.clone()).wrap(Wrap { trim: false }).line_count(width);
-            let block = RenderedBlock { key, lines, height };
-            if i < cache.len() {
-                cache[i] = block;
-            } else {
-                cache.push(block);
-            }
-        }
+        let options = BlockOptions {
+            width: area.width,
+            theme_id: theme::get_current().id,
+            spin: super::spinner::FRAMES[self.spinner_frame % super::spinner::FRAMES.len()],
+            thinking_active: self.thinking_active,
+            tool_details: self.tool_details,
+        };
+        refresh_render_cache(self.state, &options);
 
         let trailing = 2usize;
-        let total_rows: usize = cache.iter().map(|block| block.height).sum::<usize>() + trailing;
+        let total_rows: usize = self.state.render_cache.iter().map(|block| block.height).sum::<usize>() + trailing;
         let visible = area.height as usize;
         self.state.total_lines = total_rows;
-
-        let offset = if total_rows <= visible {
-            self.state.scroll_offset = 0;
-            0
-        } else {
-            let max_offset = total_rows - visible;
-            let offset = if self.state.auto_scroll { max_offset } else { self.state.scroll_offset.min(max_offset) };
-            self.state.scroll_offset = offset;
-            offset
-        };
+        let offset = update_scroll_offset(self.state, total_rows, visible);
 
         let mut lines: Vec<Line<'static>> = Vec::new();
         if total_rows < visible {
             lines.resize(visible - total_rows, Line::from(""));
         }
-        let mut row = 0usize;
-        let mut skip = 0usize;
-        let mut started = false;
-        for block in cache.iter() {
-            let end = row + block.height;
-            if end > offset && row < offset + visible {
-                if !started {
-                    skip = offset - row.min(offset);
-                    started = true;
-                }
-                lines.extend(block.lines.iter().cloned());
-            }
-            row = end;
-            if row >= offset + visible {
-                break;
-            }
-        }
+        let (block_lines, skip) = build_visible_lines(&self.state.render_cache, offset, visible);
+        lines.extend(block_lines);
         lines.push(Line::from(""));
         lines.push(Line::from(""));
 
@@ -166,30 +155,10 @@ const HINTS: &[(&str, &str)] = &[
 fn render_empty_state(area: Rect, buf: &mut Buffer) {
     let mut lines: Vec<Line<'static>> = Vec::new();
 
-    let logo_w = LOGO_ART.iter().map(|s| s.chars().count()).max().unwrap_or(0);
-    let pad_to = |s: &str, w: usize| -> String {
-        let n = s.chars().count();
-        if n >= w { s.to_string() } else {
-            let extra = w - n;
-            let left = extra / 2;
-            let right = extra - left;
-            format!("{}{}{}", " ".repeat(left), s, " ".repeat(right))
-        }
-    };
-
     let top_pad = area.height.saturating_sub(16) / 3;
     for _ in 0..top_pad { lines.push(Line::from("")); }
 
-    for art in LOGO_ART {
-        lines.push(Line::from(Span::styled(
-            pad_to(art, logo_w),
-            Style::default().fg(theme::get_primary()).add_modifier(Modifier::BOLD),
-        )));
-    }
-    lines.push(Line::from(Span::styled(
-        pad_to(LOGO_SUBTITLE, logo_w),
-        Style::default().fg(theme::get_primary()),
-    )));
+    lines.extend(build_logo_lines());
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
         format!("v{}", env!("CARGO_PKG_VERSION")),
@@ -202,17 +171,7 @@ fn render_empty_state(area: Rect, buf: &mut Buffer) {
     )));
     lines.push(Line::from(""));
 
-    let key_w = HINTS.iter().map(|(k, _)| k.chars().count()).max().unwrap_or(0);
-    let label_w = HINTS.iter().map(|(_, l)| l.chars().count()).max().unwrap_or(0);
-    for (k, l) in HINTS {
-        let key = format!("{:>width$}", k, width = key_w);
-        let label = format!("{:<width$}", l, width = label_w);
-        lines.push(Line::from(vec![
-            Span::styled(key, Style::default().fg(theme::get_primary()).add_modifier(Modifier::BOLD)),
-            Span::raw("   "),
-            Span::styled(label, Style::default().fg(theme::get_text_muted())),
-        ]));
-    }
+    lines.extend(build_hint_lines());
     lines.push(Line::from(""));
     lines.push(Line::from(Span::styled(
         "type a message to begin…".to_string(),

@@ -48,33 +48,34 @@ impl PromptsView {
                         .child(TextView::markdown("permission-md", description).selectable(true)),
                 )
             })
+            .child(Self::render_permission_buttons(cx))
+    }
+
+    fn render_permission_buttons(cx: &mut Context<Self>) -> impl IntoElement {
+        h_flex()
+            .gap_2()
+            .pt_1()
             .child(
-                h_flex()
-                    .gap_2()
-                    .pt_1()
-                    .child(
-                        Button::new("perm-deny")
-                            .label("Deny")
-                            .on_click(cx.listener(|this, _, _, cx| this.respond_permission(PromptChoice::Deny, cx))),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        Button::new("perm-always")
-                            .label("Allow Always")
-                            .on_click(cx.listener(|this, _, _, cx| this.respond_permission(PromptChoice::AllowAlways, cx))),
-                    )
-                    .child(
-                        Button::new("perm-once")
-                            .primary()
-                            .label("Allow Once")
-                            .on_click(cx.listener(|this, _, _, cx| this.respond_permission(PromptChoice::AllowOnce, cx))),
-                    ),
+                Button::new("perm-deny")
+                    .label("Deny")
+                    .on_click(cx.listener(|this, _, _, cx| this.respond_permission(PromptChoice::Deny, cx))),
+            )
+            .child(div().flex_1())
+            .child(
+                Button::new("perm-always")
+                    .label("Allow Always")
+                    .on_click(cx.listener(|this, _, _, cx| this.respond_permission(PromptChoice::AllowAlways, cx))),
+            )
+            .child(
+                Button::new("perm-once")
+                    .primary()
+                    .label("Allow Once")
+                    .on_click(cx.listener(|this, _, _, cx| this.respond_permission(PromptChoice::AllowOnce, cx))),
             )
     }
 
     pub(super) fn render_question(&self, question: String, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let has_text = !self.answer.read(cx).value().trim().is_empty();
-        let answer = self.answer.clone();
         v_flex()
             .gap_3()
             .p_4()
@@ -92,27 +93,30 @@ impl PromptsView {
             )
             .child(div().text_sm().child(TextView::markdown("question-md", question).selectable(true)))
             .child(Input::new(&self.answer))
+            .child(self.render_question_buttons(has_text, cx))
+    }
+
+    fn render_question_buttons(&self, has_text: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let answer = self.answer.clone();
+        h_flex()
+            .gap_2()
             .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        Button::new("question-cancel")
-                            .label("Cancel")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.chat.update(cx, |chat, cx| chat.respond_question(None, cx))
-                            })),
-                    )
-                    .child(div().flex_1())
-                    .child(
-                        Button::new("question-send")
-                            .primary()
-                            .label("Send")
-                            .disabled(!has_text)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let text = answer.read(cx).value().to_string();
-                                this.chat.update(cx, |chat, cx| chat.respond_question(Some(text), cx))
-                            })),
-                    ),
+                Button::new("question-cancel")
+                    .label("Cancel")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.chat.update(cx, |chat, cx| chat.respond_question(None, cx))
+                    })),
+            )
+            .child(div().flex_1())
+            .child(
+                Button::new("question-send")
+                    .primary()
+                    .label("Send")
+                    .disabled(!has_text)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let text = answer.read(cx).value().to_string();
+                        this.chat.update(cx, |chat, cx| chat.respond_question(Some(text), cx))
+                    })),
             )
     }
 }

@@ -96,26 +96,34 @@ fn decode_plan(server: &Value) -> Option<McpPlan> {
     let packages = server["packages"].as_array().cloned().unwrap_or_default();
     let stdio = packages.iter().find(|p| p["transport"]["type"].as_str().unwrap_or("stdio") == "stdio");
     if let Some(pkg) = stdio {
-        let id = pkg["identifier"].as_str()?;
-        let version = pkg["version"].as_str().unwrap_or("latest");
-        let mut inputs = decode_env_inputs(&pkg["environmentVariables"]);
-        let (kind, command, mut args) = match pkg["registryType"].as_str()? {
-            "npm" => ("npm", "npx", vec!["-y".to_string(), format!("{id}@{version}")]),
-            "pypi" => ("pypi", "uvx", vec![format!("{id}@{version}")]),
-            "oci" => {
-                let mut run = vec!["run".to_string(), "-i".into(), "--rm".into()];
-                for input in &inputs {
-                    run.extend(["-e".into(), input.key.clone()]);
-                }
-                let image = if id.contains(':') { id.to_string() } else { format!("{id}:{version}") };
-                run.push(image);
-                ("oci", "docker", run)
-            }
-            _ => return None,
-        };
-        decode_arguments(&pkg["packageArguments"], &mut args, &mut inputs);
-        return Some(McpPlan { kind: kind.into(), command: command.into(), args, inputs });
+        return decode_package_plan(pkg);
     }
+    decode_remote_plan(server)
+}
+
+fn decode_package_plan(pkg: &Value) -> Option<McpPlan> {
+    let id = pkg["identifier"].as_str()?;
+    let version = pkg["version"].as_str().unwrap_or("latest");
+    let mut inputs = decode_env_inputs(&pkg["environmentVariables"]);
+    let (kind, command, mut args) = match pkg["registryType"].as_str()? {
+        "npm" => ("npm", "npx", vec!["-y".to_string(), format!("{id}@{version}")]),
+        "pypi" => ("pypi", "uvx", vec![format!("{id}@{version}")]),
+        "oci" => {
+            let mut run = vec!["run".to_string(), "-i".into(), "--rm".into()];
+            for input in &inputs {
+                run.extend(["-e".into(), input.key.clone()]);
+            }
+            let image = if id.contains(':') { id.to_string() } else { format!("{id}:{version}") };
+            run.push(image);
+            ("oci", "docker", run)
+        }
+        _ => return None,
+    };
+    decode_arguments(&pkg["packageArguments"], &mut args, &mut inputs);
+    Some(McpPlan { kind: kind.into(), command: command.into(), args, inputs })
+}
+
+fn decode_remote_plan(server: &Value) -> Option<McpPlan> {
     let remote = server["remotes"].as_array()?.first()?;
     let mut args = vec!["-y".to_string(), "mcp-remote".into(), remote["url"].as_str()?.to_string()];
     let mut inputs = Vec::new();

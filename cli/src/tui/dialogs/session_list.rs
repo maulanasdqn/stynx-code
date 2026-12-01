@@ -1,6 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::tui::state::{AppState, DialogOption, SelectKind};
+use crate::tui::state::app_state::SessionSummary;
 
 fn format_age(seconds_ago: u64) -> String {
     match seconds_ago {
@@ -8,6 +9,21 @@ fn format_age(seconds_ago: u64) -> String {
         60..=3599 => format!("{}m ago", seconds_ago / 60),
         3600..=86_399 => format!("{}h ago", seconds_ago / 3600),
         _ => format!("{}d ago", seconds_ago / 86_400),
+    }
+}
+
+struct SessionGroup<'a> {
+    category: &'a str,
+    now: u64,
+}
+
+fn push_session_options(entries: &mut Vec<DialogOption>, mut sessions: Vec<&SessionSummary>, group: SessionGroup) {
+    sessions.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    for s in sessions {
+        let opt = DialogOption::new(&s.id, &s.title)
+            .with_category(group.category)
+            .with_footer(format_age(group.now.saturating_sub(s.updated_at)));
+        entries.push(opt);
     }
 }
 
@@ -19,33 +35,21 @@ pub fn open_session_list(state: &mut AppState) {
 
     let mut entries: Vec<DialogOption> = Vec::new();
 
-    let mut pinned: Vec<_> = state
+    let pinned: Vec<_> = state
         .sidebar
         .sessions
         .iter()
         .filter(|s| s.pinned)
         .collect();
-    pinned.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-    for s in pinned {
-        let opt = DialogOption::new(&s.id, &s.title)
-            .with_category("Pinned")
-            .with_footer(format_age(now.saturating_sub(s.updated_at)));
-        entries.push(opt);
-    }
+    push_session_options(&mut entries, pinned, SessionGroup { category: "Pinned", now });
 
-    let mut today: Vec<_> = state
+    let today: Vec<_> = state
         .sidebar
         .sessions
         .iter()
         .filter(|s| !s.pinned)
         .collect();
-    today.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-    for s in today {
-        let opt = DialogOption::new(&s.id, &s.title)
-            .with_category("Recent")
-            .with_footer(format_age(now.saturating_sub(s.updated_at)));
-        entries.push(opt);
-    }
+    push_session_options(&mut entries, today, SessionGroup { category: "Recent", now });
 
     if entries.is_empty() {
         entries.push(

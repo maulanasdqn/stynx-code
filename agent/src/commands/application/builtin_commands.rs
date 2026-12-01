@@ -1,5 +1,6 @@
 mod agent;
 mod auth;
+mod command_table;
 mod config;
 mod context;
 mod dev;

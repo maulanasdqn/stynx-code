@@ -2,9 +2,10 @@ use stynx_core::errors::{AppError, AppResult};
 
 use crate::auth::domain::Credential;
 use crate::auth::infrastructure::oauth::refresh::{
-    apply_to_document, get_unix_time_ms, save_to_stynx_cache, refresh_access_token, OAuthState,
-    RefreshedTokens,
+    apply_to_document, get_unix_time_ms, save_to_stynx_cache, RefreshedTokens,
 };
+
+use super::oauth_credential::{parse_oauth_state, resolve_oauth_state};
 
 const KEYCHAIN_SERVICE: &str = "Claude Code-credentials";
 
@@ -28,57 +29,8 @@ pub fn resolve_keychain_oauth() -> AppResult<Credential> {
         .get("claudeAiOauth")
         .ok_or_else(|| AppError::Provider("no claudeAiOauth in Keychain data".to_string()))?;
 
-    let access_token = oauth
-        .get("accessToken")
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| AppError::Provider("no accessToken in OAuth data".to_string()))?
-        .to_string();
-
-    let refresh_token = oauth
-        .get("refreshToken")
-        .and_then(|v| v.as_str())
-        .map(str::to_string);
-
-    let expires_at = oauth.get("expiresAt").and_then(|v| v.as_u64()).unwrap_or(0);
-
-    let state = OAuthState {
-        access_token,
-        refresh_token,
-        expires_at_ms: expires_at,
-    };
-
-    if state.needs_refresh() {
-        if let Some(rt) = state.refresh_token.as_deref() {
-            match refresh_access_token(rt) {
-                Ok(fresh) => {
-                    save_to_keychain(&parsed, &fresh);
-                    return Ok(Credential::ClaudeCodeOAuth {
-                        access_token: fresh.access_token,
-                        expires_at: fresh.expires_at_ms,
-                    });
-                }
-                Err(e) => {
-                    tracing::warn!("Keychain OAuth token refresh failed: {e}");
-                    if state.is_expired() {
-                        return Err(AppError::Provider(
-                            "Claude Code OAuth token expired and refresh failed. Run `claude` to refresh your session."
-                                .to_string(),
-                        ));
-                    }
-                }
-            }
-        } else if state.is_expired() {
-            return Err(AppError::Provider(
-                "Claude Code OAuth token expired. Run `claude` to refresh your session."
-                    .to_string(),
-            ));
-        }
-    }
-
-    Ok(Credential::ClaudeCodeOAuth {
-        access_token: state.access_token,
-        expires_at: state.expires_at_ms,
-    })
+    let state = parse_oauth_state(oauth)?;
+    resolve_oauth_state(state, "Keychain", |fresh| save_to_keychain(&parsed, fresh))
 }
 
 fn save_to_keychain(document: &serde_json::Value, fresh: &RefreshedTokens) {

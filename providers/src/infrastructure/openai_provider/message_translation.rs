@@ -45,33 +45,9 @@ fn sanitize_tool_calls(messages: Vec<Value>) -> Vec<Value> {
         };
 
         if let Some(calls) = calls {
-            let expected: Vec<String> = calls
-                .iter()
-                .filter_map(|c| c.get("id").and_then(Value::as_str).map(str::to_string))
-                .collect();
-
-            let mut provided: std::collections::HashMap<String, Value> = std::collections::HashMap::new();
-            let mut j = i + 1;
-            while j < messages.len() && messages[j].get("role") == Some(&tool_role) {
-                if let Some(id) = messages[j].get("tool_call_id").and_then(Value::as_str) {
-                    provided.insert(id.to_string(), messages[j].clone());
-                }
-                j += 1;
-            }
-
-            for id in &expected {
-                if let Some(found) = provided.remove(id) {
-                    result.push(found);
-                } else {
-                    result.push(json!({
-                        "role": "tool",
-                        "tool_call_id": id,
-                        "content": "[no result: the tool call was interrupted before completion]",
-                    }));
-                }
-            }
-
-            i = j;
+            let (provided, next_index) = read_tool_results(&messages, i + 1, &tool_role);
+            push_tool_results(calls, provided, &mut result);
+            i = next_index;
             continue;
         }
 
@@ -79,6 +55,45 @@ fn sanitize_tool_calls(messages: Vec<Value>) -> Vec<Value> {
     }
 
     result
+}
+
+fn read_tool_results(
+    messages: &[Value],
+    start: usize,
+    tool_role: &Value,
+) -> (std::collections::HashMap<String, Value>, usize) {
+    let mut provided: std::collections::HashMap<String, Value> = std::collections::HashMap::new();
+    let mut j = start;
+    while j < messages.len() && messages[j].get("role") == Some(tool_role) {
+        if let Some(id) = messages[j].get("tool_call_id").and_then(Value::as_str) {
+            provided.insert(id.to_string(), messages[j].clone());
+        }
+        j += 1;
+    }
+    (provided, j)
+}
+
+fn push_tool_results(
+    calls: &[Value],
+    mut provided: std::collections::HashMap<String, Value>,
+    result: &mut Vec<Value>,
+) {
+    let expected: Vec<String> = calls
+        .iter()
+        .filter_map(|c| c.get("id").and_then(Value::as_str).map(str::to_string))
+        .collect();
+
+    for id in &expected {
+        if let Some(found) = provided.remove(id) {
+            result.push(found);
+        } else {
+            result.push(json!({
+                "role": "tool",
+                "tool_call_id": id,
+                "content": "[no result: the tool call was interrupted before completion]",
+            }));
+        }
+    }
 }
 
 fn push_user(msg: &Message, out: &mut Vec<Value>) {

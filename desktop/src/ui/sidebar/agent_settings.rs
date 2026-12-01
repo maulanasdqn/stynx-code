@@ -5,14 +5,20 @@ use gpui_kit::component::select::Select;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
-    Context, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div,
+    AnyElement, Context, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,
 };
 
+use crate::domain::models::InternSummary;
 use crate::ui::dialogs::TextPrompt;
 use crate::ui::theme::Palette;
 
 use super::{Choices, SidebarView, render_empty_note, render_field, render_section, render_stat_row};
+
+struct RowStyle {
+    palette: Palette,
+    mono: SharedString,
+}
 
 impl SidebarView {
     pub(super) fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -92,69 +98,79 @@ impl SidebarView {
 
     pub(super) fn render_interns_section(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let interns = self.app.read(cx).interns().to_vec();
-        let rows = interns.iter().map(|intern| {
-            let key_button = (!intern.available).then(|| {
-                let app = self.app.clone();
-                let provider = intern.provider.clone();
-                let key_env = intern.key_env.clone();
-                Button::new(SharedString::from(format!("intern-key-{}", intern.name)))
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Key)
-                    .tooltip(format!("Set {}", intern.key_env))
-                    .on_click(move |_, window, cx| {
-                        let app = app.clone();
-                        let env = key_env.clone();
-                        TextPrompt::new(format!("API key · {provider}"))
-                            .with_hint(format!("Stored to ~/.stynx/keys.json and exported as {key_env}"))
-                            .with_placeholder("Paste API key…")
-                            .masked()
-                            .open(window, cx, move |value, _, cx| {
-                                let env = env.clone();
-                                app.update(cx, |app, cx| app.save_intern_key(env, value, cx))
-                            });
-                    })
-            });
-            h_flex()
-                .items_start()
-                .gap_2()
-                .px_2()
-                .py_1()
-                .child(
-                    Icon::new(if intern.available { IconName::UserCheck } else { IconName::UserX })
-                        .small()
-                        .mt(px(2.))
-                        .text_color(if intern.available { palette.green } else { palette.secondary }),
-                )
-                .child(
-                    v_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .child(
-                            h_flex()
-                                .gap_2()
-                                .child(div().font_family(cx.theme().mono_font_family.clone()).text_sm().child(intern.name.clone()))
-                                .when(intern.available, |head| {
-                                    head.child(div().text_xs().text_color(palette.green).child("ready"))
-                                })
-                                .children(key_button),
-                        )
-                        .when(!intern.description.is_empty(), |column| {
-                            column.child(div().text_xs().text_color(palette.secondary).child(intern.description.clone()))
-                        })
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(palette.tertiary)
-                                .child(format!("{} · {}", intern.provider, intern.model)),
-                        ),
-                )
-                .into_any_element()
-        });
+        let style = RowStyle { palette, mono: cx.theme().mono_font_family.clone() };
+        let rows = interns.iter().map(|intern| self.render_intern_row(intern, &style));
         render_section("Interns", palette)
             .children(rows)
             .when(interns.is_empty(), |section| section.child(render_empty_note("No interns configured", palette)))
     }
+
+    fn render_intern_row(&self, intern: &InternSummary, style: &RowStyle) -> AnyElement {
+        let palette = style.palette;
+        let key_button = self.render_key_button(intern);
+        h_flex()
+            .items_start()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .child(
+                Icon::new(if intern.available { IconName::UserCheck } else { IconName::UserX })
+                    .small()
+                    .mt(px(2.))
+                    .text_color(if intern.available { palette.green } else { palette.secondary }),
+            )
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(render_intern_head(intern, key_button, style))
+                    .when(!intern.description.is_empty(), |column| {
+                        column.child(div().text_xs().text_color(palette.secondary).child(intern.description.clone()))
+                    })
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(palette.tertiary)
+                            .child(format!("{} · {}", intern.provider, intern.model)),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn render_key_button(&self, intern: &InternSummary) -> Option<Button> {
+        (!intern.available).then(|| {
+            let app = self.app.clone();
+            let provider = intern.provider.clone();
+            let key_env = intern.key_env.clone();
+            Button::new(SharedString::from(format!("intern-key-{}", intern.name)))
+                .ghost()
+                .xsmall()
+                .icon(IconName::Key)
+                .tooltip(format!("Set {}", intern.key_env))
+                .on_click(move |_, window, cx| {
+                    let app = app.clone();
+                    let env = key_env.clone();
+                    TextPrompt::new(format!("API key · {provider}"))
+                        .with_hint(format!("Stored to ~/.stynx/keys.json and exported as {key_env}"))
+                        .with_placeholder("Paste API key…")
+                        .masked()
+                        .open(window, cx, move |value, _, cx| {
+                            let env = env.clone();
+                            app.update(cx, |app, cx| app.save_intern_key(env, value, cx))
+                        });
+                })
+        })
+    }
+}
+
+fn render_intern_head(intern: &InternSummary, key_button: Option<Button>, style: &RowStyle) -> impl IntoElement {
+    h_flex()
+        .gap_2()
+        .child(div().font_family(style.mono.clone()).text_sm().child(intern.name.clone()))
+        .when(intern.available, |head| {
+            head.child(div().text_xs().text_color(style.palette.green).child("ready"))
+        })
+        .children(key_button)
 }
 
 fn build_model_presets(provider: &str, claude: &[String], deepseek: &[String], current: &str) -> Choices {

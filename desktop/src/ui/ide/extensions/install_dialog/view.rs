@@ -4,7 +4,7 @@ use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex,
 };
 use gpui_kit::{
-    AnyElement, Context, IntoElement, ParentElement as _, Render, SharedString, Styled as _, Window, div,
+    AnyElement, App, Context, IntoElement, ParentElement as _, Render, SharedString, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,
 };
 
@@ -41,42 +41,9 @@ impl Render for McpInstallForm {
                 form.child(div().text_sm().text_color(palette.secondary).child(self.description.clone()))
             })
             .child(render_labeled("Name", palette).child(Input::new(&self.name).small()))
-            .child(
-                render_labeled("Scope", palette).child(
-                    ButtonGroup::new("mcp-scope")
-                        .small()
-                        .outline()
-                        .w_full()
-                        .child(
-                            Button::new("mcp-scope-workspace")
-                                .flex_1()
-                                .label("This workspace")
-                                .selected(scope == Scope::Workspace),
-                        )
-                        .child(
-                            Button::new("mcp-scope-user")
-                                .flex_1()
-                                .label("All workspaces")
-                                .selected(scope == Scope::User),
-                        )
-                        .on_click(cx.listener(|form, selected: &Vec<usize>, _, cx| {
-                            form.scope = if selected.contains(&1) { Scope::User } else { Scope::Workspace };
-                            cx.notify();
-                        })),
-                ),
-            )
+            .child(render_labeled("Scope", palette).child(Self::render_scope_picker(scope, cx)))
             .children(self.fields.iter().map(|field| render_field(field, palette)))
-            .child(
-                div()
-                    .px_2p5()
-                    .py_2()
-                    .rounded(px(8.))
-                    .bg(palette.hover)
-                    .font_family(cx.theme().mono_font_family.clone())
-                    .text_xs()
-                    .text_color(palette.secondary)
-                    .child(format_preview(&self.plan, &values)),
-            )
+            .child(render_preview(format_preview(&self.plan, &values), palette, cx))
             .child(div().text_xs().text_color(palette.tertiary).child(scope.destination()))
             .when(!missing.is_empty(), |form| {
                 form.child(div().text_xs().text_color(palette.orange).child(format!("Required: {missing}")))
@@ -84,23 +51,62 @@ impl Render for McpInstallForm {
             .when_some(self.error.clone(), |form, error| {
                 form.child(div().text_sm().text_color(palette.red).child(error))
             })
+            .child(self.render_actions(ready, cx))
+    }
+}
+
+impl McpInstallForm {
+    fn render_scope_picker(scope: Scope, cx: &Context<Self>) -> impl IntoElement {
+        ButtonGroup::new("mcp-scope")
+            .small()
+            .outline()
+            .w_full()
             .child(
-                h_flex()
-                    .justify_end()
-                    .gap_2()
-                    .child(
-                        Button::new("mcp-install-cancel")
-                            .label("Cancel")
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("mcp-install-confirm")
-                            .primary()
-                            .label(if self.busy { "Installing…" } else { "Install" })
-                            .loading(self.busy)
-                            .disabled(!ready)
-                            .on_click(cx.listener(|form, _, window, cx| form.install(window, cx))),
-                    ),
+                Button::new("mcp-scope-workspace")
+                    .flex_1()
+                    .label("This workspace")
+                    .selected(scope == Scope::Workspace),
+            )
+            .child(
+                Button::new("mcp-scope-user")
+                    .flex_1()
+                    .label("All workspaces")
+                    .selected(scope == Scope::User),
+            )
+            .on_click(cx.listener(|form, selected: &Vec<usize>, _, cx| {
+                form.scope = if selected.contains(&1) { Scope::User } else { Scope::Workspace };
+                cx.notify();
+            }))
+    }
+
+    fn render_actions(&self, is_ready: bool, cx: &Context<Self>) -> impl IntoElement {
+        h_flex()
+            .justify_end()
+            .gap_2()
+            .child(
+                Button::new("mcp-install-cancel")
+                    .label("Cancel")
+                    .on_click(|_, window, cx| window.close_dialog(cx)),
+            )
+            .child(
+                Button::new("mcp-install-confirm")
+                    .primary()
+                    .label(if self.busy { "Installing…" } else { "Install" })
+                    .loading(self.busy)
+                    .disabled(!is_ready)
+                    .on_click(cx.listener(|form, _, window, cx| form.install(window, cx))),
             )
     }
+}
+
+fn render_preview(preview: String, palette: Palette, cx: &App) -> impl IntoElement {
+    div()
+        .px_2p5()
+        .py_2()
+        .rounded(px(8.))
+        .bg(palette.hover)
+        .font_family(cx.theme().mono_font_family.clone())
+        .text_xs()
+        .text_color(palette.secondary)
+        .child(preview)
 }

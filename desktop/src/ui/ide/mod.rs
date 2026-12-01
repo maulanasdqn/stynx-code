@@ -72,39 +72,9 @@ impl IdeWorkspace {
         let quick_open = cx.new(|cx| QuickOpenPalette::new(ide.clone(), window, cx));
         let lsp = cx.new(|cx| LspBridge::new(ide.clone(), cx));
 
-        let subscriptions = vec![
-            cx.observe(&ide, |_, _, cx| cx.notify()),
-            cx.subscribe(&app, |this, _, event, cx| match event {
-                AppEvent::SessionStarted { workspace_changed: true } => {
-                    this.terminal.update(cx, |terminal, cx| terminal.close_all(cx));
-                }
-                AppEvent::SessionStarted { .. } => {}
-            }),
-            cx.subscribe(&ide, |this, ide, event, cx| {
-                if let IdeEvent::RootChanged = event {
-                    let root = ide.read(cx).root_path();
-                    this.terminal.update(cx, |terminal, cx| terminal.set_cwd(root.clone(), cx));
-                    this.extensions.update(cx, |extensions, cx| extensions.set_workspace(root, cx));
-                }
-            }),
-            cx.subscribe_in(&terminal, window, |this, _, event, window, cx| match event {
-                TerminalPanelEvent::Hide => {
-                    this.ide.update(cx, |ide, cx| ide.set_terminal_visible(false, cx));
-                }
-                TerminalPanelEvent::Empty => {
-                    this.ide.update(cx, |ide, cx| ide.set_terminal_visible(false, cx));
-                    if window.focused(cx).is_none() {
-                        window.focus(&this.focus, cx);
-                    }
-                }
-            }),
-            cx.subscribe(&extensions, |this, _, event, cx| match event {
-                ExtensionsEvent::LanguageServerChanged { id } => {
-                    let id = id.clone();
-                    this._lsp.update(cx, |lsp, cx| lsp.restart_server(&id, cx));
-                }
-            }),
-        ];
+        let mut subscriptions = Self::subscribe_state(&app, &ide, cx);
+        subscriptions.push(Self::subscribe_terminal(&terminal, window, cx));
+        subscriptions.push(Self::subscribe_extensions(&extensions, cx));
 
         Self {
             ide,
@@ -122,6 +92,48 @@ impl IdeWorkspace {
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         }
+    }
+
+    fn subscribe_state(app: &Entity<AppState>, ide: &Entity<IdeState>, cx: &mut Context<Self>) -> Vec<Subscription> {
+        vec![
+            cx.observe(ide, |_, _, cx| cx.notify()),
+            cx.subscribe(app, |this, _, event, cx| match event {
+                AppEvent::SessionStarted { workspace_changed: true } => {
+                    this.terminal.update(cx, |terminal, cx| terminal.close_all(cx));
+                }
+                AppEvent::SessionStarted { .. } => {}
+            }),
+            cx.subscribe(ide, |this, ide, event, cx| {
+                if let IdeEvent::RootChanged = event {
+                    let root = ide.read(cx).root_path();
+                    this.terminal.update(cx, |terminal, cx| terminal.set_cwd(root.clone(), cx));
+                    this.extensions.update(cx, |extensions, cx| extensions.set_workspace(root, cx));
+                }
+            }),
+        ]
+    }
+
+    fn subscribe_terminal(terminal: &Entity<TerminalPanel>, window: &mut Window, cx: &mut Context<Self>) -> Subscription {
+        cx.subscribe_in(terminal, window, |this, _, event, window, cx| match event {
+            TerminalPanelEvent::Hide => {
+                this.ide.update(cx, |ide, cx| ide.set_terminal_visible(false, cx));
+            }
+            TerminalPanelEvent::Empty => {
+                this.ide.update(cx, |ide, cx| ide.set_terminal_visible(false, cx));
+                if window.focused(cx).is_none() {
+                    window.focus(&this.focus, cx);
+                }
+            }
+        })
+    }
+
+    fn subscribe_extensions(extensions: &Entity<ExtensionsPanel>, cx: &mut Context<Self>) -> Subscription {
+        cx.subscribe(extensions, |this, _, event, cx| match event {
+            ExtensionsEvent::LanguageServerChanged { id } => {
+                let id = id.clone();
+                this._lsp.update(cx, |lsp, cx| lsp.restart_server(&id, cx));
+            }
+        })
     }
 }
 

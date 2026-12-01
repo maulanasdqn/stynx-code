@@ -41,22 +41,13 @@ impl ChatState {
     }
 
     pub(super) fn apply_event(&mut self, event: UiEvent, cx: &mut Context<Self>) {
-        if !matches!(event, UiEvent::RetryNotice { .. })
-            && self.app.read(cx).status().starts_with("Overloaded")
-        {
-            self.set_status("Thinking…", cx);
-        }
+        self.reset_overload_status(&event, cx);
         match event {
             UiEvent::TextDelta { text } => self.append_delta(StreamKind::Assistant, &text),
             UiEvent::ThinkingDelta { text } => self.append_delta(StreamKind::Thinking, &text),
             UiEvent::ToolStart { name, id } => self.start_tool(name, id),
             UiEvent::ToolInput { json_chunk } => self.append_tool_input(&json_chunk),
-            UiEvent::ToolOutput { name, chunk } => {
-                self.update_tool(&name, |tool| {
-                    tool.detail.push_str(&chunk);
-                    truncate_front(&mut tool.detail, TOOL_DETAIL_CHARS);
-                });
-            }
+            UiEvent::ToolOutput { name, chunk } => self.append_tool_output(&name, &chunk),
             UiEvent::ToolResult { name, output, is_error } => {
                 self.finish_tool(&name, &output, is_error, cx)
             }
@@ -70,31 +61,12 @@ impl ChatState {
                 let qa = qa::parse(&question);
                 self.question = Some(QuestionPrompt { id, question, qa });
             }
-            UiEvent::WorkspaceMessageRequest { id, .. } => {
-                if let Some(session) = self.app.read(cx).session() {
-                    session.respond_workspace_message(
-                        id,
-                        "(workspace routing is not available in the desktop app yet)".into(),
-                    );
-                }
+            UiEvent::WorkspaceMessageRequest { id, .. } => self.respond_workspace_message(id, cx),
+            UiEvent::RetryNotice { attempt, max_attempts, delay_ms, .. } => {
+                self.set_status(format_retry_status(attempt, max_attempts, delay_ms), cx)
             }
-            UiEvent::RetryNotice { attempt, max_attempts, delay_ms, .. } => self.set_status(
-                format!(
-                    "Overloaded — retry {attempt}/{max_attempts} in {}s",
-                    (delay_ms as f64 / 1000.0).round()
-                ),
-                cx,
-            ),
-            UiEvent::Error { message } => {
-                self.stream_kind = None;
-                let id = self.next_id();
-                self.feed.push(FeedItem { id, kind: FeedKind::Assistant { text: format!("⚠️ {message}") } });
-            }
-            UiEvent::Compacted { original_turns } => {
-                self.stream_kind = None;
-                let id = self.next_id();
-                self.feed.push(FeedItem { id, kind: FeedKind::Compact { original_turns } });
-            }
+            UiEvent::Error { message } => self.push_stream_error(message),
+            UiEvent::Compacted { original_turns } => self.push_compact(original_turns),
             UiEvent::ModeChanged { mode } => {
                 self.app.update(cx, |app, cx| app.on_mode_changed(&mode, cx))
             }
@@ -104,6 +76,42 @@ impl ChatState {
             | UiEvent::SubAgentProgress { .. }
             | UiEvent::SubAgentDone { .. } => {}
         }
+    }
+
+    fn reset_overload_status(&self, event: &UiEvent, cx: &mut Context<Self>) {
+        if !matches!(event, UiEvent::RetryNotice { .. })
+            && self.app.read(cx).status().starts_with("Overloaded")
+        {
+            self.set_status("Thinking…", cx);
+        }
+    }
+
+    fn append_tool_output(&mut self, name: &str, chunk: &str) {
+        self.update_tool(name, |tool| {
+            tool.detail.push_str(chunk);
+            truncate_front(&mut tool.detail, TOOL_DETAIL_CHARS);
+        });
+    }
+
+    fn respond_workspace_message(&self, id: u64, cx: &mut Context<Self>) {
+        if let Some(session) = self.app.read(cx).session() {
+            session.respond_workspace_message(
+                id,
+                "(workspace routing is not available in the desktop app yet)".into(),
+            );
+        }
+    }
+
+    fn push_stream_error(&mut self, message: String) {
+        self.stream_kind = None;
+        let id = self.next_id();
+        self.feed.push(FeedItem { id, kind: FeedKind::Assistant { text: format!("⚠️ {message}") } });
+    }
+
+    fn push_compact(&mut self, original_turns: u32) {
+        self.stream_kind = None;
+        let id = self.next_id();
+        self.feed.push(FeedItem { id, kind: FeedKind::Compact { original_turns } });
     }
 
     pub(super) fn on_idle(&mut self, cx: &mut Context<Self>) {
@@ -157,4 +165,11 @@ impl ChatState {
         }
         cx.notify();
     }
+}
+
+fn format_retry_status(attempt: u32, max_attempts: u32, delay_ms: u64) -> String {
+    format!(
+        "Overloaded — retry {attempt}/{max_attempts} in {}s",
+        (delay_ms as f64 / 1000.0).round()
+    )
 }

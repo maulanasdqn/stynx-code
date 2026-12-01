@@ -44,6 +44,44 @@ fn compact(n: u64) -> String {
     }
 }
 
+fn build_left_spans(state: &AppState, dim: Style) -> Vec<Span<'static>> {
+    let (mode_label, mode_color) = match state.permission_mode.as_str() {
+        "Plan" => ("PLAN", theme::get_warning()),
+        "Auto-accept" => ("AUTO", theme::get_success()),
+        "Bypass" => ("BYPASS", theme::get_error()),
+        _ => ("BUILD", theme::get_primary()),
+    };
+    let mut left = vec![
+        Span::styled(
+            format!(" {mode_label} "),
+            Style::default().fg(theme::get_background()).bg(mode_color).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(format!(" {}", format_model_name(&state.model_name)), Style::default().fg(theme::get_text())),
+    ];
+    let spin = FRAMES[state.spinner_frame % FRAMES.len()];
+    if state.is_pending {
+        left.push(Span::styled(format!("  {spin} connecting"), dim));
+    } else if state.is_streaming {
+        left.push(Span::styled(
+            format!("  {spin} working {}", format_elapsed(state.elapsed_secs)),
+            Style::default().fg(theme::get_primary()),
+        ));
+    }
+    left
+}
+
+fn build_right_parts(state: &AppState) -> Vec<String> {
+    let percent = state.last_input_tokens as f64 / state.context_window.max(1) as f64 * 100.0;
+    let mut right_parts = vec![format_cwd(&state.cwd, 32)];
+    if let Some(branch) = &state.git_branch {
+        right_parts.push(format!("({branch})"));
+    }
+    right_parts.push(format!("↑{} ↓{}", compact(state.total_input), compact(state.total_output)));
+    right_parts.push(format!("{percent:.0}% ctx"));
+    right_parts.push(format!("${:.2}", state.total_cost));
+    right_parts
+}
+
 impl<'a> Widget for StatusLine<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         if area.height == 0 {
@@ -53,37 +91,8 @@ impl<'a> Widget for StatusLine<'a> {
         buf.set_style(area, Style::default().bg(theme::get_background()));
         let dim = Style::default().fg(theme::get_text_muted());
 
-        let (mode_label, mode_color) = match s.permission_mode.as_str() {
-            "Plan" => ("PLAN", theme::get_warning()),
-            "Auto-accept" => ("AUTO", theme::get_success()),
-            "Bypass" => ("BYPASS", theme::get_error()),
-            _ => ("BUILD", theme::get_primary()),
-        };
-        let mut left = vec![
-            Span::styled(
-                format!(" {mode_label} "),
-                Style::default().fg(theme::get_background()).bg(mode_color).add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(format!(" {}", format_model_name(&s.model_name)), Style::default().fg(theme::get_text())),
-        ];
-        let spin = FRAMES[s.spinner_frame % FRAMES.len()];
-        if s.is_pending {
-            left.push(Span::styled(format!("  {spin} connecting"), dim));
-        } else if s.is_streaming {
-            left.push(Span::styled(
-                format!("  {spin} working {}", format_elapsed(s.elapsed_secs)),
-                Style::default().fg(theme::get_primary()),
-            ));
-        }
-
-        let percent = s.last_input_tokens as f64 / s.context_window.max(1) as f64 * 100.0;
-        let mut right_parts = vec![format_cwd(&s.cwd, 32)];
-        if let Some(branch) = &s.git_branch {
-            right_parts.push(format!("({branch})"));
-        }
-        right_parts.push(format!("↑{} ↓{}", compact(s.total_input), compact(s.total_output)));
-        right_parts.push(format!("{percent:.0}% ctx"));
-        right_parts.push(format!("${:.2}", s.total_cost));
+        let left = build_left_spans(s, dim);
+        let mut right_parts = build_right_parts(s);
 
         let left_line = Line::from(left);
         let left_width = left_line.width();

@@ -56,6 +56,13 @@ impl<'a> InputDialog<'a> {
         let mut lines = vec![
             Line::from(""),
         ];
+        lines.extend(self.build_prompt_lines(width));
+        lines.extend(self.build_entry_lines());
+        lines
+    }
+
+    fn build_prompt_lines(&self, width: usize) -> Vec<Line<'static>> {
+        let mut lines = Vec::new();
         let style = Style::default().fg(theme::get_text()).bg(theme::get_background_panel());
         for line in self.prompt.lines() {
             let body = line.trim_start();
@@ -67,7 +74,11 @@ impl<'a> InputDialog<'a> {
                 lines.push(Line::from(Span::styled(format!("{}{row}", " ".repeat(indent)), style)));
             }
         }
-        lines.extend(vec![
+        lines
+    }
+
+    fn build_entry_lines(&self) -> Vec<Line<'static>> {
+        vec![
             Line::from(""),
             Line::from(vec![
                 Span::styled(
@@ -91,7 +102,6 @@ impl<'a> InputDialog<'a> {
                 "  enter  confirm   esc  cancel ".to_string(),
                 Style::default().fg(theme::get_text_muted()).bg(theme::get_background_panel()),
             )),
-        ]);
-        lines
+        ]
     }
 }

@@ -29,7 +29,11 @@ pub fn encode_key(keystroke: &Keystroke, mode: TermMode, capslock: bool) -> Opti
     let app_cursor = mode.contains(TermMode::APP_CURSOR);
     let param = 1 + m.shift as u8 + 2 * m.alt as u8 + 4 * m.control as u8;
     let meta = |bytes: &[u8]| -> Vec<u8> { if m.alt { [b"\x1b".as_slice(), bytes].concat() } else { bytes.to_vec() } };
-    let bytes = match keystroke.key.as_str() {
+    let key = keystroke.key.as_str();
+    if let Some(bytes) = encode_special_key(key, param, app_cursor) {
+        return Some(bytes);
+    }
+    let bytes = match key {
         "enter" => meta(b"\r"),
         "backspace" => meta(if m.control { b"\x08" } else { b"\x7f" }),
         "tab" if m.shift => b"\x1b[Z".to_vec(),
@@ -37,6 +41,20 @@ pub fn encode_key(keystroke: &Keystroke, mode: TermMode, capslock: bool) -> Opti
         "escape" => meta(b"\x1b"),
         "space" if m.control => meta(b"\0"),
         "space" => meta(b" "),
+        key if m.control => meta(&[encode_control_key(key)?]),
+        key if m.alt && key.chars().count() == 1 => meta(apply_shift(key, m.shift).as_bytes()),
+        _ => {
+            let text = keystroke.key_char.as_ref()?;
+            let text =
+                if capslock && text.chars().all(char::is_alphabetic) { text.to_uppercase() } else { text.clone() };
+            text.into_bytes()
+        }
+    };
+    Some(bytes)
+}
+
+fn encode_special_key(key: &str, param: u8, app_cursor: bool) -> Option<Vec<u8>> {
+    let bytes = match key {
         "up" => encode_cursor_key(b'A', param, app_cursor),
         "down" => encode_cursor_key(b'B', param, app_cursor),
         "right" if cfg!(target_os = "macos") && param == 3 => b"\x1bf".to_vec(),
@@ -61,14 +79,7 @@ pub fn encode_key(keystroke: &Keystroke, mode: TermMode, capslock: bool) -> Opti
         "f10" => encode_tilde_key(21, param),
         "f11" => encode_tilde_key(23, param),
         "f12" => encode_tilde_key(24, param),
-        key if m.control => meta(&[encode_control_key(key)?]),
-        key if m.alt && key.chars().count() == 1 => meta(apply_shift(key, m.shift).as_bytes()),
-        _ => {
-            let text = keystroke.key_char.as_ref()?;
-            let text =
-                if capslock && text.chars().all(char::is_alphabetic) { text.to_uppercase() } else { text.clone() };
-            text.into_bytes()
-        }
+        _ => return None,
     };
     Some(bytes)
 }

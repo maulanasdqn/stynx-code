@@ -108,14 +108,7 @@ impl Render for McpTab {
         let is_search_empty = results.is_empty() && self.searched && !self.loading && self.error.is_none();
         v_flex()
             .size_full()
-            .child(
-                div().px_3().pb_2().child(
-                    Input::new(&self.query)
-                        .small()
-                        .cleanable(true)
-                        .prefix(Icon::new(IconName::Search).xsmall().text_color(palette.tertiary)),
-                ),
-            )
+            .child(self.render_search(palette))
             .child(
                 v_flex()
                     .id("mcp-list")
@@ -125,19 +118,7 @@ impl Render for McpTab {
                     .px_1p5()
                     .pb_3()
                     .gap_0p5()
-                    .when(self.pending_reload, |list| {
-                        list.child(
-                            div()
-                                .mx_1()
-                                .mb_1()
-                                .px_2p5()
-                                .py_2()
-                                .rounded(px(10.))
-                                .bg(palette.accent_soft)
-                                .text_xs()
-                                .child("Restart the agent (reopen the workspace) to load MCP changes."),
-                        )
-                    })
+                    .when(self.pending_reload, |list| list.child(render_reload_notice(palette)))
                     .when(self.workspace.is_none(), |list| {
                         list.child(render_note("Open a folder to install MCP servers.", palette.tertiary))
                     })
@@ -148,19 +129,42 @@ impl Render for McpTab {
                     }))
                     .children(results)
                     .when(is_search_empty, |list| list.child(render_note("No servers found.", palette.tertiary)))
-                    .when(self.cursor.is_some(), |list| {
-                        list.child(
-                            div().px_1().pt_1().child(
-                                Button::new("mcp-load-more")
-                                    .ghost()
-                                    .small()
-                                    .w_full()
-                                    .label("Load more")
-                                    .disabled(self.loading)
-                                    .on_click(cx.listener(|tab, _, _, cx| tab.load_more(cx))),
-                            ),
-                        )
-                    }),
+                    .when(self.cursor.is_some(), |list| list.child(self.render_load_more(cx))),
             )
     }
+}
+
+impl McpTab {
+    fn render_search(&self, palette: Palette) -> impl IntoElement {
+        div().px_3().pb_2().child(
+            Input::new(&self.query)
+                .small()
+                .cleanable(true)
+                .prefix(Icon::new(IconName::Search).xsmall().text_color(palette.tertiary)),
+        )
+    }
+
+    fn render_load_more(&self, cx: &Context<Self>) -> impl IntoElement {
+        div().px_1().pt_1().child(
+            Button::new("mcp-load-more")
+                .ghost()
+                .small()
+                .w_full()
+                .label("Load more")
+                .disabled(self.loading)
+                .on_click(cx.listener(|tab, _, _, cx| tab.load_more(cx))),
+        )
+    }
+}
+
+fn render_reload_notice(palette: Palette) -> impl IntoElement {
+    div()
+        .mx_1()
+        .mb_1()
+        .px_2p5()
+        .py_2()
+        .rounded(px(10.))
+        .bg(palette.accent_soft)
+        .text_xs()
+        .child("Restart the agent (reopen the workspace) to load MCP changes.")
 }

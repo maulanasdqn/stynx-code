@@ -43,50 +43,61 @@ pub fn parse(raw: &[u8]) -> GitStatus {
     while i < fields.len() {
         let (kind, rest) = fields[i].split_once(' ').unwrap_or((fields[i].as_str(), ""));
         match kind {
-            "#" => {
-                if let Some(name) = rest.strip_prefix("branch.head ") {
-                    if name == "(detached)" {
-                        status.detached = true;
-                    } else {
-                        status.branch = Some(name.to_string());
-                    }
-                } else if let Some(ab) = rest.strip_prefix("branch.ab ") {
-                    let mut nums = ab.split_whitespace();
-                    status.ahead = nums.next().and_then(|s| s.strip_prefix('+')?.parse().ok());
-                    status.behind = nums.next().and_then(|s| s.strip_prefix('-')?.parse().ok());
-                }
-            }
-            "1" => {
-                let cols: Vec<&str> = rest.splitn(8, ' ').collect();
-                if cols.len() == 8 {
-                    push_ordinary(&mut status, cols[0], cols[7], None);
-                }
-            }
+            "#" => apply_header(&mut status, rest),
+            "1" => push_changed(&mut status, rest),
             "2" => {
-                let cols: Vec<&str> = rest.splitn(9, ' ').collect();
                 i += 1;
-                let orig = fields.get(i).cloned();
-                if cols.len() == 9 {
-                    push_ordinary(&mut status, cols[0], cols[8], orig);
-                }
+                push_renamed(&mut status, rest, fields.get(i).cloned());
             }
-            "u" => {
-                let cols: Vec<&str> = rest.splitn(10, ' ').collect();
-                if cols.len() == 10 {
-                    status.conflicted.push(build_git_entry(cols[9], None, 'U'));
-                }
-            }
-            "?" => {
-                let path = rest.trim_end_matches('/');
-                if !path.is_empty() {
-                    status.unstaged.push(build_git_entry(path, None, '?'));
-                }
-            }
+            "u" => push_conflicted(&mut status, rest),
+            "?" => push_untracked(&mut status, rest),
             _ => {}
         }
         i += 1;
     }
     status
+}
+
+fn apply_header(status: &mut GitStatus, rest: &str) {
+    if let Some(name) = rest.strip_prefix("branch.head ") {
+        if name == "(detached)" {
+            status.detached = true;
+        } else {
+            status.branch = Some(name.to_string());
+        }
+    } else if let Some(ab) = rest.strip_prefix("branch.ab ") {
+        let mut nums = ab.split_whitespace();
+        status.ahead = nums.next().and_then(|s| s.strip_prefix('+')?.parse().ok());
+        status.behind = nums.next().and_then(|s| s.strip_prefix('-')?.parse().ok());
+    }
+}
+
+fn push_changed(status: &mut GitStatus, rest: &str) {
+    let cols: Vec<&str> = rest.splitn(8, ' ').collect();
+    if cols.len() == 8 {
+        push_ordinary(status, cols[0], cols[7], None);
+    }
+}
+
+fn push_renamed(status: &mut GitStatus, rest: &str, orig: Option<String>) {
+    let cols: Vec<&str> = rest.splitn(9, ' ').collect();
+    if cols.len() == 9 {
+        push_ordinary(status, cols[0], cols[8], orig);
+    }
+}
+
+fn push_conflicted(status: &mut GitStatus, rest: &str) {
+    let cols: Vec<&str> = rest.splitn(10, ' ').collect();
+    if cols.len() == 10 {
+        status.conflicted.push(build_git_entry(cols[9], None, 'U'));
+    }
+}
+
+fn push_untracked(status: &mut GitStatus, rest: &str) {
+    let path = rest.trim_end_matches('/');
+    if !path.is_empty() {
+        status.unstaged.push(build_git_entry(path, None, '?'));
+    }
 }
 
 #[cfg(test)]

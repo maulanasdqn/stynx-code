@@ -26,6 +26,7 @@ pub(super) mod web_search_client;
 mod enter_worktree_tool;
 mod exit_worktree_tool;
 mod notebook_edit_tool;
+mod output_text;
 mod sleep_tool;
 mod tool_search_tool;
 mod brief_tool;

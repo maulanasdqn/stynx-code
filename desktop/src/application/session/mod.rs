@@ -84,13 +84,7 @@ pub async fn start(
     provider: Option<String>,
     sink: crate::application::bridges::EventSink,
 ) -> Result<Arc<Session>, String> {
-    let path = match workspace_path {
-        Some(path) if !path.trim().is_empty() => path,
-        _ => std::env::current_dir()
-            .map_err(|error| error.to_string())?
-            .to_string_lossy()
-            .to_string(),
-    };
+    let path = resolve_workspace_path(workspace_path)?;
 
     let mut options = stynx_agent::AppOptions::new(path.clone());
     options.provider_override = provider;
@@ -123,6 +117,17 @@ pub async fn start(
         workspace_responders: responders.workspace,
         current_task: Arc::new(StdMutex::new(None)),
     }))
+}
+
+fn resolve_workspace_path(workspace_path: Option<String>) -> Result<String, String> {
+    let path = match workspace_path {
+        Some(path) if !path.trim().is_empty() => path,
+        _ => std::env::current_dir()
+            .map_err(|error| error.to_string())?
+            .to_string_lossy()
+            .to_string(),
+    };
+    Ok(path)
 }
 
 impl Session {

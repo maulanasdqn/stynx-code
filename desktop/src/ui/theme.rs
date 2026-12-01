@@ -112,42 +112,54 @@ fn push_palette(cx: &mut App) {
         theme.mono_font_size = px(12.5);
         theme.radius = px(8.);
         theme.radius_lg = px(14.);
-        theme.background = palette.text_bg;
-        theme.foreground = palette.label;
-        theme.muted = palette.hover;
-        theme.muted_foreground = palette.secondary;
-        theme.border = palette.separator;
-        theme.input = palette.quaternary;
-        theme.ring = palette.accent;
-        theme.caret = palette.accent;
-        theme.selection = palette.accent_soft;
-        theme.primary = palette.accent;
-        theme.primary_hover = palette.accent.opacity(0.88);
-        theme.primary_active = palette.accent.opacity(0.76);
-        theme.primary_foreground = rgb(0xffffff).into();
-        theme.accent = palette.hover;
-        theme.accent_foreground = palette.label;
-        theme.list_hover = palette.hover;
-        theme.list_active = palette.accent_soft;
-        theme.list_active_border = palette.accent.opacity(0.0);
-        theme.sidebar = palette.sidebar_bg;
-        theme.sidebar_foreground = palette.label;
-        theme.sidebar_border = palette.separator;
-        theme.sidebar_accent = palette.hover;
-        theme.sidebar_accent_foreground = palette.label;
-        theme.title_bar = palette.text_bg;
-        theme.title_bar_border = palette.text_bg.opacity(0.0);
-        theme.tab_bar = palette.panel;
-        theme.tab = palette.panel;
-        theme.tab_active = palette.text_bg;
-        theme.tab_foreground = palette.secondary;
-        theme.tab_active_foreground = palette.label;
-        theme.status_bar = palette.panel;
-        theme.status_bar_border = palette.separator;
-        theme.success = palette.green;
-        theme.danger = palette.red;
-        theme.warning = palette.orange;
-        theme.link = palette.accent;
-        theme.link_hover = palette.accent.opacity(0.8);
+        apply_base_colors(theme, palette);
+        apply_panel_colors(theme, palette);
+        apply_status_colors(theme, palette);
     });
+}
+
+fn apply_base_colors(theme: &mut Theme, palette: Palette) {
+    theme.background = palette.text_bg;
+    theme.foreground = palette.label;
+    theme.muted = palette.hover;
+    theme.muted_foreground = palette.secondary;
+    theme.border = palette.separator;
+    theme.input = palette.quaternary;
+    theme.ring = palette.accent;
+    theme.caret = palette.accent;
+    theme.selection = palette.accent_soft;
+    theme.primary = palette.accent;
+    theme.primary_hover = palette.accent.opacity(0.88);
+    theme.primary_active = palette.accent.opacity(0.76);
+    theme.primary_foreground = rgb(0xffffff).into();
+    theme.accent = palette.hover;
+    theme.accent_foreground = palette.label;
+    theme.list_hover = palette.hover;
+    theme.list_active = palette.accent_soft;
+    theme.list_active_border = palette.accent.opacity(0.0);
+}
+
+fn apply_panel_colors(theme: &mut Theme, palette: Palette) {
+    theme.sidebar = palette.sidebar_bg;
+    theme.sidebar_foreground = palette.label;
+    theme.sidebar_border = palette.separator;
+    theme.sidebar_accent = palette.hover;
+    theme.sidebar_accent_foreground = palette.label;
+    theme.title_bar = palette.text_bg;
+    theme.title_bar_border = palette.text_bg.opacity(0.0);
+    theme.tab_bar = palette.panel;
+    theme.tab = palette.panel;
+    theme.tab_active = palette.text_bg;
+    theme.tab_foreground = palette.secondary;
+    theme.tab_active_foreground = palette.label;
+    theme.status_bar = palette.panel;
+    theme.status_bar_border = palette.separator;
+}
+
+fn apply_status_colors(theme: &mut Theme, palette: Palette) {
+    theme.success = palette.green;
+    theme.danger = palette.red;
+    theme.warning = palette.orange;
+    theme.link = palette.accent;
+    theme.link_hover = palette.accent.opacity(0.8);
 }

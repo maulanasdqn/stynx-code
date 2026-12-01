@@ -23,7 +23,27 @@ pub(super) fn register_agents_and_interns(
     config: &Settings,
 ) {
     let sub_registry = Arc::new(registry.copy_without(&["agent", "explore"]));
-    let explore_registry = Arc::new(sub_registry.copy_without(&[
+    let dependencies = AgentDependencies {
+        provider,
+        permission,
+        mode_flag,
+        config,
+        sub_registry: &sub_registry,
+    };
+    register_agent_tools(registry, &dependencies);
+    register_intern_tools(registry, &dependencies);
+}
+
+struct AgentDependencies<'a> {
+    provider: &'a Arc<dyn Provider>,
+    permission: &'a Arc<ConfigAwarePermissionChecker>,
+    mode_flag: &'a Arc<AtomicU8>,
+    config: &'a Settings,
+    sub_registry: &'a Arc<ToolRegistry>,
+}
+
+fn register_agent_tools(registry: &mut ToolRegistry, dependencies: &AgentDependencies) {
+    let explore_registry = Arc::new(dependencies.sub_registry.copy_without(&[
         "bash",
         "file_write",
         "file_edit",
@@ -35,26 +55,29 @@ pub(super) fn register_agents_and_interns(
     ]));
 
     registry.register(Arc::new(AgentTool::new(
-        provider.clone(),
-        sub_registry.clone(),
-        permission.clone(),
-        mode_flag.clone(),
-        config.hooks.clone(),
+        dependencies.provider.clone(),
+        dependencies.sub_registry.clone(),
+        dependencies.permission.clone(),
+        dependencies.mode_flag.clone(),
+        dependencies.config.hooks.clone(),
     )));
     registry.register(Arc::new(ExploreAgentTool::new(
-        provider.clone(),
+        dependencies.provider.clone(),
         explore_registry,
-        permission.clone(),
-        mode_flag.clone(),
-        config.hooks.clone(),
+        dependencies.permission.clone(),
+        dependencies.mode_flag.clone(),
+        dependencies.config.hooks.clone(),
     )));
+}
 
+fn register_intern_tools(registry: &mut ToolRegistry, dependencies: &AgentDependencies) {
+    let config = dependencies.config;
     let intern_registry = InternRegistry::new();
     let intern_tools = build_intern_tools(
         config,
-        &sub_registry,
-        permission,
-        mode_flag,
+        dependencies.sub_registry,
+        dependencies.permission,
+        dependencies.mode_flag,
         &config.hooks,
         &intern_registry,
     );

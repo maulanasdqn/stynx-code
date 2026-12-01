@@ -14,106 +14,150 @@ pub struct QuestionDialog<'a> {
     pub qa: &'a QaState,
 }
 
+fn format_pick_mark(is_multi_select: bool, is_picked: bool) -> &'static str {
+    match (is_multi_select, is_picked) {
+        (true, true) => "[x] ",
+        (true, false) => "[ ] ",
+        (false, true) => "● ",
+        (false, false) => "○ ",
+    }
+}
+
+fn build_label_style(is_focused: bool, is_picked: bool) -> Style {
+    let panel = theme::get_background_panel();
+    if is_focused {
+        Style::default().fg(theme::get_primary()).bg(panel).add_modifier(Modifier::BOLD)
+    } else if is_picked {
+        Style::default().fg(theme::get_text()).bg(panel).add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(theme::get_text()).bg(panel)
+    }
+}
+
+fn build_dim_style() -> Style {
+    Style::default().fg(theme::get_text_muted()).bg(theme::get_background_panel())
+}
+
 impl<'a> QuestionDialog<'a> {
     fn render_lines(&self, width: usize) -> Vec<Line<'static>> {
-        let qa = self.qa;
-        let q = qa.current();
-        let panel = theme::get_background_panel();
-        let dim = Style::default().fg(theme::get_text_muted()).bg(panel);
         let mut lines = vec![Line::from("")];
+        lines.extend(self.build_tab_lines());
+        lines.extend(self.build_question_lines(width));
+        lines.extend(self.build_option_lines(width));
+        lines.push(Line::from(""));
+        lines.push(self.build_hint_line());
+        lines
+    }
 
-        if qa.questions.len() > 1 {
-            let mut tabs = vec![Span::styled("  ", dim)];
-            for (i, question) in qa.questions.iter().enumerate() {
-                let mark = if qa.is_answered(i) { "✓ " } else { "" };
-                let style = if i == qa.index {
-                    Style::default().fg(theme::get_background()).bg(theme::get_primary()).add_modifier(Modifier::BOLD)
-                } else if qa.is_answered(i) {
-                    Style::default().fg(theme::get_success()).bg(panel)
-                } else {
-                    dim
-                };
-                tabs.push(Span::styled(format!(" {mark}{} ", question.header), style));
-                tabs.push(Span::styled(" ", dim));
-            }
-            lines.push(Line::from(tabs));
-            lines.push(Line::from(""));
+    fn build_tab_lines(&self) -> Vec<Line<'static>> {
+        let qa = self.qa;
+        if qa.questions.len() <= 1 {
+            return Vec::new();
         }
+        let panel = theme::get_background_panel();
+        let dim = build_dim_style();
+        let mut tabs = vec![Span::styled("  ", dim)];
+        for (i, question) in qa.questions.iter().enumerate() {
+            let mark = if qa.is_answered(i) { "✓ " } else { "" };
+            let style = if i == qa.index {
+                Style::default().fg(theme::get_background()).bg(theme::get_primary()).add_modifier(Modifier::BOLD)
+            } else if qa.is_answered(i) {
+                Style::default().fg(theme::get_success()).bg(panel)
+            } else {
+                dim
+            };
+            tabs.push(Span::styled(format!(" {mark}{} ", question.header), style));
+            tabs.push(Span::styled(" ", dim));
+        }
+        vec![Line::from(tabs), Line::from("")]
+    }
 
-        let title = Style::default().fg(theme::get_text()).bg(panel).add_modifier(Modifier::BOLD);
-        for row in wrap_plain(&q.question, width.saturating_sub(4).max(10)) {
+    fn build_question_lines(&self, width: usize) -> Vec<Line<'static>> {
+        let question = self.qa.current();
+        let title = Style::default().fg(theme::get_text()).bg(theme::get_background_panel()).add_modifier(Modifier::BOLD);
+        let mut lines = Vec::new();
+        for row in wrap_plain(&question.question, width.saturating_sub(4).max(10)) {
             lines.push(Line::from(Span::styled(format!("  {row}"), title)));
         }
-        if q.multi_select {
-            lines.push(Line::from(Span::styled("  Select all that apply", dim)));
+        if question.multi_select {
+            lines.push(Line::from(Span::styled("  Select all that apply", build_dim_style())));
         }
         lines.push(Line::from(""));
+        lines
+    }
 
-        let picks = &qa.picks[qa.index];
-        let rows = q.options.iter().map(|o| (o.label.clone(), o.description.clone())).chain(std::iter::once((
+    fn build_option_lines(&self, width: usize) -> Vec<Line<'static>> {
+        let dim = build_dim_style();
+        let rows = self.qa.current().options.iter().map(|o| (o.label.clone(), o.description.clone())).chain(std::iter::once((
             "Other".to_string(),
             None,
         )));
+        let mut lines = Vec::new();
         for (i, (label, description)) in rows.enumerate() {
-            let focused = i == qa.cursor;
-            let picked = picks.contains(&i);
-            let pointer = if focused { "› " } else { "  " };
-            let mark = match (q.multi_select, picked) {
-                (true, true) => "[x] ",
-                (true, false) => "[ ] ",
-                (false, true) => "● ",
-                (false, false) => "○ ",
-            };
-            let number = if i < q.options.len() { format!("{}. ", i + 1) } else { "   ".to_string() };
-            let label_style = if focused {
-                Style::default().fg(theme::get_primary()).bg(panel).add_modifier(Modifier::BOLD)
-            } else if picked {
-                Style::default().fg(theme::get_text()).bg(panel).add_modifier(Modifier::BOLD)
-            } else {
-                Style::default().fg(theme::get_text()).bg(panel)
-            };
-            let mark_style = if picked { Style::default().fg(theme::get_primary()).bg(panel) } else { dim };
-            let mut spans = vec![
-                Span::styled(format!("  {pointer}"), Style::default().fg(theme::get_primary()).bg(panel)),
-                Span::styled(mark, mark_style),
-                Span::styled(number, dim),
-                Span::styled(label, label_style),
-            ];
-            if i == q.options.len() && (focused || picked) {
-                spans.push(Span::styled(": ", dim));
-                spans.push(Span::styled(qa.other[qa.index].clone(), Style::default().fg(theme::get_text()).bg(panel)));
-                if focused {
-                    spans.push(Span::styled("▏", Style::default().fg(theme::get_primary()).bg(panel)));
-                }
-            }
-            lines.push(Line::from(spans));
+            lines.push(self.build_option_line(i, label));
             if let Some(description) = description {
                 for row in wrap_plain(&description, width.saturating_sub(13).max(10)) {
                     lines.push(Line::from(Span::styled(format!("           {row}"), dim)));
                 }
             }
         }
+        lines
+    }
 
-        lines.push(Line::from(""));
-        let key = Style::default().fg(theme::get_text()).bg(panel);
+    fn build_option_line(&self, index: usize, label: String) -> Line<'static> {
+        let qa = self.qa;
+        let question = qa.current();
+        let panel = theme::get_background_panel();
+        let dim = build_dim_style();
+        let focused = index == qa.cursor;
+        let picked = qa.picks[qa.index].contains(&index);
+        let pointer = if focused { "› " } else { "  " };
+        let number = if index < question.options.len() { format!("{}. ", index + 1) } else { "   ".to_string() };
+        let mark_style = if picked { Style::default().fg(theme::get_primary()).bg(panel) } else { dim };
+        let mut spans = vec![
+            Span::styled(format!("  {pointer}"), Style::default().fg(theme::get_primary()).bg(panel)),
+            Span::styled(format_pick_mark(question.multi_select, picked), mark_style),
+            Span::styled(number, dim),
+            Span::styled(label, build_label_style(focused, picked)),
+        ];
+        if index == question.options.len() && (focused || picked) {
+            spans.extend(self.build_other_spans(focused));
+        }
+        Line::from(spans)
+    }
+
+    fn build_other_spans(&self, is_focused: bool) -> Vec<Span<'static>> {
+        let panel = theme::get_background_panel();
+        let mut spans = vec![
+            Span::styled(": ", build_dim_style()),
+            Span::styled(self.qa.other[self.qa.index].clone(), Style::default().fg(theme::get_text()).bg(panel)),
+        ];
+        if is_focused {
+            spans.push(Span::styled("▏", Style::default().fg(theme::get_primary()).bg(panel)));
+        }
+        spans
+    }
+
+    fn build_hint_line(&self) -> Line<'static> {
+        let dim = build_dim_style();
+        let key = Style::default().fg(theme::get_text()).bg(theme::get_background_panel());
         let mut hints = vec![
             Span::styled("  ↑↓ ", key),
             Span::styled("move  ", dim),
             Span::styled("enter ", key),
             Span::styled("confirm  ", dim),
         ];
-        if q.multi_select {
+        if self.qa.current().multi_select {
             hints.push(Span::styled("space ", key));
             hints.push(Span::styled("toggle  ", dim));
         }
-        if qa.questions.len() > 1 {
+        if self.qa.questions.len() > 1 {
             hints.push(Span::styled("←→ ", key));
             hints.push(Span::styled("question  ", dim));
         }
         hints.push(Span::styled("esc ", key));
         hints.push(Span::styled("cancel", dim));
-        lines.push(Line::from(hints));
-        lines
+        Line::from(hints)
     }
 }
 

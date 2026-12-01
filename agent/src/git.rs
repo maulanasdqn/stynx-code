@@ -30,46 +30,17 @@ pub fn is_git_repo(cwd: &str) -> bool {
 }
 
 pub fn load_git_status(cwd: &str) -> Option<String> {
-    let run = |args: &[&str]| -> String {
-        std::process::Command::new("git")
-            .args(args)
-            .current_dir(cwd)
-            .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-            .unwrap_or_default()
-    };
-
-    let branch = run(&["rev-parse", "--abbrev-ref", "HEAD"]);
+    let branch = run_git(cwd, &["rev-parse", "--abbrev-ref", "HEAD"]);
     if branch.is_empty() {
         return None;
     }
 
-    let main_branch = ["main", "master", "develop"]
-        .iter()
-        .find(|&&b| {
-            std::process::Command::new("git")
-                .args(["show-ref", "--verify", &format!("refs/heads/{b}")])
-                .current_dir(cwd)
-                .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false)
-        })
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| branch.clone());
+    let main_branch = find_main_branch(cwd).unwrap_or_else(|| branch.clone());
 
-    let status = {
-        let raw = run(&["--no-optional-locks", "status", "--short"]);
-        if raw.len() > 2000 {
-            format!("{}\n... (truncated)", &raw[..2000])
-        } else if raw.is_empty() {
-            "(clean)".to_string()
-        } else {
-            raw
-        }
-    };
+    let status = truncate_status(run_git(cwd, &["--no-optional-locks", "status", "--short"]));
 
-    let log = run(&["--no-optional-locks", "log", "--oneline", "-n", "5"]);
-    let user = run(&["config", "user.name"]);
+    let log = run_git(cwd, &["--no-optional-locks", "log", "--oneline", "-n", "5"]);
+    let user = run_git(cwd, &["config", "user.name"]);
 
     let mut parts = vec![
         "This is the git status at the start of the conversation. Note that this status is a snapshot in time, and will not update during the conversation.".to_string(),
@@ -85,4 +56,37 @@ pub fn load_git_status(cwd: &str) -> Option<String> {
     }
 
     Some(parts.join("\n\n"))
+}
+
+fn run_git(cwd: &str, args: &[&str]) -> String {
+    std::process::Command::new("git")
+        .args(args)
+        .current_dir(cwd)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+fn find_main_branch(cwd: &str) -> Option<String> {
+    ["main", "master", "develop"]
+        .iter()
+        .find(|&&b| {
+            std::process::Command::new("git")
+                .args(["show-ref", "--verify", &format!("refs/heads/{b}")])
+                .current_dir(cwd)
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false)
+        })
+        .map(|s| s.to_string())
+}
+
+fn truncate_status(raw: String) -> String {
+    if raw.len() > 2000 {
+        format!("{}\n... (truncated)", &raw[..2000])
+    } else if raw.is_empty() {
+        "(clean)".to_string()
+    } else {
+        raw
+    }
 }

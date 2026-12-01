@@ -3,8 +3,9 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::{Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
-    Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+    Context, Div, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::state::qa::QaQuestion;
@@ -13,6 +14,13 @@ use crate::ui::theme::Palette;
 use super::PromptsView;
 
 const OTHER: &str = "__other__";
+
+struct QuestionView<'a> {
+    index: usize,
+    qa: &'a QaQuestion,
+    picked: Vec<String>,
+    palette: Palette,
+}
 
 impl PromptsView {
     fn toggle_option(&mut self, index: usize, label: &str, multi: bool, cx: &mut Context<Self>) {
@@ -61,62 +69,7 @@ impl PromptsView {
             .all(|index| self.selections.get(&index).is_some_and(|picked| !picked.is_empty()));
         let rows = questions.iter().enumerate().map(|(index, qa)| {
             let picked = self.selections.get(&index).cloned().unwrap_or_default();
-            let multi = qa.multi_select;
-            let option_rows = qa
-                .options
-                .iter()
-                .map(|option| (option.label.clone(), option.description.clone()))
-                .chain(std::iter::once((OTHER.to_string(), String::new())))
-                .map(|(label, description)| {
-                    let selected = picked.contains(&label);
-                    let toggle_label = label.clone();
-                    let title = if label == OTHER { "Other".to_string() } else { label.clone() };
-                    h_flex()
-                        .id(SharedString::from(format!("qa-{index}-{label}")))
-                        .items_start()
-                        .gap_2()
-                        .px_2()
-                        .py_1p5()
-                        .rounded(px(8.))
-                        .cursor_pointer()
-                        .when(selected, |row| row.bg(palette.accent_soft))
-                        .hover(move |style| style.bg(palette.hover))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.toggle_option(index, &toggle_label, multi, cx)
-                        }))
-                        .child(
-                            Icon::new(match (multi, selected) {
-                                (true, true) => IconName::SquareCheck,
-                                (true, false) => IconName::Square,
-                                (false, true) => IconName::CircleDot,
-                                (false, false) => IconName::Circle,
-                            })
-                            .small()
-                            .mt(px(1.))
-                            .text_color(if selected { palette.accent } else { palette.secondary }),
-                        )
-                        .child(
-                            v_flex()
-                                .min_w_0()
-                                .child(div().text_sm().child(title))
-                                .when(!description.is_empty(), |column| {
-                                    column.child(div().text_xs().text_color(palette.secondary).child(description))
-                                }),
-                        )
-                });
-            let other = picked.iter().any(|label| label == OTHER).then(|| self.others.get(index).cloned()).flatten();
-            v_flex()
-                .gap_1()
-                .child(
-                    div()
-                        .text_xs()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(palette.secondary)
-                        .child(qa.header.clone()),
-                )
-                .child(div().text_sm().child(qa.question.clone()))
-                .children(option_rows)
-                .when_some(other, |column, input| column.child(div().pl_6().child(Input::new(&input).small())))
+            self.render_question_block(&QuestionView { index, qa, picked, palette }, cx)
         });
         let send_questions = questions.clone();
         v_flex()
@@ -135,24 +88,94 @@ impl PromptsView {
                     .child("Q&A"),
             )
             .children(rows)
+            .child(Self::render_qa_buttons(send_questions, all_answered, cx))
+    }
+
+    fn render_question_block(&self, view: &QuestionView, cx: &mut Context<Self>) -> Div {
+        let option_rows = view
+            .qa
+            .options
+            .iter()
+            .map(|option| (option.label.clone(), option.description.clone()))
+            .chain(std::iter::once((OTHER.to_string(), String::new())))
+            .map(|choice| Self::render_option(view, choice, cx));
+        let other = view.picked.iter().any(|label| label == OTHER).then(|| self.others.get(view.index).cloned()).flatten();
+        v_flex()
+            .gap_1()
             .child(
-                h_flex()
-                    .gap_2()
-                    .justify_end()
-                    .child(
-                        Button::new("qa-skip")
-                            .label("Skip")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.chat.update(cx, |chat, cx| chat.respond_question(Some("(skipped)".into()), cx))
-                            })),
-                    )
-                    .child(
-                        Button::new("qa-send")
-                            .primary()
-                            .label("Send")
-                            .disabled(!all_answered)
-                            .on_click(cx.listener(move |this, _, _, cx| this.send_answers(&send_questions, cx))),
-                    ),
+                div()
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(view.palette.secondary)
+                    .child(view.qa.header.clone()),
             )
+            .child(div().text_sm().child(view.qa.question.clone()))
+            .children(option_rows)
+            .when_some(other, |column, input| column.child(div().pl_6().child(Input::new(&input).small())))
+    }
+
+    fn render_option(view: &QuestionView, (label, description): (String, String), cx: &mut Context<Self>) -> Stateful<Div> {
+        let index = view.index;
+        let palette = view.palette;
+        let is_multi = view.qa.multi_select;
+        let is_selected = view.picked.contains(&label);
+        let toggle_label = label.clone();
+        let title = if label == OTHER { "Other".to_string() } else { label.clone() };
+        h_flex()
+            .id(SharedString::from(format!("qa-{index}-{label}")))
+            .items_start()
+            .gap_2()
+            .px_2()
+            .py_1p5()
+            .rounded(px(8.))
+            .cursor_pointer()
+            .when(is_selected, |row| row.bg(palette.accent_soft))
+            .hover(move |style| style.bg(palette.hover))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.toggle_option(index, &toggle_label, is_multi, cx)
+            }))
+            .child(
+                Icon::new(get_option_icon(is_multi, is_selected))
+                    .small()
+                    .mt(px(1.))
+                    .text_color(if is_selected { palette.accent } else { palette.secondary }),
+            )
+            .child(
+                v_flex()
+                    .min_w_0()
+                    .child(div().text_sm().child(title))
+                    .when(!description.is_empty(), |column| {
+                        column.child(div().text_xs().text_color(palette.secondary).child(description))
+                    }),
+            )
+    }
+
+    fn render_qa_buttons(send_questions: Vec<QaQuestion>, is_answered: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        h_flex()
+            .gap_2()
+            .justify_end()
+            .child(
+                Button::new("qa-skip")
+                    .label("Skip")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.chat.update(cx, |chat, cx| chat.respond_question(Some("(skipped)".into()), cx))
+                    })),
+            )
+            .child(
+                Button::new("qa-send")
+                    .primary()
+                    .label("Send")
+                    .disabled(!is_answered)
+                    .on_click(cx.listener(move |this, _, _, cx| this.send_answers(&send_questions, cx))),
+            )
+    }
+}
+
+fn get_option_icon(is_multi: bool, is_selected: bool) -> IconName {
+    match (is_multi, is_selected) {
+        (true, true) => IconName::SquareCheck,
+        (true, false) => IconName::Square,
+        (false, true) => IconName::CircleDot,
+        (false, false) => IconName::Circle,
     }
 }

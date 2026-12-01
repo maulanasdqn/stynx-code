@@ -114,15 +114,26 @@ pub(super) fn render_md_line(raw: &str, in_code: bool) -> Line<'static> {
     if is_table_row(trimmed) {
         return render_table_row(trimmed);
     }
+    if let Some(line) = find_heading_line(trimmed) {
+        return line;
+    }
+    build_body_line(trimmed)
+}
+
+fn find_heading_line(trimmed: &str) -> Option<Line<'static>> {
     if let Some(r) = trimmed.strip_prefix("### ") {
-        return Line::from(Span::styled(format!("  {r}"), Style::default().fg(theme::get_foam()).add_modifier(Modifier::BOLD)));
+        return Some(Line::from(Span::styled(format!("  {r}"), Style::default().fg(theme::get_foam()).add_modifier(Modifier::BOLD))));
     }
     if let Some(r) = trimmed.strip_prefix("## ") {
-        return Line::from(Span::styled(format!("  {r}"), Style::default().fg(theme::get_rose()).add_modifier(Modifier::BOLD)));
+        return Some(Line::from(Span::styled(format!("  {r}"), Style::default().fg(theme::get_rose()).add_modifier(Modifier::BOLD))));
     }
     if let Some(r) = trimmed.strip_prefix("# ") {
-        return Line::from(Span::styled(format!("  {r}"), Style::default().fg(theme::get_gold()).add_modifier(Modifier::BOLD)));
+        return Some(Line::from(Span::styled(format!("  {r}"), Style::default().fg(theme::get_gold()).add_modifier(Modifier::BOLD))));
     }
+    None
+}
+
+fn build_body_line(trimmed: &str) -> Line<'static> {
     let (pre, body) = if let Some(r) = trimmed.strip_prefix("- ").or_else(|| trimmed.strip_prefix("* ")) {
         ("  • ".to_string(), r)
     } else if let Some(r) = trimmed.strip_prefix("  - ").or_else(|| trimmed.strip_prefix("  * ")) {

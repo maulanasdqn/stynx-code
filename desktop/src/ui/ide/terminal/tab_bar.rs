@@ -39,19 +39,21 @@ impl TerminalPanel {
             .on_click(cx.listener(move |this, _, window, cx| this.select(id, window, cx)))
             .child(Icon::new(IconName::Terminal).with_size(px(11.)))
             .child(format!("{} {}", self.shell_name, tab.number))
-            .child(
-                div()
-                    .id(("terminal-close", id))
-                    .flex()
-                    .p(px(3.))
-                    .rounded_full()
-                    .hover(move |style| style.bg(palette.hover))
-                    .child(Icon::new(IconName::X).with_size(px(8.)))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.close(id, window, cx);
-                    })),
-            )
+            .child(Self::render_close_button(id, palette, cx))
+    }
+
+    fn render_close_button(id: u32, palette: Palette, cx: &Context<Self>) -> impl IntoElement {
+        div()
+            .id(("terminal-close", id))
+            .flex()
+            .p(px(3.))
+            .rounded_full()
+            .hover(move |style| style.bg(palette.hover))
+            .child(Icon::new(IconName::X).with_size(px(8.)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.close(id, window, cx);
+            }))
     }
 }
 

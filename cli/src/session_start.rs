@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
+use stynx_agent::engine::run_session_start_hooks;
 use stynx_agent::sessions::{FileSessionRepository, SessionRepository};
+use stynx_core::config::HooksConfig;
 use stynx_core::errors::AppError;
-use stynx_core::Conversation;
+use stynx_core::{Conversation, Provider};
 
 use crate::infrastructure::app_display::show_session_history;
-use crate::infrastructure::terminal::{DIM, RESET, ask_resume};
+use crate::infrastructure::terminal::{DIM, RESET, ask_resume, show_banner};
 
 pub(crate) fn open_session_repo(cwd: &str) -> Arc<dyn SessionRepository> {
     match FileSessionRepository::new(cwd) {
@@ -15,6 +17,13 @@ pub(crate) fn open_session_repo(cwd: &str) -> Arc<dyn SessionRepository> {
             Arc::new(FileSessionRepository::with_dir(std::path::PathBuf::from(".stynx-code/projects/fallback")))
         }
     }
+}
+
+pub(crate) async fn show_session_start(cwd: &str, provider: &Arc<dyn Provider>, hooks: &HooksConfig) {
+    let session_start_out = run_session_start_hooks(hooks).await;
+    let model_id = provider.model_name();
+    show_banner(cwd, &model_id);
+    if !session_start_out.is_empty() { println!("  {DIM}{session_start_out}{RESET}\n"); }
 }
 
 pub(crate) async fn load_startup_conversation(

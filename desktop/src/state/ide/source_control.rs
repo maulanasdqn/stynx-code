@@ -4,7 +4,7 @@ use gpui_kit::component::diff::{DiffFile, DiffState};
 use gpui_kit::{AppContext as _, Context};
 
 use crate::application::git;
-use crate::domain::ide_git::GitStatus;
+use crate::domain::ide_git::{GitDiff, GitStatus};
 use crate::runtime;
 
 use super::{IdeState, Tab, TabContent, detect_language, extract_name};
@@ -80,22 +80,7 @@ impl IdeState {
                     Ok(diff) => diff,
                     Err(error) => return ide.set_message(error, cx),
                 };
-                let content = if diff.too_large {
-                    TabContent::Large
-                } else if diff.binary {
-                    TabContent::Binary
-                } else {
-                    let patch = compute_unified_patch(&path, &diff.original, &diff.modified);
-                    let files = DiffFile::parse(&patch)
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(|file| file.with_language(detect_language(&path)))
-                        .collect::<Vec<_>>();
-                    let state = cx.new(|cx| {
-                        DiffState::new(files, cx).with_mode(gpui_kit::component::diff::DiffMode::Split)
-                    });
-                    TabContent::Diff(state)
-                };
+                let content = build_diff_content(&path, &diff, cx);
                 ide.tabs.push(Tab {
                     key: key.clone(),
                     name: format!("{} ({})", extract_name(&path), if staged { "Index" } else { "Working Tree" }),
@@ -110,6 +95,25 @@ impl IdeState {
             .ok();
         })
         .detach();
+    }
+}
+
+fn build_diff_content(path: &str, diff: &GitDiff, cx: &mut Context<IdeState>) -> TabContent {
+    if diff.too_large {
+        TabContent::Large
+    } else if diff.binary {
+        TabContent::Binary
+    } else {
+        let patch = compute_unified_patch(path, &diff.original, &diff.modified);
+        let files = DiffFile::parse(&patch)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|file| file.with_language(detect_language(path)))
+            .collect::<Vec<_>>();
+        let state = cx.new(|cx| {
+            DiffState::new(files, cx).with_mode(gpui_kit::component::diff::DiffMode::Split)
+        });
+        TabContent::Diff(state)
     }
 }
 

@@ -83,61 +83,72 @@ fn build_header_line(title: &str) -> Line<'static> {
     ))
 }
 
-pub fn render_panel_lines(state: &AppState, width: usize) -> Vec<Line<'static>> {
-    let dim = Style::default().fg(theme::get_text_muted());
-    let mut lines = vec![Line::from("")];
-
-    let title = if state.sidebar.title.trim().is_empty() {
+fn build_panel_title(state: &AppState) -> String {
+    if state.sidebar.title.trim().is_empty() {
         state.cwd.trim_end_matches('/').rsplit('/').next().unwrap_or("stynx").to_string()
     } else {
         state.sidebar.title.clone()
-    };
-    lines.push(Line::from(Span::styled(
-        format!("  {title}"),
-        Style::default().fg(theme::get_text()).add_modifier(Modifier::BOLD),
-    )));
-    lines.push(Line::from(""));
+    }
+}
 
-    lines.push(build_header_line("Context"));
+fn build_context_lines(state: &AppState, dim: Style) -> Vec<Line<'static>> {
     let used = state.last_input_tokens;
     let window = state.context_window.max(1);
     let percent = (used as f64 / window as f64 * 100.0).min(100.0);
-    lines.push(Line::from(Span::styled(format!("  {} tokens", compact_tokens(used)), dim)));
     let percent_color = match percent {
         p if p >= 85.0 => theme::get_error(),
         p if p >= 60.0 => theme::get_warning(),
         _ => theme::get_text_muted(),
     };
-    lines.push(Line::from(Span::styled(
-        format!("  {percent:.0}% of {} used", compact_tokens(window)),
-        Style::default().fg(percent_color),
-    )));
-    lines.push(Line::from(Span::styled(format!("  ${:.2} spent", state.total_cost), dim)));
-    lines.push(Line::from(""));
+    vec![
+        Line::from(Span::styled(format!("  {} tokens", compact_tokens(used)), dim)),
+        Line::from(Span::styled(
+            format!("  {percent:.0}% of {} used", compact_tokens(window)),
+            Style::default().fg(percent_color),
+        )),
+        Line::from(Span::styled(format!("  ${:.2} spent", state.total_cost), dim)),
+    ]
+}
 
-    lines.push(build_header_line("Modified Files"));
+fn build_file_line(file: &FileChange, cwd: &str, width: usize) -> Line<'static> {
+    let stats = format!("+{} -{}", file.added, file.removed).len();
+    let room = width.saturating_sub(stats + 4).max(8);
+    let mut spans = vec![Span::styled(
+        format!("  {} ", format_relative_path(&file.path, cwd, room)),
+        Style::default().fg(theme::get_text()),
+    )];
+    if file.added > 0 {
+        spans.push(Span::styled(format!("+{} ", file.added), Style::default().fg(theme::get_success())));
+    }
+    if file.removed > 0 {
+        spans.push(Span::styled(format!("-{}", file.removed), Style::default().fg(theme::get_error())));
+    }
+    Line::from(spans)
+}
+
+fn build_file_lines(state: &AppState, width: usize, dim: Style) -> Vec<Line<'static>> {
     let files = list_modified_files(state);
+    let mut lines = Vec::new();
     if files.is_empty() {
         lines.push(Line::from(Span::styled("  No changes yet", dim)));
     }
-    for file in files.iter().rev().take(MAX_FILES) {
-        let stats = format!("+{} -{}", file.added, file.removed).len();
-        let room = width.saturating_sub(stats + 4).max(8);
-        let mut spans = vec![Span::styled(
-            format!("  {} ", format_relative_path(&file.path, &state.cwd, room)),
-            Style::default().fg(theme::get_text()),
-        )];
-        if file.added > 0 {
-            spans.push(Span::styled(format!("+{} ", file.added), Style::default().fg(theme::get_success())));
-        }
-        if file.removed > 0 {
-            spans.push(Span::styled(format!("-{}", file.removed), Style::default().fg(theme::get_error())));
-        }
-        lines.push(Line::from(spans));
-    }
+    lines.extend(files.iter().rev().take(MAX_FILES).map(|file| build_file_line(file, &state.cwd, width)));
     if files.len() > MAX_FILES {
         lines.push(Line::from(Span::styled(format!("  +{} more", files.len() - MAX_FILES), dim)));
     }
+    lines
+}
+
+pub fn render_panel_lines(state: &AppState, width: usize) -> Vec<Line<'static>> {
+    let dim = Style::default().fg(theme::get_text_muted());
+    let mut lines = vec![Line::from("")];
+    lines.push(build_header_line(&build_panel_title(state)));
+    lines.push(Line::from(""));
+    lines.push(build_header_line("Context"));
+    lines.extend(build_context_lines(state, dim));
+    lines.push(Line::from(""));
+    lines.push(build_header_line("Modified Files"));
+    lines.extend(build_file_lines(state, width, dim));
     lines
 }
 

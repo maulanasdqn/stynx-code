@@ -20,51 +20,19 @@ impl ServersTab {
         let id = server.id.clone();
         let busy = self.busy.contains(&id);
         let mono = cx.theme().mono_font_family.clone();
-        let log = self
-            .logs
-            .get(&id)
-            .filter(|lines| busy || (!lines.is_empty() && server.location.is_none()))
-            .map(|lines| if lines.is_empty() { "Starting npm…".to_string() } else { lines.join("\n") });
+        let log = self.find_log(server, busy);
 
         let action = if busy {
             Some(Spinner::new().xsmall().color(palette.secondary).into_any_element())
         } else if server.managed {
-            let id = id.clone();
-            Some(
-                Button::new(SharedString::from(format!("lsp-remove-{id}")))
-                    .xsmall()
-                    .label("Remove")
-                    .on_click(cx.listener(move |tab, _, _, cx| tab.run(id.clone(), true, cx)))
-                    .into_any_element(),
-            )
+            Some(Self::render_remove_button(id.clone(), cx))
         } else if server.location.is_none() && server.installable {
-            let id = id.clone();
-            Some(
-                Button::new(SharedString::from(format!("lsp-install-{id}")))
-                    .xsmall()
-                    .primary()
-                    .label("Install")
-                    .on_click(cx.listener(move |tab, _, _, cx| tab.run(id.clone(), false, cx)))
-                    .into_any_element(),
-            )
+            Some(Self::render_install_button(id.clone(), cx))
         } else {
             None
         };
 
-        let detail = match compute_status(server) {
-            Status::Managed => div().child("Installed by Stynx").into_any_element(),
-            Status::Found(path) => div()
-                .id(SharedString::from(format!("lsp-path-{id}")))
-                .truncate()
-                .with_tooltip(path.to_string())
-                .child(path.to_string())
-                .into_any_element(),
-            Status::Installable => div().child("Not installed — installs into ~/.stynx/lsp with npm").into_any_element(),
-            Status::Manual(hint) => v_flex()
-                .child("Not found. Install with:")
-                .child(div().font_family(mono.clone()).text_color(palette.label).child(hint.to_string()))
-                .into_any_element(),
-        };
+        let detail = render_detail(server, mono.clone(), palette);
 
         v_flex()
             .id(SharedString::from(format!("lsp-{id}")))
@@ -76,47 +44,93 @@ impl ServersTab {
             .child(
                 h_flex()
                     .gap_2()
-                    .child(
-                        div()
-                            .size(px(7.))
-                            .flex_shrink_0()
-                            .rounded_full()
-                            .bg(if server.location.is_some() { palette.green } else { palette.tertiary }),
-                    )
+                    .child(render_status_dot(server.location.is_some(), palette))
                     .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).whitespace_nowrap().child(server.name.clone()))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_xs()
-                            .font_family(mono.clone())
-                            .text_color(palette.tertiary)
-                            .child(format!(".{}", server.extensions.join(" ."))),
-                    )
+                    .child(render_extensions(server, mono.clone(), palette))
                     .children(action),
             )
             .child(div().pl(px(15.)).min_w_0().text_xs().text_color(palette.secondary).child(detail))
             .when_some(self.errors.get(&id), |card, error| {
                 card.child(div().pl(px(15.)).text_xs().text_color(palette.red).child(error.clone()))
             })
-            .when_some(log, |card, log| {
-                card.child(
-                    div()
-                        .ml(px(15.))
-                        .mt_1()
-                        .px_2()
-                        .py_1p5()
-                        .rounded(px(6.))
-                        .bg(palette.hover)
-                        .font_family(mono)
-                        .text_size(px(10.))
-                        .text_color(palette.secondary)
-                        .child(log),
-                )
-            })
+            .when_some(log, |card, log| card.child(render_log(log, mono, palette)))
             .into_any_element()
     }
+
+    fn find_log(&self, server: &ServerListing, is_busy: bool) -> Option<String> {
+        self.logs
+            .get(&server.id)
+            .filter(|lines| is_busy || (!lines.is_empty() && server.location.is_none()))
+            .map(|lines| if lines.is_empty() { "Starting npm…".to_string() } else { lines.join("\n") })
+    }
+
+    fn render_remove_button(id: String, cx: &Context<Self>) -> AnyElement {
+        Button::new(SharedString::from(format!("lsp-remove-{id}")))
+            .xsmall()
+            .label("Remove")
+            .on_click(cx.listener(move |tab, _, _, cx| tab.run(id.clone(), true, cx)))
+            .into_any_element()
+    }
+
+    fn render_install_button(id: String, cx: &Context<Self>) -> AnyElement {
+        Button::new(SharedString::from(format!("lsp-install-{id}")))
+            .xsmall()
+            .primary()
+            .label("Install")
+            .on_click(cx.listener(move |tab, _, _, cx| tab.run(id.clone(), false, cx)))
+            .into_any_element()
+    }
+}
+
+fn render_status_dot(is_found: bool, palette: Palette) -> impl IntoElement {
+    div()
+        .size(px(7.))
+        .flex_shrink_0()
+        .rounded_full()
+        .bg(if is_found { palette.green } else { palette.tertiary })
+}
+
+fn render_extensions(server: &ServerListing, mono: SharedString, palette: Palette) -> impl IntoElement {
+    div()
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .text_xs()
+        .font_family(mono)
+        .text_color(palette.tertiary)
+        .child(format!(".{}", server.extensions.join(" .")))
+}
+
+fn render_detail(server: &ServerListing, mono: SharedString, palette: Palette) -> AnyElement {
+    let id = &server.id;
+    match compute_status(server) {
+        Status::Managed => div().child("Installed by Stynx").into_any_element(),
+        Status::Found(path) => div()
+            .id(SharedString::from(format!("lsp-path-{id}")))
+            .truncate()
+            .with_tooltip(path.to_string())
+            .child(path.to_string())
+            .into_any_element(),
+        Status::Installable => div().child("Not installed — installs into ~/.stynx/lsp with npm").into_any_element(),
+        Status::Manual(hint) => v_flex()
+            .child("Not found. Install with:")
+            .child(div().font_family(mono).text_color(palette.label).child(hint.to_string()))
+            .into_any_element(),
+    }
+}
+
+fn render_log(log: String, mono: SharedString, palette: Palette) -> impl IntoElement {
+    div()
+        .ml(px(15.))
+        .mt_1()
+        .px_2()
+        .py_1p5()
+        .rounded(px(6.))
+        .bg(palette.hover)
+        .font_family(mono)
+        .text_size(px(10.))
+        .text_color(palette.secondary)
+        .child(log)
 }
 
 impl Render for ServersTab {

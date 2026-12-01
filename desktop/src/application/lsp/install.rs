@@ -1,7 +1,8 @@
+use std::path::PathBuf;
 use std::process::Stdio;
 
 use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 
 use super::catalog::{ServerSpec, install_dir};
 
@@ -12,11 +13,7 @@ where
     if spec.npm.is_empty() {
         return Err(format!("{} isn't installable from Stynx — run: {}", spec.name, spec.hint));
     }
-    let dir = install_dir().ok_or("cannot determine home directory")?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    if !dir.join("package.json").exists() {
-        std::fs::write(dir.join("package.json"), "{\n  \"name\": \"stynx-language-servers\",\n  \"private\": true\n}\n").map_err(|e| e.to_string())?;
-    }
+    let dir = create_install_dir()?;
     let packages: &[&str] = if uninstall { &spec.npm[..1] } else { spec.npm };
     let mut command = Command::new("npm");
     command
@@ -31,6 +28,24 @@ where
         command.env("PATH", path);
     }
     let mut child = command.spawn().map_err(|e| format!("npm not found ({e}) — install Node.js first"))?;
+    spawn_output_readers(&mut child, &on_line);
+    let status = child.wait().await.map_err(|e| e.to_string())?;
+    if status.success() { Ok(()) } else { Err(format!("npm exited with {status}")) }
+}
+
+fn create_install_dir() -> Result<PathBuf, String> {
+    let dir = install_dir().ok_or("cannot determine home directory")?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    if !dir.join("package.json").exists() {
+        std::fs::write(dir.join("package.json"), "{\n  \"name\": \"stynx-language-servers\",\n  \"private\": true\n}\n").map_err(|e| e.to_string())?;
+    }
+    Ok(dir)
+}
+
+fn spawn_output_readers<F>(child: &mut Child, on_line: &F)
+where
+    F: Fn(String) + Send + Sync + Clone + 'static,
+{
     for stream in [child.stdout.take().map(|s| Box::new(s) as Box<dyn tokio::io::AsyncRead + Unpin + Send>), child.stderr.take().map(|s| Box::new(s) as _)]
         .into_iter()
         .flatten()
@@ -45,6 +60,4 @@ where
             }
         });
     }
-    let status = child.wait().await.map_err(|e| e.to_string())?;
-    if status.success() { Ok(()) } else { Err(format!("npm exited with {status}")) }
 }

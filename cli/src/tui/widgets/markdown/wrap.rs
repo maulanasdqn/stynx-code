@@ -3,9 +3,65 @@ use ratatui::{
     text::{Line, Span},
 };
 
-pub(super) fn wrap_spans(spans: &[Span<'static>], width: usize) -> Vec<Vec<Span<'static>>> {
-    let width = width.max(1);
-    let mut words: Vec<(String, Style, bool)> = Vec::new();
+type SpanWord = (String, Style, bool);
+
+struct SpanLines {
+    width: usize,
+    lines: Vec<Vec<Span<'static>>>,
+    current_line: Vec<Span<'static>>,
+    current_width: usize,
+}
+
+impl SpanLines {
+    fn push_current_line(&mut self) {
+        self.lines.push(std::mem::take(&mut self.current_line));
+        self.current_width = 0;
+    }
+
+    fn push_long_word(&mut self, word: &str, style: Style) {
+        if self.current_width > 0 {
+            self.push_current_line();
+        }
+        let chars: Vec<char> = word.chars().collect();
+        let mut char_index = 0;
+        while char_index < chars.len() {
+            let take = (self.width - self.current_width).min(chars.len() - char_index).max(1);
+            let chunk: String = chars[char_index..char_index + take].iter().collect();
+            self.current_line.push(Span::styled(chunk, style));
+            self.current_width += take;
+            char_index += take;
+            if char_index < chars.len() {
+                self.push_current_line();
+            }
+        }
+    }
+
+    fn push_word(&mut self, (word, style, glued): SpanWord) {
+        let wlen = word.chars().count();
+        if wlen > self.width {
+            self.push_long_word(&word, style);
+            return;
+        }
+        let need = if self.current_width == 0 || glued { wlen } else { wlen + 1 };
+        if self.current_width > 0 && self.current_width + need > self.width {
+            self.push_current_line();
+        }
+        if self.current_width > 0 && !glued {
+            self.current_line.push(Span::styled(" ".to_string(), Style::default()));
+            self.current_width += 1;
+        }
+        self.current_line.push(Span::styled(word, style));
+        self.current_width += wlen;
+    }
+
+    fn into_lines(mut self) -> Vec<Vec<Span<'static>>> {
+        self.lines.push(self.current_line);
+        self.lines
+    }
+}
+
+fn split_span_words(spans: &[Span<'static>]) -> Vec<SpanWord> {
+    let mut words: Vec<SpanWord> = Vec::new();
     let mut after_space = true;
     for s in spans {
         for (i, w) in s.content.split(' ').enumerate() {
@@ -18,47 +74,20 @@ pub(super) fn wrap_spans(spans: &[Span<'static>], width: usize) -> Vec<Vec<Span<
             }
         }
     }
+    words
+}
 
-    let mut lines: Vec<Vec<Span<'static>>> = Vec::new();
-    let mut current_line: Vec<Span<'static>> = Vec::new();
-    let mut current_width = 0usize;
-
-    for (word, style, glued) in words {
-        let wlen = word.chars().count();
-        if wlen > width {
-            if current_width > 0 {
-                lines.push(std::mem::take(&mut current_line));
-                current_width = 0;
-            }
-            let chars: Vec<char> = word.chars().collect();
-            let mut char_index = 0;
-            while char_index < chars.len() {
-                let take = (width - current_width).min(chars.len() - char_index).max(1);
-                let chunk: String = chars[char_index..char_index + take].iter().collect();
-                current_line.push(Span::styled(chunk, style));
-                current_width += take;
-                char_index += take;
-                if char_index < chars.len() {
-                    lines.push(std::mem::take(&mut current_line));
-                    current_width = 0;
-                }
-            }
-            continue;
-        }
-        let need = if current_width == 0 || glued { wlen } else { wlen + 1 };
-        if current_width > 0 && current_width + need > width {
-            lines.push(std::mem::take(&mut current_line));
-            current_width = 0;
-        }
-        if current_width > 0 && !glued {
-            current_line.push(Span::styled(" ".to_string(), Style::default()));
-            current_width += 1;
-        }
-        current_line.push(Span::styled(word, style));
-        current_width += wlen;
+pub(super) fn wrap_spans(spans: &[Span<'static>], width: usize) -> Vec<Vec<Span<'static>>> {
+    let mut layout = SpanLines {
+        width: width.max(1),
+        lines: Vec::new(),
+        current_line: Vec::new(),
+        current_width: 0,
+    };
+    for word in split_span_words(spans) {
+        layout.push_word(word);
     }
-    lines.push(current_line);
-    lines
+    layout.into_lines()
 }
 
 pub(super) fn build_wrapped_lines(

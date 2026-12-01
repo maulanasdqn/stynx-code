@@ -15,6 +15,15 @@ pub(crate) struct MainProvider {
     label: String,
 }
 
+pub(crate) fn load_main_provider(cli: &Cli, config: &Settings, mode_flag: &Arc<AtomicU8>) -> MainProvider {
+    let credential = stynx_providers::auth::resolve_credential().ok();
+    let picked = resolve_main_provider(cli, config, credential.is_some());
+    let main_provider = build_main_provider(picked, &credential, mode_flag);
+    main_provider.apply_model_settings(cli, config);
+    main_provider.apply_effort(cli, config);
+    main_provider
+}
+
 pub(crate) fn resolve_main_provider(cli: &Cli, config: &Settings, has_credential: bool) -> MainProviderChoice {
     let mut candidates = crate::infrastructure::main_provider_picker::list_candidates(config, has_credential);
     if candidates.is_empty() {

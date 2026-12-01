@@ -1,7 +1,7 @@
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Clear, Paragraph, Widget},
 };
@@ -32,6 +32,68 @@ impl<'a> ToastStack<'a> {
     }
 }
 
+struct Card {
+    area: Rect,
+    icon: &'static str,
+    color: Color,
+    background: Color,
+    lines: Vec<ToastLine>,
+}
+
+impl Card {
+    fn render_row(&self, row_i: u16, buf: &mut Buffer) {
+        let bg = self.background;
+        let fill = Style::default().bg(bg);
+        let bar = Span::styled("\u{258C}".to_string(), Style::default().fg(self.color).bg(bg));
+        let row = Rect { x: self.area.x, y: self.area.y + row_i, width: self.area.width, height: 1 };
+        Clear.render(row, buf);
+        let mut spans = vec![bar, Span::styled(" ".to_string(), fill)];
+        let content = row_i.checked_sub(1).and_then(|i| self.lines.get(i as usize));
+        if let Some(line) = content {
+            let gutter = if row_i == 1 {
+                Span::styled(format!("{} ", self.icon), Style::default().fg(self.color).bg(bg).add_modifier(Modifier::BOLD))
+            } else {
+                Span::styled("  ".to_string(), fill)
+            };
+            let text_style = if line.is_title {
+                Style::default().fg(theme::get_text()).bg(bg).add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(theme::get_subtle()).bg(bg)
+            };
+            spans.push(gutter);
+            spans.push(Span::styled(line.text.clone(), text_style));
+        }
+        Paragraph::new(Line::from(spans)).style(fill).render(row, buf);
+    }
+}
+
+fn build_kind_badge(kind: ToastKind) -> (&'static str, Color) {
+    match kind {
+        ToastKind::Notice => (NOTICE_ICON, theme::get_accent()),
+        ToastKind::Success => (SUCCESS_ICON, theme::get_success()),
+        ToastKind::Warning => (WARNING_ICON, theme::get_warning()),
+        ToastKind::Error => (ERROR_ICON, theme::get_error()),
+    }
+}
+
+fn wrap_message_lines(message: &str, text_w: usize) -> Vec<ToastLine> {
+    let (title, body) = match message.split_once('\n') {
+        Some((t, b)) => (t.trim(), b.trim()),
+        None => (message, ""),
+    };
+
+    let mut wrapped: Vec<ToastLine> = Vec::new();
+    for text in wrap_plain(title, text_w) {
+        wrapped.push(ToastLine { text, is_title: true });
+    }
+    if !body.is_empty() {
+        for text in wrap_plain(body, text_w) {
+            wrapped.push(ToastLine { text, is_title: false });
+        }
+    }
+    wrapped
+}
+
 impl<'a> Widget for ToastStack<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         if self.state.items.is_empty() {
@@ -47,28 +109,9 @@ impl<'a> Widget for ToastStack<'a> {
         let mut y = area.y + 1;
 
         for toast in &self.state.items {
-            let (icon, color) = match toast.kind {
-                ToastKind::Notice => (NOTICE_ICON, theme::get_accent()),
-                ToastKind::Success => (SUCCESS_ICON, theme::get_success()),
-                ToastKind::Warning => (WARNING_ICON, theme::get_warning()),
-                ToastKind::Error => (ERROR_ICON, theme::get_error()),
-            };
-
-            let (title, body) = match toast.message.split_once('\n') {
-                Some((t, b)) => (t.trim(), b.trim()),
-                None => (toast.message.as_str(), ""),
-            };
-
+            let (icon, color) = build_kind_badge(toast.kind);
             let text_w = (max_box_w as usize).saturating_sub(CARD_CHROME_COLUMNS).max(1);
-            let mut wrapped: Vec<ToastLine> = Vec::new();
-            for text in wrap_plain(title, text_w) {
-                wrapped.push(ToastLine { text, is_title: true });
-            }
-            if !body.is_empty() {
-                for text in wrap_plain(body, text_w) {
-                    wrapped.push(ToastLine { text, is_title: false });
-                }
-            }
+            let wrapped = wrap_message_lines(&toast.message, text_w);
 
             let longest = wrapped.iter().map(|line| line.text.chars().count()).max().unwrap_or(0);
             let box_w = (longest + CARD_CHROME_COLUMNS) as u16;
@@ -79,29 +122,10 @@ impl<'a> Widget for ToastStack<'a> {
             }
 
             let x = right_edge.saturating_sub(box_w);
-            let fill = Style::default().bg(bg);
-            let bar = Span::styled("\u{258C}".to_string(), Style::default().fg(color).bg(bg));
-
+            let card_area = Rect { x, y, width: box_w, height: box_h };
+            let card = Card { area: card_area, icon, color, background: bg, lines: wrapped };
             for row_i in 0..box_h {
-                let row = Rect { x, y: y + row_i, width: box_w, height: 1 };
-                Clear.render(row, buf);
-                let mut spans = vec![bar.clone(), Span::styled(" ".to_string(), fill)];
-                let content = row_i.checked_sub(1).and_then(|i| wrapped.get(i as usize));
-                if let Some(line) = content {
-                    let gutter = if row_i == 1 {
-                        Span::styled(format!("{icon} "), Style::default().fg(color).bg(bg).add_modifier(Modifier::BOLD))
-                    } else {
-                        Span::styled("  ".to_string(), fill)
-                    };
-                    let text_style = if line.is_title {
-                        Style::default().fg(theme::get_text()).bg(bg).add_modifier(Modifier::BOLD)
-                    } else {
-                        Style::default().fg(theme::get_subtle()).bg(bg)
-                    };
-                    spans.push(gutter);
-                    spans.push(Span::styled(line.text.clone(), text_style));
-                }
-                Paragraph::new(Line::from(spans)).style(fill).render(row, buf);
+                card.render_row(row_i, buf);
             }
 
             y += box_h + CARD_GAP_ROWS;

@@ -69,17 +69,7 @@ impl Tool for GlobTool {
         let entries = glob::glob(&full_pattern)
             .map_err(|e| AppError::Tool(format!("invalid glob pattern: {e}")))?;
 
-        let mut files: Vec<(std::path::PathBuf, std::time::SystemTime)> = Vec::new();
-        for entry in entries {
-            if let Ok(path) = entry
-                && path.is_file() {
-                    let mtime = path
-                        .metadata()
-                        .and_then(|m| m.modified())
-                        .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
-                    files.push((path, mtime));
-                }
-        }
+        let mut files = load_modified_times(entries);
 
         files.sort_by(|a, b| b.1.cmp(&a.1));
         files.truncate(200);
@@ -91,4 +81,19 @@ impl Tool for GlobTool {
         let result: Vec<String> = files.iter().map(|(p, _)| p.display().to_string()).collect();
         Ok(format!("{} files matched:\n{}", result.len(), result.join("\n")))
     }
+}
+
+fn load_modified_times(entries: glob::Paths) -> Vec<(std::path::PathBuf, std::time::SystemTime)> {
+    let mut files: Vec<(std::path::PathBuf, std::time::SystemTime)> = Vec::new();
+    for entry in entries {
+        if let Ok(path) = entry
+            && path.is_file() {
+                let mtime = path
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+                files.push((path, mtime));
+            }
+    }
+    files
 }

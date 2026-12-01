@@ -1,3 +1,7 @@
+mod tool_input;
+
+use tool_input::ToolInput;
+
 pub(super) fn get_tool_kind(name: &str) -> &'static str {
     match name {
         "bash" => "command",
@@ -34,117 +38,37 @@ pub(super) fn extract_first_line(s: &str) -> &str {
 }
 
 pub fn summarize_tool_input(tool: &str, json: &str, cwd: &str) -> String {
-    let parsed = try_parse(json);
-    let rel = |path: String| -> String {
-        match path.strip_prefix(cwd) {
-            Some(rest) if !cwd.is_empty() && (rest.is_empty() || rest.starts_with('/')) => {
-                let rest = rest.trim_start_matches('/');
-                if rest.is_empty() { ".".to_string() } else { rest.to_string() }
-            }
-            _ => path,
-        }
-    };
-    let get = |k: &str| -> String {
-        parsed
-            .as_ref()
-            .and_then(|v| v.get(k))
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_string())
-            .unwrap_or_default()
-    };
+    let input = ToolInput { parsed: try_parse(json), cwd };
     match tool {
-        "bash" => {
-            if parsed.as_ref().and_then(|v| v.get("list")).and_then(|v| v.as_bool()).unwrap_or(false) {
-                return "list background processes".to_string();
-            }
-            if let Some(h) = parsed.as_ref().and_then(|v| v.get("kill")).and_then(|v| v.as_str()) {
-                return format!("kill {h}");
-            }
-            if let Some(h) = parsed.as_ref().and_then(|v| v.get("status")).and_then(|v| v.as_str()) {
-                return format!("status {h}");
-            }
-            let cmd = get("command");
-            if cmd.is_empty() { return String::new(); }
-            let bg = parsed.as_ref().and_then(|v| v.get("background")).and_then(|v| v.as_bool()).unwrap_or(false);
-            let suffix = if bg { "  &" } else { "" };
-            format!("$ {}{suffix}", truncate_text(extract_first_line(&cmd), 140))
-        }
-        "read" => {
-            let path = rel(get("file_path"));
-            if path.is_empty() { return String::new(); }
-            let offset = parsed.as_ref().and_then(|v| v.get("offset")).and_then(|v| v.as_u64());
-            let limit = parsed.as_ref().and_then(|v| v.get("limit")).and_then(|v| v.as_u64());
-            match (offset, limit) {
-                (Some(o), Some(l)) => format!("{path}:{o}-{}", o + l),
-                (Some(o), None) => format!("{path}:{o}-"),
-                _ => path,
-            }
-        }
-        "file_write" => {
-            let path = rel(get("file_path"));
-            let content_len = parsed
-                .as_ref()
-                .and_then(|v| v.get("content"))
-                .and_then(|v| v.as_str())
-                .map(|s| s.lines().count())
-                .unwrap_or(0);
-            if path.is_empty() { return String::new(); }
-            if content_len > 0 { format!("{path}  ({content_len} lines)") } else { path }
-        }
+        "bash" => input.summarize_bash(),
+        "read" => input.summarize_read(),
+        "file_write" => input.summarize_file_write(),
         "file_edit" => {
-            let path = rel(get("file_path"));
+            let path = input.get_path("file_path");
             if path.is_empty() { return String::new(); }
             path
         }
         "glob" => {
-            let pattern = get("pattern");
+            let pattern = input.get_text("pattern");
             if pattern.is_empty() { return String::new(); }
             truncate_text(&pattern, 140)
         }
-        "grep" => {
-            let pattern = get("pattern");
-            let path = rel(get("path"));
-            let mut s = truncate_text(&pattern, 100);
-            if !path.is_empty() {
-                s.push_str(" in ");
-                s.push_str(&truncate_text(&path, 40));
-            }
-            s
-        }
+        "grep" => input.summarize_grep(),
         "web_fetch" | "web_search" => {
-            let url = get("url");
-            let q = get("query");
+            let url = input.get_text("url");
+            let q = input.get_text("query");
             if !url.is_empty() { truncate_text(&url, 140) } else { truncate_text(&q, 140) }
         }
         "delegate_to_intern" => {
-            let task = get("task");
+            let task = input.get_text("task");
             truncate_text(extract_first_line(&task), 140)
         }
         "agent" | "explore" => {
-            let task = get("task");
+            let task = input.get_text("task");
             truncate_text(extract_first_line(&task), 140)
         }
         "todo_write" | "todo_read" => String::new(),
-        "ask_user_question" => {
-            let single = get("question");
-            let first = parsed
-                .as_ref()
-                .and_then(|v| v.get("questions"))
-                .and_then(|q| q.get(0))
-                .and_then(|q| q.get("question"))
-                .and_then(|q| q.as_str())
-                .unwrap_or("");
-            let q = if single.is_empty() { first } else { single.as_str() };
-            truncate_text(extract_first_line(q), 80)
-        }
-        _ => {
-
-            parsed
-                .as_ref()
-                .and_then(|v| v.as_object())
-                .and_then(|m| m.values().find_map(|v| v.as_str()))
-                .map(|s| truncate_text(extract_first_line(s), 120))
-                .unwrap_or_default()
-        }
+        "ask_user_question" => input.summarize_question(),
+        _ => input.summarize_other(),
     }
 }

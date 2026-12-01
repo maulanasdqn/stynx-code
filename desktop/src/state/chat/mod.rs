@@ -82,26 +82,7 @@ impl ChatState {
         events: UnboundedReceiver<UiEvent>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let pump = cx.spawn(async move |this, cx| {
-            let mut events = events;
-            while let Some(first) = events.next().await {
-                let mut batch = vec![first];
-                while let Ok(event) = events.try_recv() {
-                    batch.push(event);
-                }
-                let alive = this
-                    .update(cx, |chat, cx| {
-                        for event in batch {
-                            chat.apply_event(event, cx);
-                        }
-                        cx.notify();
-                    })
-                    .is_ok();
-                if !alive {
-                    break;
-                }
-            }
-        });
+        let pump = Self::spawn_event_pump(events, cx);
         let subscription = cx.subscribe(&app, |chat, _, event, cx| match event {
             AppEvent::SessionStarted { workspace_changed: true } => chat.reset(cx),
             AppEvent::SessionStarted { .. } => {}
@@ -127,6 +108,29 @@ impl ChatState {
             _pump: pump,
             _subscription: subscription,
         }
+    }
+
+    fn spawn_event_pump(events: UnboundedReceiver<UiEvent>, cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            let mut events = events;
+            while let Some(first) = events.next().await {
+                let mut batch = vec![first];
+                while let Ok(event) = events.try_recv() {
+                    batch.push(event);
+                }
+                let alive = this
+                    .update(cx, |chat, cx| {
+                        for event in batch {
+                            chat.apply_event(event, cx);
+                        }
+                        cx.notify();
+                    })
+                    .is_ok();
+                if !alive {
+                    break;
+                }
+            }
+        })
     }
 
     pub fn feed(&self) -> &[FeedItem] {

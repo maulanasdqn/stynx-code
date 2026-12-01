@@ -60,14 +60,7 @@ impl PersistentShell {
         let nonce = compute_nonce();
         let marker = format!("__STYNX_DONE_{nonce}__");
 
-        let payload = format!(
-            "{{\n{command}\n}} 2>&1\nprintf '\\n%s:%d\\n' '{marker}' $?\n"
-        );
-        self.stdin
-            .write_all(payload.as_bytes())
-            .await
-            .map_err(|e| AppError::Tool(format!("shell write failed: {e}")))?;
-        self.stdin.flush().await.ok();
+        self.write_command(command, &marker).await?;
 
         let needle = format!("\n{marker}:");
         let needle_bytes = needle.as_bytes();
@@ -86,20 +79,9 @@ impl PersistentShell {
                     stream_output(&buf[emitted..pos]);
                 }
                 let after = pos + needle_bytes.len();
-                if let Some(nl_rel) = buf[after..].iter().position(|&b| b == b'\n') {
-                    let nl_abs = after + nl_rel;
-                    let exit_slice = &buf[after..nl_abs];
-                    let exit_code = std::str::from_utf8(exit_slice)
-                        .ok()
-                        .and_then(|s| s.parse::<i32>().ok())
-                        .unwrap_or(-1);
-                    let output_bytes = &buf[..pos];
-                    let text = String::from_utf8_lossy(output_bytes).into_owned();
-                    self.leftover = buf[nl_abs + 1..].to_vec();
-                    if exit_code == 0 {
-                        return Ok(if text.is_empty() { "(no output)".into() } else { text });
-                    }
-                    return Ok(format!("{text}\n[exit {exit_code}]"));
+                if let Some((text, leftover)) = parse_command_result(&buf, pos, after) {
+                    self.leftover = leftover;
+                    return Ok(text);
                 }
             }
 
@@ -112,27 +94,65 @@ impl PersistentShell {
             if let Some(d) = deadline {
                 if Instant::now() >= d {
                     self.leftover = buf;
-                    let secs = timeout.map(|t| t.as_secs()).unwrap_or(0);
-                    return Err(AppError::Tool(format!(
-                        "command timed out after {secs}s. \
-the persistent shell is now in an unknown state — consider running \
-the command with background:true if it's a long-running process."
-                    )));
+                    return Err(build_timeout_error(timeout));
                 }
             }
 
-            match tokio::time::timeout(Duration::from_millis(40), self.out_rx.recv()).await {
-                Ok(Some(chunk)) => buf.extend_from_slice(&chunk),
-                Ok(None) => {
-                    self.leftover = buf;
-                    return Err(AppError::Tool(
-                        "persistent shell stdout closed unexpectedly".into(),
-                    ));
-                }
-                Err(_) => {}
-            }
+            self.wait_for_output(&mut buf).await?;
         }
     }
+
+    async fn write_command(&mut self, command: &str, marker: &str) -> AppResult<()> {
+        let payload = format!(
+            "{{\n{command}\n}} 2>&1\nprintf '\\n%s:%d\\n' '{marker}' $?\n"
+        );
+        self.stdin
+            .write_all(payload.as_bytes())
+            .await
+            .map_err(|e| AppError::Tool(format!("shell write failed: {e}")))?;
+        self.stdin.flush().await.ok();
+        Ok(())
+    }
+
+    async fn wait_for_output(&mut self, buf: &mut Vec<u8>) -> AppResult<()> {
+        match tokio::time::timeout(Duration::from_millis(40), self.out_rx.recv()).await {
+            Ok(Some(chunk)) => buf.extend_from_slice(&chunk),
+            Ok(None) => {
+                self.leftover = std::mem::take(buf);
+                return Err(AppError::Tool(
+                    "persistent shell stdout closed unexpectedly".into(),
+                ));
+            }
+            Err(_) => {}
+        }
+        Ok(())
+    }
+}
+
+fn parse_command_result(buf: &[u8], pos: usize, after: usize) -> Option<(String, Vec<u8>)> {
+    let nl_rel = buf[after..].iter().position(|&b| b == b'\n')?;
+    let nl_abs = after + nl_rel;
+    let exit_slice = &buf[after..nl_abs];
+    let exit_code = std::str::from_utf8(exit_slice)
+        .ok()
+        .and_then(|s| s.parse::<i32>().ok())
+        .unwrap_or(-1);
+    let output_bytes = &buf[..pos];
+    let text = String::from_utf8_lossy(output_bytes).into_owned();
+    let leftover = buf[nl_abs + 1..].to_vec();
+    if exit_code == 0 {
+        return Some((if text.is_empty() { "(no output)".into() } else { text }, leftover));
+    }
+    Some((format!("{text}\n[exit {exit_code}]"), leftover))
+}
+
+fn build_timeout_error(timeout: Option<Duration>) -> AppError {
+    let secs = timeout.map(|t| t.as_secs()).unwrap_or(0);
+    AppError::Tool(format!(
+        "command timed out after {secs}s. \
+the persistent shell is now in an unknown state — consider running \
+the command with background:true if it's a long-running process."
+    ))
 }
 
 fn stream_output(bytes: &[u8]) {

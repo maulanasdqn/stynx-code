@@ -8,7 +8,7 @@ use gpui_kit::{
 use super::ask;
 use crate::state::chat::ChatState;
 use crate::state::ide::{EditorContext, IdeState, extract_name};
-use crate::ui::theme;
+use crate::ui::theme::{self, Palette};
 
 fn list_suggestions(context: Option<&EditorContext>) -> Vec<String> {
     match context {
@@ -36,6 +36,17 @@ fn list_suggestions(context: Option<&EditorContext>) -> Vec<String> {
     }
 }
 
+fn render_hint(name: Option<&str>, palette: Palette) -> impl IntoElement {
+    div()
+        .text_sm()
+        .text_center()
+        .text_color(palette.secondary)
+        .child(match name {
+            Some(name) => format!("It can see {name}. Select code and press ⌘L to ask about just that part."),
+            None => "Open a file or select code, then press ⌘L to ask about it.".to_string(),
+        })
+}
+
 pub(super) fn render_agent_empty(ide: &Entity<IdeState>, chat: &Entity<ChatState>, cx: &mut App) -> AnyElement {
     let palette = *theme::get_palette(cx);
     let context = ide.read(cx).build_editor_context(cx);
@@ -48,16 +59,7 @@ pub(super) fn render_agent_empty(ide: &Entity<IdeState>, chat: &Entity<ChatState
         .px_6()
         .child(Icon::new(IconName::Sparkles).large().text_color(palette.accent))
         .child(div().text_base().font_weight(FontWeight::SEMIBOLD).child("Ask Stynx about your code"))
-        .child(
-            div()
-                .text_sm()
-                .text_center()
-                .text_color(palette.secondary)
-                .child(match &name {
-                    Some(name) => format!("It can see {name}. Select code and press ⌘L to ask about just that part."),
-                    None => "Open a file or select code, then press ⌘L to ask about it.".to_string(),
-                }),
-        )
+        .child(render_hint(name.as_deref(), palette))
         .child(v_flex().w_full().gap_1().children(list_suggestions(context.as_ref()).into_iter().map(|text| {
             let ide = ide.clone();
             let chat = chat.clone();

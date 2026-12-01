@@ -1,5 +1,5 @@
-use ignore::WalkBuilder;
-use regex::RegexBuilder;
+use ignore::{DirEntry, WalkBuilder};
+use regex::{Match, RegexBuilder};
 use serde::Serialize;
 
 use super::root::WorkspaceRoot;
@@ -45,23 +45,12 @@ pub fn search(root: &WorkspaceRoot, query: &str, case_sensitive: bool, is_regex:
         if total >= MAX_MATCHES {
             return Ok(SearchResult { files, truncated: true });
         }
-        if !entry.file_type().is_some_and(|t| t.is_file()) || entry.metadata().is_ok_and(|m| m.len() > MAX_FILE) {
-            continue;
-        }
-        let Ok(bytes) = std::fs::read(entry.path()) else { continue };
-        if bytes[..bytes.len().min(8192)].contains(&0) {
-            continue;
-        }
+        let Some(bytes) = load_searchable_bytes(&entry) else { continue };
         let text = String::from_utf8_lossy(&bytes);
         let mut matches = Vec::new();
         for (index, line) in text.lines().enumerate() {
             for found in re.find_iter(line) {
-                let column = line[..found.start()].chars().count();
-                let start = line[..found.start()].char_indices().rev().nth(39).map_or(0, |(i, _)| i);
-                let offset = line[start..found.start()].chars().count();
-                let preview: String = line[start..].trim_end().chars().take(PREVIEW).collect();
-                let length = found.as_str().chars().count();
-                matches.push(SearchMatch { line: index + 1, column: column + 1, length, preview, offset });
+                matches.push(build_search_match(line, index, found));
                 total += 1;
                 if total >= MAX_MATCHES {
                     break;
@@ -76,6 +65,26 @@ pub fn search(root: &WorkspaceRoot, query: &str, case_sensitive: bool, is_regex:
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(SearchResult { files, truncated: false })
+}
+
+fn load_searchable_bytes(entry: &DirEntry) -> Option<Vec<u8>> {
+    if !entry.file_type().is_some_and(|t| t.is_file()) || entry.metadata().is_ok_and(|m| m.len() > MAX_FILE) {
+        return None;
+    }
+    let Ok(bytes) = std::fs::read(entry.path()) else { return None };
+    if bytes[..bytes.len().min(8192)].contains(&0) {
+        return None;
+    }
+    Some(bytes)
+}
+
+fn build_search_match(line: &str, index: usize, found: Match<'_>) -> SearchMatch {
+    let column = line[..found.start()].chars().count();
+    let start = line[..found.start()].char_indices().rev().nth(39).map_or(0, |(i, _)| i);
+    let offset = line[start..found.start()].chars().count();
+    let preview: String = line[start..].trim_end().chars().take(PREVIEW).collect();
+    let length = found.as_str().chars().count();
+    SearchMatch { line: index + 1, column: column + 1, length, preview, offset }
 }
 
 #[cfg(test)]

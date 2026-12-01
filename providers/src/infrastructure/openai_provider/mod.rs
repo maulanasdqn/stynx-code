@@ -4,7 +4,7 @@ use stynx_core::errors::{AppError, AppResult};
 use stynx_core::{Conversation, Provider, StreamEvent};
 use futures::StreamExt;
 use futures::stream::BoxStream;
-use reqwest::Client;
+use reqwest::{Client, Response};
 use serde_json::{Value, json};
 
 use crate::infrastructure::http_retry::send_with_retry;
@@ -114,60 +114,77 @@ impl Provider for OpenAiProvider {
 
         let status = response.status();
         if !status.is_success() {
-            let retry_after = response.headers()
-                .get("retry-after")
-                .and_then(|v| v.to_str().ok())
-                .map(str::to_string);
-            let text = response.text().await.unwrap_or_else(|_| "failed to read body".into());
-            let prefix = if status.as_u16() == 429 {
-                let ms = retry_after.as_deref()
-                    .and_then(|v| v.parse::<f64>().ok())
-                    .map(|s| (s * 1000.0) as u64)
-                    .unwrap_or(60_000);
-                format!("[retry_after_ms={ms}] ")
-            } else {
-                String::new()
-            };
-            return Err(AppError::Provider(format!(
-                "{prefix}{} returned {status}: {text}",
-                self.label
-            )));
+            return Err(self.read_api_error(response).await);
         }
 
-        let byte_stream = response.bytes_stream();
-        let event_stream = byte_stream
-            .scan(
-                (String::new(), Vec::<StreamingToolCall>::new()),
-                |state, chunk| {
-                    let (buf, tool_calls) = state;
-                    let events: Vec<StreamEvent> = match chunk {
-                        Err(e) => vec![StreamEvent::Error { message: e.to_string() }],
-                        Ok(bytes) => {
-                            buf.push_str(&String::from_utf8_lossy(&bytes));
-                            let mut events = Vec::new();
-                            while let Some(pos) = buf.find('\n') {
-                                let line = buf[..pos].trim_end_matches('\r').to_string();
-                                *buf = buf[pos + 1..].to_string();
-                                let Some(data) = line.strip_prefix("data: ") else {
-                                    continue;
-                                };
-                                let payload = data.trim();
-                                if payload == "[DONE]" {
-                                    continue;
-                                }
-                                let Ok(parsed) = serde_json::from_str::<Value>(payload) else {
-                                    continue;
-                                };
-                                translate_chunk(&parsed, tool_calls, &mut events);
-                            }
-                            events
-                        }
-                    };
-                    async move { Some(events) }
-                },
-            )
-            .flat_map(futures::stream::iter);
-
-        Ok(Box::pin(event_stream))
+        Ok(build_event_stream(response))
     }
+}
+
+impl OpenAiProvider {
+    async fn read_api_error(&self, response: Response) -> AppError {
+        let status = response.status();
+        let retry_after = response.headers()
+            .get("retry-after")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        let text = response.text().await.unwrap_or_else(|_| "failed to read body".into());
+        let prefix = if status.as_u16() == 429 {
+            let ms = retry_after.as_deref()
+                .and_then(|v| v.parse::<f64>().ok())
+                .map(|s| (s * 1000.0) as u64)
+                .unwrap_or(60_000);
+            format!("[retry_after_ms={ms}] ")
+        } else {
+            String::new()
+        };
+        AppError::Provider(format!(
+            "{prefix}{} returned {status}: {text}",
+            self.label
+        ))
+    }
+}
+
+fn build_event_stream(response: Response) -> BoxStream<'static, StreamEvent> {
+    let byte_stream = response.bytes_stream();
+    let event_stream = byte_stream
+        .scan(
+            (String::new(), Vec::<StreamingToolCall>::new()),
+            |state, chunk| {
+                let (buf, tool_calls) = state;
+                let events: Vec<StreamEvent> = match chunk {
+                    Err(e) => vec![StreamEvent::Error { message: e.to_string() }],
+                    Ok(bytes) => parse_buffered_lines(buf, tool_calls, &bytes),
+                };
+                async move { Some(events) }
+            },
+        )
+        .flat_map(futures::stream::iter);
+
+    Box::pin(event_stream)
+}
+
+fn parse_buffered_lines(
+    buf: &mut String,
+    tool_calls: &mut Vec<StreamingToolCall>,
+    bytes: &[u8],
+) -> Vec<StreamEvent> {
+    buf.push_str(&String::from_utf8_lossy(bytes));
+    let mut events = Vec::new();
+    while let Some(pos) = buf.find('\n') {
+        let line = buf[..pos].trim_end_matches('\r').to_string();
+        *buf = buf[pos + 1..].to_string();
+        let Some(data) = line.strip_prefix("data: ") else {
+            continue;
+        };
+        let payload = data.trim();
+        if payload == "[DONE]" {
+            continue;
+        }
+        let Ok(parsed) = serde_json::from_str::<Value>(payload) else {
+            continue;
+        };
+        translate_chunk(&parsed, tool_calls, &mut events);
+    }
+    events
 }

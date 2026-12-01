@@ -14,7 +14,7 @@ pub fn select_from_list(
         return None;
     }
 
-    let mut selected_index: usize = items
+    let selected_index: usize = items
         .iter()
         .position(|(v, _)| v == current)
         .unwrap_or(0);
@@ -28,38 +28,10 @@ pub fn select_from_list(
     print!("\x1b[{}A", total_lines);
     io::stdout().flush().ok();
 
-    render_list(title, items, selected_index, current, total_lines);
+    let list = ChoiceList { title, items, current, total_lines };
+    list.render(selected_index);
 
-    let result = loop {
-        if !event::poll(std::time::Duration::from_millis(100)).unwrap_or(false) {
-            continue;
-        }
-        match event::read() {
-            Ok(Event::Key(KeyEvent { code: KeyCode::Up, .. })) => {
-                selected_index = if selected_index == 0 { items.len() - 1 } else { selected_index - 1 };
-                render_list(title, items, selected_index, current, total_lines);
-            }
-            Ok(Event::Key(KeyEvent { code: KeyCode::Down, .. })) => {
-                selected_index = (selected_index + 1) % items.len();
-                render_list(title, items, selected_index, current, total_lines);
-            }
-            Ok(Event::Key(KeyEvent { code: KeyCode::Enter, .. })) => {
-                break Some(items[selected_index].0.clone());
-            }
-            Ok(Event::Key(KeyEvent { code: KeyCode::Esc, .. })) => {
-                break None;
-            }
-            Ok(Event::Key(KeyEvent { code: KeyCode::Char(c), .. })) => {
-                if let Some(digit) = c.to_digit(10) {
-                    let n = digit as usize;
-                    if n >= 1 && n <= items.len() {
-                        break Some(items[n - 1].0.clone());
-                    }
-                }
-            }
-            _ => {}
-        }
-    };
+    let result = read_list_choice(&list, selected_index);
 
     print!("\r\x1b[2K");
     for _ in 1..total_lines {
@@ -72,6 +44,59 @@ pub fn select_from_list(
     terminal::disable_raw_mode().ok();
 
     result
+}
+
+struct ChoiceList<'a> {
+    title: &'a str,
+    items: &'a [(String, String)],
+    current: &'a str,
+    total_lines: usize,
+}
+
+impl ChoiceList<'_> {
+    fn render(&self, selected: usize) {
+        render_list(self.title, self.items, selected, self.current, self.total_lines);
+    }
+
+    fn find_digit_choice(&self, key: char) -> Option<String> {
+        let digit = key.to_digit(10)?;
+        let n = digit as usize;
+        if n >= 1 && n <= self.items.len() {
+            return Some(self.items[n - 1].0.clone());
+        }
+        None
+    }
+}
+
+fn read_list_choice(list: &ChoiceList, mut selected_index: usize) -> Option<String> {
+    let items = list.items;
+    loop {
+        if !event::poll(std::time::Duration::from_millis(100)).unwrap_or(false) {
+            continue;
+        }
+        match event::read() {
+            Ok(Event::Key(KeyEvent { code: KeyCode::Up, .. })) => {
+                selected_index = if selected_index == 0 { items.len() - 1 } else { selected_index - 1 };
+                list.render(selected_index);
+            }
+            Ok(Event::Key(KeyEvent { code: KeyCode::Down, .. })) => {
+                selected_index = (selected_index + 1) % items.len();
+                list.render(selected_index);
+            }
+            Ok(Event::Key(KeyEvent { code: KeyCode::Enter, .. })) => {
+                return Some(items[selected_index].0.clone());
+            }
+            Ok(Event::Key(KeyEvent { code: KeyCode::Esc, .. })) => {
+                return None;
+            }
+            Ok(Event::Key(KeyEvent { code: KeyCode::Char(c), .. })) => {
+                if let Some(choice) = list.find_digit_choice(c) {
+                    return Some(choice);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 fn render_list(

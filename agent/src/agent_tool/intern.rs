@@ -79,6 +79,42 @@ impl InternTool {
     pub async fn run_task(&self, task: &str) -> AppResult<String> {
         self.inner.run_bounded(&self.label, INTERN_SYSTEM, task, None).await
     }
+
+    fn delegate_in_background(&self, task: String) -> String {
+        let Some(intern_registry) = self.intern_registry.clone() else {
+            return "[intern] background mode unavailable (no intern_manager wired)".into();
+        };
+        let (id, tx) = intern_registry.register(self.label.clone(), task.clone());
+        tracing::info!(intern = %self.label, handle = %id, "delegating to intern in background");
+        let inner = self.inner.clone();
+        let label = self.label.clone();
+        let parent_sink = crate::engine::sub_agent_sink::SUB_AGENT_SINK
+            .try_with(|s| s.clone())
+            .ok();
+        let reporter_registry = intern_registry.clone();
+        let reporter_id = id.clone();
+        let reporter: super::sub_engine::ActionReporter =
+            std::sync::Arc::new(move |action| reporter_registry.update_last_action(&reporter_id, action));
+        let handle = tokio::spawn(async move {
+            let fut = async {
+                let result = inner.run_bounded(&label, INTERN_SYSTEM, &task, Some(reporter)).await
+                    .map(|out| format!("[{label} intern]\n{out}"))
+                    .map_err(|e| e.to_string());
+                let _ = tx.send(result);
+            };
+            match parent_sink {
+                Some(s) => crate::engine::sub_agent_sink::SUB_AGENT_SINK.scope(s, fut).await,
+                None => fut.await,
+            }
+        });
+        intern_registry.attach_handle(&id, handle);
+        json!({
+            "handle": id,
+            "intern": self.label,
+            "status": "spawned",
+            "note": "use intern_status / intern_wait / intern_kill to monitor or control this run."
+        }).to_string()
+    }
 }
 
 #[async_trait::async_trait]
@@ -118,39 +154,7 @@ impl Tool for InternTool {
         let background = input.get("background").and_then(|v| v.as_bool()).unwrap_or(false);
 
         if background {
-            let Some(intern_registry) = self.intern_registry.clone() else {
-                return Ok("[intern] background mode unavailable (no intern_manager wired)".into());
-            };
-            let (id, tx) = intern_registry.register(self.label.clone(), task.clone());
-            tracing::info!(intern = %self.label, handle = %id, "delegating to intern in background");
-            let inner = self.inner.clone();
-            let label = self.label.clone();
-            let parent_sink = crate::engine::sub_agent_sink::SUB_AGENT_SINK
-                .try_with(|s| s.clone())
-                .ok();
-            let reporter_registry = intern_registry.clone();
-            let reporter_id = id.clone();
-            let reporter: super::sub_engine::ActionReporter =
-                std::sync::Arc::new(move |action| reporter_registry.update_last_action(&reporter_id, action));
-            let handle = tokio::spawn(async move {
-                let fut = async {
-                    let result = inner.run_bounded(&label, INTERN_SYSTEM, &task, Some(reporter)).await
-                        .map(|out| format!("[{label} intern]\n{out}"))
-                        .map_err(|e| e.to_string());
-                    let _ = tx.send(result);
-                };
-                match parent_sink {
-                    Some(s) => crate::engine::sub_agent_sink::SUB_AGENT_SINK.scope(s, fut).await,
-                    None => fut.await,
-                }
-            });
-            intern_registry.attach_handle(&id, handle);
-            return Ok(json!({
-                "handle": id,
-                "intern": self.label,
-                "status": "spawned",
-                "note": "use intern_status / intern_wait / intern_kill to monitor or control this run."
-            }).to_string());
+            return Ok(self.delegate_in_background(task));
         }
 
         tracing::info!(intern = %self.label, task_len = task.len(), "delegating to intern");

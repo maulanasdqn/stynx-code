@@ -1,9 +1,16 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex as StdMutex};
 
-use stynx_core::Message;
+use stynx_agent::sessions::SessionRepository;
+use stynx_core::{Conversation, Message};
 
 use crate::application::session::Session;
 use crate::domain::ui_event::UiEvent;
+
+struct TurnStore {
+    session_repo: Arc<dyn SessionRepository>,
+    current_session_id: Arc<StdMutex<Option<String>>>,
+    workspace_path: String,
+}
 
 pub fn dispatch<F>(session: Arc<Session>, message: Message, sink: F)
 where
@@ -11,9 +18,11 @@ where
 {
     let engine = session.engine.clone();
     let conversation = session.conversation.clone();
-    let session_repo = session.session_repo.clone();
-    let current_session_id = session.current_session_id.clone();
-    let workspace_path = session.workspace_path.clone();
+    let store = TurnStore {
+        session_repo: session.session_repo.clone(),
+        current_session_id: session.current_session_id.clone(),
+        workspace_path: session.workspace_path.clone(),
+    };
     let stream_sink = sink.clone();
 
     let handle = tokio::spawn(async move {
@@ -27,30 +36,8 @@ where
 
         match result {
             Ok(updated) => {
-                let compacted_mid_run = updated.messages.len() <= guard.messages.len();
-                let existing = current_session_id.lock().unwrap().clone();
-                if compacted_mid_run
-                    && let Some(old_id) = &existing
-                    && let Err(error) = session_repo.save(Some(old_id), &guard).await
-                {
-                    tracing::warn!("transcript archive before compact failed: {error}");
-                }
-                let target = match existing {
-                    Some(id) if !compacted_mid_run => Some(id),
-                    _ => session_repo.new_session_id().await.ok(),
-                };
-                match session_repo.save(target.as_deref(), &updated).await {
-                    Ok(id) => *current_session_id.lock().unwrap() = Some(id),
-                    Err(error) => tracing::warn!("session save failed: {error}"),
-                }
-                let captured_id = current_session_id.lock().unwrap().clone();
-                stynx_agent::truncus::capture(
-                    captured_id.as_deref(),
-                    &workspace_path,
-                    &updated,
-                    false,
-                )
-                .await;
+                store.save_session(&guard, &updated).await;
+                store.capture(&updated).await;
                 *guard = updated;
                 sink(UiEvent::Idle);
             }
@@ -62,4 +49,36 @@ where
     });
 
     *session.current_task.lock().unwrap() = Some(handle.abort_handle());
+}
+
+impl TurnStore {
+    async fn save_session(&self, previous: &Conversation, updated: &Conversation) {
+        let compacted_mid_run = updated.messages.len() <= previous.messages.len();
+        let existing = self.current_session_id.lock().unwrap().clone();
+        if compacted_mid_run
+            && let Some(old_id) = &existing
+            && let Err(error) = self.session_repo.save(Some(old_id), previous).await
+        {
+            tracing::warn!("transcript archive before compact failed: {error}");
+        }
+        let target = match existing {
+            Some(id) if !compacted_mid_run => Some(id),
+            _ => self.session_repo.new_session_id().await.ok(),
+        };
+        match self.session_repo.save(target.as_deref(), updated).await {
+            Ok(id) => *self.current_session_id.lock().unwrap() = Some(id),
+            Err(error) => tracing::warn!("session save failed: {error}"),
+        }
+    }
+
+    async fn capture(&self, updated: &Conversation) {
+        let captured_id = self.current_session_id.lock().unwrap().clone();
+        stynx_agent::truncus::capture(
+            captured_id.as_deref(),
+            &self.workspace_path,
+            updated,
+            false,
+        )
+        .await;
+    }
 }

@@ -106,47 +106,59 @@ fn register_key_bindings(cx: &mut App) {
 }
 
 fn install_menus(cx: &mut App) {
-    use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
     cx.set_menus(vec![
         Menu {
             name: "Stynx".into(),
             items: vec![MenuItem::action("Quit Stynx", Quit)],
             disabled: false,
         },
-        Menu {
-            name: "File".into(),
-            items: vec![
-                MenuItem::action("New Conversation", NewSession),
-                MenuItem::action("Open Workspace…", OpenWorkspace),
-                MenuItem::separator(),
-                MenuItem::action("Save", SaveFile),
-                MenuItem::action("Close Tab", CloseTab),
-            ],
-            disabled: false,
-        },
-        Menu {
-            name: "Edit".into(),
-            items: vec![
-                MenuItem::action("Undo", Undo),
-                MenuItem::action("Redo", Redo),
-                MenuItem::separator(),
-                MenuItem::action("Cut", Cut),
-                MenuItem::action("Copy", Copy),
-                MenuItem::action("Paste", Paste),
-                MenuItem::action("Select All", SelectAll),
-            ],
-            disabled: false,
-        },
-        Menu {
-            name: "View".into(),
-            items: vec![
-                MenuItem::action("Toggle Chat / Code", ToggleViewMode),
-                MenuItem::action("Go to File…", QuickOpen),
-                MenuItem::action("Find in Files", FindInFiles),
-                MenuItem::action("Toggle Terminal", ToggleTerminal),
-                MenuItem::action("Ask Stynx Agent", AskAgent),
-            ],
-            disabled: false,
-        },
+        build_file_menu(),
+        build_edit_menu(),
+        build_view_menu(),
     ]);
+}
+
+fn build_file_menu() -> Menu {
+    Menu {
+        name: "File".into(),
+        items: vec![
+            MenuItem::action("New Conversation", NewSession),
+            MenuItem::action("Open Workspace…", OpenWorkspace),
+            MenuItem::separator(),
+            MenuItem::action("Save", SaveFile),
+            MenuItem::action("Close Tab", CloseTab),
+        ],
+        disabled: false,
+    }
+}
+
+fn build_edit_menu() -> Menu {
+    use gpui_kit::component::input::{Copy, Cut, Paste, Redo, SelectAll, Undo};
+    Menu {
+        name: "Edit".into(),
+        items: vec![
+            MenuItem::action("Undo", Undo),
+            MenuItem::action("Redo", Redo),
+            MenuItem::separator(),
+            MenuItem::action("Cut", Cut),
+            MenuItem::action("Copy", Copy),
+            MenuItem::action("Paste", Paste),
+            MenuItem::action("Select All", SelectAll),
+        ],
+        disabled: false,
+    }
+}
+
+fn build_view_menu() -> Menu {
+    Menu {
+        name: "View".into(),
+        items: vec![
+            MenuItem::action("Toggle Chat / Code", ToggleViewMode),
+            MenuItem::action("Go to File…", QuickOpen),
+            MenuItem::action("Find in Files", FindInFiles),
+            MenuItem::action("Toggle Terminal", ToggleTerminal),
+            MenuItem::action("Ask Stynx Agent", AskAgent),
+        ],
+        disabled: false,
+    }
 }

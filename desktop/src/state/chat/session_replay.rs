@@ -46,58 +46,64 @@ impl ChatState {
 
     fn replay(&mut self, turns: Vec<Turn>, cx: &mut Context<Self>) {
         for turn in turns {
-            let id = self.next_id();
-            match turn.role.as_str() {
-                "tool" => {
-                    let name = turn.tool_name.clone().unwrap_or_default();
-                    if HIDDEN_TOOLS.contains(&name.as_str()) {
-                        continue;
-                    }
-                    let input = turn.tool_input.clone().unwrap_or_default();
-                    let output = turn.tool_output.clone().unwrap_or_default();
-                    let mut tool = ToolCard {
-                        tool_id: format!("replay-{id}"),
-                        title: format_title(&name, &input).unwrap_or_else(|| name.clone()),
-                        name: name.clone(),
-                        subtitle: None,
-                        detail: output.chars().take(TOOL_DETAIL_CHARS).collect(),
-                        running: false,
-                        is_error: turn.is_error,
-                        badge: None,
-                        stat: None,
-                    };
-                    if name == "message_workspace" {
-                        if let Some(target) = extract_field(&input, &["target"]) {
-                            tool.title = target;
-                        }
-                        tool.subtitle = extract_field(&input, &["task"]);
-                    }
-                    apply_badge(&mut tool, &output);
-                    self.feed.push(FeedItem { id, kind: FeedKind::Tool(tool) });
-                    if !turn.is_error && matches!(name.as_str(), "file_write" | "file_edit") {
-                        self.add_file_change(&name, &input, cx);
-                    }
-                }
-                role => {
-                    let images = turn
-                        .images
-                        .into_iter()
-                        .filter_map(|payload| Attachment::decode(self.next_id + 1_000_000, payload))
-                        .collect();
-                    let kind = match role {
-                        "user" => FeedKind::User {
-                            text: turn.text,
-                            images,
-                            reference_count: 0,
-                            context: None,
-                        },
-                        "thinking" => FeedKind::Thinking { text: turn.text },
-                        _ => FeedKind::Assistant { text: turn.text },
-                    };
-                    self.feed.push(FeedItem { id, kind });
-                }
+            if turn.role == "tool" {
+                self.replay_tool_turn(turn, cx);
+            } else {
+                self.replay_text_turn(turn);
             }
         }
         cx.notify();
+    }
+
+    fn replay_tool_turn(&mut self, turn: Turn, cx: &mut Context<Self>) {
+        let id = self.next_id();
+        let name = turn.tool_name.clone().unwrap_or_default();
+        if HIDDEN_TOOLS.contains(&name.as_str()) {
+            return;
+        }
+        let input = turn.tool_input.clone().unwrap_or_default();
+        let output = turn.tool_output.clone().unwrap_or_default();
+        let mut tool = ToolCard {
+            tool_id: format!("replay-{id}"),
+            title: format_title(&name, &input).unwrap_or_else(|| name.clone()),
+            name: name.clone(),
+            subtitle: None,
+            detail: output.chars().take(TOOL_DETAIL_CHARS).collect(),
+            running: false,
+            is_error: turn.is_error,
+            badge: None,
+            stat: None,
+        };
+        if name == "message_workspace" {
+            if let Some(target) = extract_field(&input, &["target"]) {
+                tool.title = target;
+            }
+            tool.subtitle = extract_field(&input, &["task"]);
+        }
+        apply_badge(&mut tool, &output);
+        self.feed.push(FeedItem { id, kind: FeedKind::Tool(tool) });
+        if !turn.is_error && matches!(name.as_str(), "file_write" | "file_edit") {
+            self.add_file_change(&name, &input, cx);
+        }
+    }
+
+    fn replay_text_turn(&mut self, turn: Turn) {
+        let id = self.next_id();
+        let images = turn
+            .images
+            .into_iter()
+            .filter_map(|payload| Attachment::decode(self.next_id + 1_000_000, payload))
+            .collect();
+        let kind = match turn.role.as_str() {
+            "user" => FeedKind::User {
+                text: turn.text,
+                images,
+                reference_count: 0,
+                context: None,
+            },
+            "thinking" => FeedKind::Thinking { text: turn.text },
+            _ => FeedKind::Assistant { text: turn.text },
+        };
+        self.feed.push(FeedItem { id, kind });
     }
 }

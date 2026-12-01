@@ -8,51 +8,58 @@ pub async fn run_session_command(arg: &str) -> CommandResult {
     let session_dir = resolve_session_dir();
 
     if arg.is_empty() {
+        return list_sessions(&session_dir);
+    }
 
-        let entries = match std::fs::read_dir(&session_dir) {
-            Ok(entries) => entries,
-            Err(_) => return CommandResult::Output(format!("  {DIM}No sessions found.{RESET}")),
-        };
+    let path = session_dir.join(format!("{arg}.json"));
+    if path.exists() {
+        CommandResult::Output(format!("  {DIM}Session file: {}{RESET}", path.display()))
+    } else {
+        CommandResult::Output(format!("  {DIM}Session not found: {arg}{RESET}"))
+    }
+}
 
-        let mut sessions: Vec<(String, std::time::SystemTime)> = Vec::new();
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.extension().is_some_and(|ext| ext == "json") {
-                let name = path
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().to_string())
-                    .unwrap_or_default();
-                let modified = entry.metadata().ok().and_then(|m| m.modified().ok());
-                if let Some(time) = modified {
-                    sessions.push((name, time));
-                }
+fn list_sessions(session_dir: &std::path::Path) -> CommandResult {
+    let entries = match std::fs::read_dir(session_dir) {
+        Ok(entries) => entries,
+        Err(_) => return CommandResult::Output(format!("  {DIM}No sessions found.{RESET}")),
+    };
+
+    let mut sessions = load_session_times(entries);
+
+    sessions.sort_by(|a, b| b.1.cmp(&a.1));
+
+    if sessions.is_empty() {
+        return CommandResult::Output(format!("  {DIM}No sessions found.{RESET}"));
+    }
+
+    let mut output = format!("  {BOLD}Sessions{RESET}\n\n");
+    for (i, (name, _)) in sessions.iter().take(10).enumerate() {
+        output.push_str(&format!("  {DIM}{}.{RESET} {name}\n", i + 1));
+    }
+    if sessions.len() > 10 {
+        output.push_str(&format!("  {DIM}... and {} more{RESET}\n", sessions.len() - 10));
+    }
+
+    CommandResult::Output(output)
+}
+
+fn load_session_times(entries: std::fs::ReadDir) -> Vec<(String, std::time::SystemTime)> {
+    let mut sessions: Vec<(String, std::time::SystemTime)> = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().is_some_and(|ext| ext == "json") {
+            let name = path
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let modified = entry.metadata().ok().and_then(|m| m.modified().ok());
+            if let Some(time) = modified {
+                sessions.push((name, time));
             }
         }
-
-        sessions.sort_by(|a, b| b.1.cmp(&a.1));
-
-        if sessions.is_empty() {
-            return CommandResult::Output(format!("  {DIM}No sessions found.{RESET}"));
-        }
-
-        let mut output = format!("  {BOLD}Sessions{RESET}\n\n");
-        for (i, (name, _)) in sessions.iter().take(10).enumerate() {
-            output.push_str(&format!("  {DIM}{}.{RESET} {name}\n", i + 1));
-        }
-        if sessions.len() > 10 {
-            output.push_str(&format!("  {DIM}... and {} more{RESET}\n", sessions.len() - 10));
-        }
-
-        CommandResult::Output(output)
-    } else {
-
-        let path = session_dir.join(format!("{arg}.json"));
-        if path.exists() {
-            CommandResult::Output(format!("  {DIM}Session file: {}{RESET}", path.display()))
-        } else {
-            CommandResult::Output(format!("  {DIM}Session not found: {arg}{RESET}"))
-        }
     }
+    sessions
 }
 
 fn resolve_session_dir() -> std::path::PathBuf {

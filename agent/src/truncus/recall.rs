@@ -28,40 +28,9 @@ fn render(project: &str, bundle: &ContextBundle) -> String {
     let mut text =
         String::from("Truncus memory — distilled summaries of your past sessions on this machine:\n");
 
-    if !bundle.project_sessions.is_empty() {
-        text.push_str(&format!("\n## Recent sessions in {project}\n"));
-        for brief in &bundle.project_sessions {
-            text.push_str(&format!(
-                "\n### {} (session {})\n{}\n",
-                format_date(brief.ended_at),
-                brief.id,
-                brief.summary
-            ));
-        }
-    }
-
-    if !bundle.other_sessions.is_empty() {
-        text.push_str("\n## Recent sessions in other projects\n");
-        for brief in &bundle.other_sessions {
-            text.push_str(&format!(
-                "\n### {} — {} (session {})\n{}\n",
-                format_date(brief.ended_at),
-                brief.project,
-                brief.id,
-                brief.summary
-            ));
-        }
-    }
-
-    if !bundle.lessons.is_empty() {
-        text.push_str(&format!("\n## Lessons learned in {project} — apply these\n"));
-        for lesson in &bundle.lessons {
-            text.push_str(&format!(
-                "\n- **[{}] {}** — {}\n",
-                lesson.category, lesson.title, lesson.insight
-            ));
-        }
-    }
+    append_project_sessions(&mut text, project, bundle);
+    append_other_sessions(&mut text, bundle);
+    append_lessons(&mut text, project, bundle);
 
     if bundle.note_count > 0 {
         text.push_str(&format!(
@@ -77,4 +46,48 @@ fn render(project: &str, bundle: &ContextBundle) -> String {
         "\nUse the memory tools (memory_search, recent_sessions, get_session, lessons, knowledge_search) for deeper recall.\n",
     );
     text
+}
+
+fn append_project_sessions(text: &mut String, project: &str, bundle: &ContextBundle) {
+    if bundle.project_sessions.is_empty() {
+        return;
+    }
+    text.push_str(&format!("\n## Recent sessions in {project}\n"));
+    for brief in &bundle.project_sessions {
+        text.push_str(&format!(
+            "\n### {} (session {})\n{}\n",
+            format_date(brief.ended_at),
+            brief.id,
+            brief.summary
+        ));
+    }
+}
+
+fn append_other_sessions(text: &mut String, bundle: &ContextBundle) {
+    if bundle.other_sessions.is_empty() {
+        return;
+    }
+    text.push_str("\n## Recent sessions in other projects\n");
+    for brief in &bundle.other_sessions {
+        text.push_str(&format!(
+            "\n### {} — {} (session {})\n{}\n",
+            format_date(brief.ended_at),
+            brief.project,
+            brief.id,
+            brief.summary
+        ));
+    }
+}
+
+fn append_lessons(text: &mut String, project: &str, bundle: &ContextBundle) {
+    if bundle.lessons.is_empty() {
+        return;
+    }
+    text.push_str(&format!("\n## Lessons learned in {project} — apply these\n"));
+    for lesson in &bundle.lessons {
+        text.push_str(&format!(
+            "\n- **[{}] {}** — {}\n",
+            lesson.category, lesson.title, lesson.insight
+        ));
+    }
 }

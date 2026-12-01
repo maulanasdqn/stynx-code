@@ -30,47 +30,72 @@ pub(super) fn sanitize_paste(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == 0x1b && i + 1 < bytes.len() {
-            let next = bytes[i + 1];
-            if next == b'[' || next == b']' || next == b'O' || next == b'P' {
-                i += 2;
-                while i < bytes.len() {
-                    let b = bytes[i];
-                    let terminator = match next {
-                        b'[' | b'O' => b.is_ascii_alphabetic() || b == b'~',
-                        b']' => b == 0x07 || b == 0x1b,
-                        b'P' => b == 0x1b,
-                        _ => false,
-                    };
-                    i += 1;
-                    if terminator {
-                        if next == b']' && i < bytes.len() && bytes[i - 1] == 0x1b && bytes[i] == b'\\' {
-                            i += 1;
-                        }
-                        break;
-                    }
-                }
-                continue;
-            }
-            if next == 0x1b {
-                i += 1;
-                continue;
-            }
+        if let Some(end) = find_escape_end(bytes, i) {
+            i = end;
+            continue;
         }
-        let c = bytes[i];
-        if c == b'\n' || c == b'\t' || c == b'\r' || c >= 0x20 {
-            if c >= 0x80 {
-                let mut j = i + 1;
-                while j < bytes.len() && bytes[j] >= 0x80 && bytes[j] < 0xC0 { j += 1; }
-                if let Ok(s) = std::str::from_utf8(&bytes[i..j]) {
-                    out.push_str(s);
-                }
-                i = j;
-                continue;
-            }
-            out.push(c as char);
-        }
-        i += 1;
+        i = push_paste_byte(&mut out, bytes, i);
     }
     out
+}
+
+fn find_escape_end(bytes: &[u8], start: usize) -> Option<usize> {
+    if bytes[start] != 0x1b || start + 1 >= bytes.len() {
+        return None;
+    }
+    let next = bytes[start + 1];
+    if next == b'[' || next == b']' || next == b'O' || next == b'P' {
+        return Some(compute_sequence_end(bytes, start + 2, next));
+    }
+    if next == 0x1b {
+        return Some(start + 1);
+    }
+    None
+}
+
+fn compute_sequence_end(bytes: &[u8], start: usize, kind: u8) -> usize {
+    let mut end = start;
+    while end < bytes.len() {
+        let is_terminator = is_sequence_terminator(kind, bytes[end]);
+        end += 1;
+        if !is_terminator {
+            continue;
+        }
+        if kind == b']' && end < bytes.len() && bytes[end - 1] == 0x1b && bytes[end] == b'\\' {
+            end += 1;
+        }
+        break;
+    }
+    end
+}
+
+fn is_sequence_terminator(kind: u8, byte: u8) -> bool {
+    match kind {
+        b'[' | b'O' => byte.is_ascii_alphabetic() || byte == b'~',
+        b']' => byte == 0x07 || byte == 0x1b,
+        b'P' => byte == 0x1b,
+        _ => false,
+    }
+}
+
+fn push_paste_byte(out: &mut String, bytes: &[u8], start: usize) -> usize {
+    let byte = bytes[start];
+    let is_kept = byte == b'\n' || byte == b'\t' || byte == b'\r' || byte >= 0x20;
+    if !is_kept {
+        return start + 1;
+    }
+    if byte >= 0x80 {
+        return push_multibyte_char(out, bytes, start);
+    }
+    out.push(byte as char);
+    start + 1
+}
+
+fn push_multibyte_char(out: &mut String, bytes: &[u8], start: usize) -> usize {
+    let mut end = start + 1;
+    while end < bytes.len() && bytes[end] >= 0x80 && bytes[end] < 0xC0 { end += 1; }
+    if let Ok(text) = std::str::from_utf8(&bytes[start..end]) {
+        out.push_str(text);
+    }
+    end
 }

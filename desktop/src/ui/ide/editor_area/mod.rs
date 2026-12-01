@@ -74,6 +74,24 @@ impl EditorArea {
             )
     }
 
+    fn render_empty(&self, palette: Palette) -> AnyElement {
+        let ide = self.ide.clone();
+        v_flex()
+            .flex_1()
+            .items_center()
+            .justify_center()
+            .gap_3()
+            .child(Icon::new(IconName::CodeXml).large().text_color(palette.tertiary))
+            .child(div().text_base().font_weight(FontWeight::SEMIBOLD).text_color(palette.secondary).child("No file open"))
+            .child(
+                Button::new("go-to-file")
+                    .small()
+                    .label("Go to File…  ⌘P")
+                    .on_click(move |_, _, cx| ide.update(cx, |ide, cx| ide.set_quick_open(true, cx))),
+            )
+            .into_any_element()
+    }
+
     fn render_placeholder(icon: IconName, title: String, hint: Option<&'static str>, palette: Palette) -> AnyElement {
         v_flex()
             .flex_1()
@@ -95,21 +113,7 @@ impl Render for EditorArea {
         let active = ide.active_tab();
         let conflict = active.filter(|tab| tab.conflict).map(|tab| tab.path.clone());
         let body: AnyElement = match active.map(|tab| (&tab.content, tab.name.clone())) {
-            None => v_flex()
-                .flex_1()
-                .items_center()
-                .justify_center()
-                .gap_3()
-                .child(Icon::new(IconName::CodeXml).large().text_color(palette.tertiary))
-                .child(div().text_base().font_weight(FontWeight::SEMIBOLD).text_color(palette.secondary).child("No file open"))
-                .child({
-                    let ide = self.ide.clone();
-                    Button::new("go-to-file")
-                        .small()
-                        .label("Go to File…  ⌘P")
-                        .on_click(move |_, _, cx| ide.update(cx, |ide, cx| ide.set_quick_open(true, cx)))
-                })
-                .into_any_element(),
+            None => self.render_empty(palette),
             Some((TabContent::Text(document), _)) => div()
                 .flex_1()
                 .min_h_0()

@@ -1,140 +1,79 @@
-use crate::commands::application::command_registry::{build_local_callback, CommandRegistry};
-use crate::commands::domain::{
-    CommandAvailability, CommandDefinition, CommandOutput, CommandSource, CommandType,
-};
+use stynx_core::errors::AppResult;
+
+use crate::commands::application::command_registry::CommandRegistry;
+use crate::commands::domain::CommandOutput;
+
+use super::command_table::{ArgumentReply, BuiltinCommand, Reply, register_commands};
+
+const CONFIG_COMMANDS: &[BuiltinCommand] = &[
+    BuiltinCommand {
+        name: "/color",
+        description: "Set or list color schemes",
+        argument_hint: Some("[scheme]"),
+        reply: Reply::TextWithArgument(ArgumentReply {
+            without_argument: "Available color schemes: default, dark, light, solarized, monokai",
+            argument_prefix: "Color scheme: ",
+        }),
+    },
+    BuiltinCommand {
+        name: "/theme",
+        description: "Set or list themes",
+        argument_hint: Some("[name]"),
+        reply: Reply::TextWithArgument(ArgumentReply {
+            without_argument: "Available themes: default, minimal, compact, wide",
+            argument_prefix: "Theme: ",
+        }),
+    },
+    BuiltinCommand {
+        name: "/output-style",
+        description: "Set output style",
+        argument_hint: Some("[style]"),
+        reply: Reply::TextWithArgument(ArgumentReply {
+            without_argument: "Available output styles: default, verbose, quiet, json",
+            argument_prefix: "Output style: ",
+        }),
+    },
+    BuiltinCommand {
+        name: "/keybindings",
+        description: "Show keybinding configuration",
+        argument_hint: None,
+        reply: Reply::Text("Keybinding configuration not yet available (Phase 5)"),
+    },
+    BuiltinCommand {
+        name: "/privacy-settings",
+        description: "Privacy settings",
+        argument_hint: None,
+        reply: Reply::Text("Privacy settings not yet available"),
+    },
+    BuiltinCommand {
+        name: "/hooks",
+        description: "Show hook configuration",
+        argument_hint: None,
+        reply: Reply::Text("Hook configuration display coming in Phase 4"),
+    },
+    BuiltinCommand {
+        name: "/env",
+        description: "Show relevant environment variables",
+        argument_hint: None,
+        reply: Reply::Local(run_env_command),
+    },
+];
 
 pub(super) fn register(registry: &mut CommandRegistry) {
-    registry.register(CommandDefinition {
-        name: "/color".to_string(),
-        aliases: vec![],
-        description: "Set or list color schemes".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: Some("[scheme]".to_string()),
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|args| {
-            if args.is_empty() {
-                Ok(CommandOutput::Text(
-                    "Available color schemes: default, dark, light, solarized, monokai".to_string(),
-                ))
-            } else {
-                Ok(CommandOutput::Text(format!("Color scheme: {args}")))
-            }
-        }),
-    });
+    register_commands(registry, CONFIG_COMMANDS);
+}
 
-    registry.register(CommandDefinition {
-        name: "/theme".to_string(),
-        aliases: vec![],
-        description: "Set or list themes".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: Some("[name]".to_string()),
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|args| {
-            if args.is_empty() {
-                Ok(CommandOutput::Text(
-                    "Available themes: default, minimal, compact, wide".to_string(),
-                ))
-            } else {
-                Ok(CommandOutput::Text(format!("Theme: {args}")))
-            }
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/output-style".to_string(),
-        aliases: vec![],
-        description: "Set output style".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: Some("[style]".to_string()),
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|args| {
-            if args.is_empty() {
-                Ok(CommandOutput::Text(
-                    "Available output styles: default, verbose, quiet, json".to_string(),
-                ))
-            } else {
-                Ok(CommandOutput::Text(format!("Output style: {args}")))
-            }
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/keybindings".to_string(),
-        aliases: vec![],
-        description: "Show keybinding configuration".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Keybinding configuration not yet available (Phase 5)".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/privacy-settings".to_string(),
-        aliases: vec![],
-        description: "Privacy settings".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Privacy settings not yet available".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/hooks".to_string(),
-        aliases: vec![],
-        description: "Show hook configuration".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Hook configuration display coming in Phase 4".to_string(),
-            ))
-        }),
-    });
-
-
-    registry.register(CommandDefinition {
-        name: "/env".to_string(),
-        aliases: vec![],
-        description: "Show relevant environment variables".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            let mut lines = Vec::new();
-            let api_key_set = std::env::var("ANTHROPIC_API_KEY").is_ok();
-            lines.push(format!("ANTHROPIC_API_KEY: {}", if api_key_set { "set" } else { "not set" }));
-            for (key, value) in std::env::vars() {
-                if key.starts_with("CLAUDE_") {
-                    lines.push(format!("{key}={value}"));
-                }
-            }
-            if lines.len() == 1 {
-                lines.push("No CLAUDE_* environment variables set".to_string());
-            }
-            Ok(CommandOutput::Text(lines.join("\n")))
-        }),
-    });
+fn run_env_command(_args: &str) -> AppResult<CommandOutput> {
+    let mut lines = Vec::new();
+    let api_key_set = std::env::var("ANTHROPIC_API_KEY").is_ok();
+    lines.push(format!("ANTHROPIC_API_KEY: {}", if api_key_set { "set" } else { "not set" }));
+    for (key, value) in std::env::vars() {
+        if key.starts_with("CLAUDE_") {
+            lines.push(format!("{key}={value}"));
+        }
+    }
+    if lines.len() == 1 {
+        lines.push("No CLAUDE_* environment variables set".to_string());
+    }
+    Ok(CommandOutput::Text(lines.join("\n")))
 }

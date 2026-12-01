@@ -2,9 +2,10 @@ use stynx_core::errors::{AppError, AppResult};
 
 use crate::auth::domain::Credential;
 use crate::auth::infrastructure::oauth::refresh::{
-    apply_to_document, save_to_stynx_cache, refresh_access_token, write_credentials_file,
-    OAuthState, RefreshedTokens,
+    apply_to_document, save_to_stynx_cache, write_credentials_file, RefreshedTokens,
 };
+
+use super::oauth_credential::{parse_oauth_state, resolve_oauth_state};
 
 pub fn resolve_file_oauth() -> AppResult<Credential> {
     let home = std::env::var("HOME")
@@ -36,57 +37,8 @@ pub fn resolve_file_oauth() -> AppResult<Credential> {
         .get("claudeAiOauth")
         .ok_or_else(|| AppError::Provider("no claudeAiOauth in credentials file".to_string()))?;
 
-    let access_token = oauth
-        .get("accessToken")
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| AppError::Provider("no accessToken in OAuth data".to_string()))?
-        .to_string();
-
-    let refresh_token = oauth
-        .get("refreshToken")
-        .and_then(|v| v.as_str())
-        .map(str::to_string);
-
-    let expires_at = oauth.get("expiresAt").and_then(|v| v.as_u64()).unwrap_or(0);
-
-    let state = OAuthState {
-        access_token,
-        refresh_token,
-        expires_at_ms: expires_at,
-    };
-
-    if state.needs_refresh() {
-        if let Some(rt) = state.refresh_token.as_deref() {
-            match refresh_access_token(rt) {
-                Ok(fresh) => {
-                    save_to_file(path, &parsed, &fresh);
-                    return Ok(Credential::ClaudeCodeOAuth {
-                        access_token: fresh.access_token,
-                        expires_at: fresh.expires_at_ms,
-                    });
-                }
-                Err(e) => {
-                    tracing::warn!("file OAuth token refresh failed: {e}");
-                    if state.is_expired() {
-                        return Err(AppError::Provider(
-                            "Claude Code OAuth token expired and refresh failed. Run `claude` to refresh your session."
-                                .to_string(),
-                        ));
-                    }
-                }
-            }
-        } else if state.is_expired() {
-            return Err(AppError::Provider(
-                "Claude Code OAuth token expired. Run `claude` to refresh your session."
-                    .to_string(),
-            ));
-        }
-    }
-
-    Ok(Credential::ClaudeCodeOAuth {
-        access_token: state.access_token,
-        expires_at: state.expires_at_ms,
-    })
+    let state = parse_oauth_state(oauth)?;
+    resolve_oauth_state(state, "file", |fresh| save_to_file(path, &parsed, fresh))
 }
 
 fn save_to_file(path: &std::path::Path, document: &serde_json::Value, fresh: &RefreshedTokens) {

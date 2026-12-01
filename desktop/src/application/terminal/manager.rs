@@ -43,12 +43,7 @@ impl TerminalRegistry {
         let shell = shell.filter(|s| !s.trim().is_empty()).unwrap_or_else(detect_shell);
         let pair = portable_pty::native_pty_system().openpty(build_pty_size(cols, rows)).map_err(|e| e.to_string())?;
 
-        let mut cmd = CommandBuilder::new(&shell);
-        cmd.args(get_shell_args(&shell));
-        cmd.cwd(cwd);
-        cmd.env("TERM", "xterm-256color");
-        cmd.env("COLORTERM", "truecolor");
-        cmd.env("TERM_PROGRAM", "Stynx");
+        let mut cmd = build_shell_command(&shell, cwd);
         let zdot = create_zsh_keys_dir(&shell, id);
         if let Some(dir) = &zdot {
             cmd.env("ZDOTDIR", dir);
@@ -56,28 +51,11 @@ impl TerminalRegistry {
 
         let child = pair.slave.spawn_command(cmd).map_err(|e| format!("failed to start {shell}: {e}"))?;
         drop(pair.slave);
-        let mut writer = pair.master.take_writer().map_err(|e| e.to_string())?;
-        let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
+        let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+        let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
 
-        let (input, pending) = mpsc::channel::<Vec<u8>>();
-        std::thread::spawn(move || {
-            for bytes in pending {
-                if writer.write_all(&bytes).and_then(|()| writer.flush()).is_err() {
-                    break;
-                }
-            }
-        });
-
-        std::thread::spawn(move || {
-            let mut buf = [0u8; 8192];
-            loop {
-                match reader.read(&mut buf) {
-                    Ok(0) | Err(_) => break,
-                    Ok(n) => on_output(buf[..n].to_vec()),
-                }
-            }
-            on_exit();
-        });
+        let input = spawn_input_writer(writer);
+        spawn_output_reader(reader, on_output, on_exit);
 
         self.sessions.insert(id, Session { master: pair.master, child, input, zdot });
         Ok(id)
@@ -104,6 +82,45 @@ impl TerminalRegistry {
             stop_session(session);
         }
     }
+}
+
+fn build_shell_command(shell: &str, cwd: &Path) -> CommandBuilder {
+    let mut cmd = CommandBuilder::new(shell);
+    cmd.args(get_shell_args(shell));
+    cmd.cwd(cwd);
+    cmd.env("TERM", "xterm-256color");
+    cmd.env("COLORTERM", "truecolor");
+    cmd.env("TERM_PROGRAM", "Stynx");
+    cmd
+}
+
+fn spawn_input_writer(mut writer: Box<dyn Write + Send>) -> Sender<Vec<u8>> {
+    let (input, pending) = mpsc::channel::<Vec<u8>>();
+    std::thread::spawn(move || {
+        for bytes in pending {
+            if writer.write_all(&bytes).and_then(|()| writer.flush()).is_err() {
+                break;
+            }
+        }
+    });
+    input
+}
+
+fn spawn_output_reader<O, E>(mut reader: Box<dyn Read + Send>, on_output: O, on_exit: E)
+where
+    O: Fn(Vec<u8>) + Send + 'static,
+    E: FnOnce() + Send + 'static,
+{
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 8192];
+        loop {
+            match reader.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => on_output(buf[..n].to_vec()),
+            }
+        }
+        on_exit();
+    });
 }
 
 fn stop_session(mut session: Session) {

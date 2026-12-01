@@ -6,7 +6,7 @@ use stynx_core::{PermissionChecker, PermissionDecision};
 use serde_json::Value;
 
 use crate::permission::application::{format_permission_prompt, format_permission_title};
-use crate::permission::infrastructure::prompt_bridge::{OptionalBridge, PromptChoice, SharedBridge};
+use crate::permission::infrastructure::prompt_bridge::{OptionalBridge, PromptBridge, PromptChoice, SharedBridge};
 
 mod terminal_menu;
 
@@ -89,6 +89,64 @@ impl Default for InteractivePermissionChecker {
     fn default() -> Self { Self::new() }
 }
 
+struct PermissionPrompt {
+    title: String,
+    detail: String,
+    allow_scope: String,
+    tool_name: String,
+    signature: String,
+}
+
+impl InteractivePermissionChecker {
+    async fn ask_through_bridge(&self, bridge: PromptBridge, prompt: PermissionPrompt) -> PermissionDecision {
+        let _guard = self.prompt_lock.lock().await;
+        let PermissionPrompt { title, detail, allow_scope, tool_name, signature } = prompt;
+        let scoped_detail = format!("{detail}\n\n(\"don't ask again\" only covers {allow_scope})");
+        let choice = bridge.ask(title, scoped_detail).await;
+        match choice {
+            Some(PromptChoice::AllowOnce) => PermissionDecision::Allow,
+            Some(PromptChoice::AllowAlways) => {
+                self.session_allowed.lock().unwrap().insert(signature);
+                PermissionDecision::Allow
+            }
+            Some(PromptChoice::Deny) | None => PermissionDecision::Deny(format!(
+                "user denied permission for \"{tool_name}\""
+            )),
+        }
+    }
+
+    async fn ask_through_terminal(&self, prompt: PermissionPrompt) -> AppResult<PermissionDecision> {
+        let paused = self.paused.clone();
+        let session_allowed = self.session_allowed.clone();
+
+        let _guard = self.prompt_lock.lock().await;
+
+        let PermissionPrompt { title, detail, allow_scope, tool_name, signature } = prompt;
+        let tool_name_for_deny = tool_name.clone();
+        let decision = tokio::task::spawn_blocking(move || -> AppResult<SelectResult> {
+            paused.store(true, Ordering::Relaxed);
+            std::thread::sleep(std::time::Duration::from_millis(80));
+            let result = ask_in_terminal(&title, &detail, &tool_name, &allow_scope);
+            paused.store(false, Ordering::Relaxed);
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            result
+        })
+        .await
+        .map_err(|e| AppError::Tool(format!("permission task failed: {e}")))??;
+
+        match decision {
+            SelectResult::AllowOnce => Ok(PermissionDecision::Allow),
+            SelectResult::AllowAlways => {
+                session_allowed.lock().unwrap().insert(signature);
+                Ok(PermissionDecision::Allow)
+            }
+            SelectResult::Deny => Ok(PermissionDecision::Deny(
+                format!("user denied permission for \"{tool_name_for_deny}\""),
+            )),
+        }
+    }
+}
+
 #[async_trait::async_trait]
 impl PermissionChecker for InteractivePermissionChecker {
     async fn validate(&self, tool_name: &str, input: &Value) -> AppResult<PermissionDecision> {
@@ -100,53 +158,18 @@ impl PermissionChecker for InteractivePermissionChecker {
         let detail = format_permission_prompt(tool_name, input);
         let title = format_permission_title(tool_name);
         let allow_scope = format_signature_label(tool_name, input);
-        let tool_name = tool_name.to_string();
-        let session_sig = sig;
-        let session_sig_blocking = session_sig.clone();
-        let tool_name_for_deny = tool_name.clone();
+        let prompt = PermissionPrompt {
+            title,
+            detail,
+            allow_scope,
+            tool_name: tool_name.to_string(),
+            signature: sig,
+        };
 
         if let Some(bridge) = self.bridge.get() {
-            let _guard = self.prompt_lock.lock().await;
-            let scoped_detail = format!("{detail}\n\n(\"don't ask again\" only covers {allow_scope})");
-            let choice = bridge.ask(title, scoped_detail).await;
-            return Ok(match choice {
-                Some(PromptChoice::AllowOnce) => PermissionDecision::Allow,
-                Some(PromptChoice::AllowAlways) => {
-                    self.session_allowed.lock().unwrap().insert(session_sig);
-                    PermissionDecision::Allow
-                }
-                Some(PromptChoice::Deny) | None => PermissionDecision::Deny(format!(
-                    "user denied permission for \"{tool_name_for_deny}\""
-                )),
-            });
+            return Ok(self.ask_through_bridge(bridge, prompt).await);
         }
 
-        let paused = self.paused.clone();
-        let session_allowed = self.session_allowed.clone();
-
-        let _guard = self.prompt_lock.lock().await;
-
-        let allow_scope_for_prompt = allow_scope.clone();
-        let decision = tokio::task::spawn_blocking(move || -> AppResult<SelectResult> {
-            paused.store(true, Ordering::Relaxed);
-            std::thread::sleep(std::time::Duration::from_millis(80));
-            let result = ask_in_terminal(&title, &detail, &tool_name, &allow_scope_for_prompt);
-            paused.store(false, Ordering::Relaxed);
-            std::thread::sleep(std::time::Duration::from_millis(50));
-            result
-        })
-        .await
-        .map_err(|e| AppError::Tool(format!("permission task failed: {e}")))??;
-
-        match decision {
-            SelectResult::AllowOnce => Ok(PermissionDecision::Allow),
-            SelectResult::AllowAlways => {
-                session_allowed.lock().unwrap().insert(session_sig_blocking);
-                Ok(PermissionDecision::Allow)
-            }
-            SelectResult::Deny => Ok(PermissionDecision::Deny(
-                format!("user denied permission for \"{tool_name_for_deny}\""),
-            )),
-        }
+        self.ask_through_terminal(prompt).await
     }
 }

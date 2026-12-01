@@ -75,12 +75,46 @@ pub(super) fn resolve_interns(config: &stynx_core::config::Settings) -> Vec<Reso
     out
 }
 
+struct ProviderDefaults {
+    base_url: &'static str,
+    key_env: &'static str,
+    label: &'static str,
+}
+
 fn resolve_one(cfg: &stynx_core::config::InternConfig) -> Option<ResolvedIntern> {
     let name = cfg.name.trim();
     if name.is_empty() { return None; }
     let provider = cfg.provider.trim().to_lowercase();
 
-    let (default_base, default_key_env, provider_label) = match provider.as_str() {
+    let Some(defaults) = find_provider_defaults(&provider) else {
+        tracing::warn!(name = %name, provider = %provider, "unknown intern provider, skipping");
+        return None;
+    };
+
+    let base_url = cfg.base_url.clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| defaults.base_url.to_string());
+    if base_url.is_empty() {
+        tracing::warn!(name = %name, "custom intern needs base_url, skipping");
+        return None;
+    }
+
+    let api_key = resolve_api_key(cfg, name, defaults.key_env)?;
+
+    let description = cfg.description.clone().unwrap_or_else(|| build_tool_description(name, &cfg.model));
+
+    Some(ResolvedIntern {
+        name: name.to_string(),
+        provider_label: defaults.label.to_string(),
+        description,
+        base_url,
+        api_key,
+        model: cfg.model.clone(),
+    })
+}
+
+fn find_provider_defaults(provider: &str) -> Option<ProviderDefaults> {
+    let (base_url, key_env, label) = match provider {
         "deepseek" => ("https://api.deepseek.com/v1", "DEEPSEEK_API_KEY", "deepseek"),
         "openrouter" => ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "openrouter"),
         "openai" => ("https://api.openai.com/v1", "OPENAI_API_KEY", "openai"),
@@ -90,40 +124,22 @@ fn resolve_one(cfg: &stynx_core::config::InternConfig) -> Option<ResolvedIntern>
             "qwen",
         ),
         "custom" => ("", "", "custom"),
-        _ => {
-            tracing::warn!(name = %name, provider = %provider, "unknown intern provider, skipping");
-            return None;
-        }
+        _ => return None,
     };
+    Some(ProviderDefaults { base_url, key_env, label })
+}
 
-    let base_url = cfg.base_url.clone()
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| default_base.to_string());
-    if base_url.is_empty() {
-        tracing::warn!(name = %name, "custom intern needs base_url, skipping");
-        return None;
-    }
-
-    let key_env = cfg.api_key_env.clone()
+fn resolve_api_key(
+    intern_config: &stynx_core::config::InternConfig,
+    name: &str,
+    default_key_env: &str,
+) -> Option<String> {
+    let key_env = intern_config.api_key_env.clone()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| default_key_env.to_string());
     let api_key = std::env::var(&key_env).ok().filter(|s| !s.trim().is_empty());
-    let api_key = match api_key {
-        Some(k) => k,
-        None => {
-            tracing::warn!(name = %name, env = %key_env, "intern missing api key in env, skipping");
-            return None;
-        }
-    };
-
-    let description = cfg.description.clone().unwrap_or_else(|| build_tool_description(name, &cfg.model));
-
-    Some(ResolvedIntern {
-        name: name.to_string(),
-        provider_label: provider_label.to_string(),
-        description,
-        base_url,
-        api_key,
-        model: cfg.model.clone(),
-    })
+    if api_key.is_none() {
+        tracing::warn!(name = %name, env = %key_env, "intern missing api key in env, skipping");
+    }
+    api_key
 }

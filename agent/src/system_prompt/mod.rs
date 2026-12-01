@@ -71,29 +71,10 @@ pub fn build_system_prompt(
     sections.push(build_mentor_section());
 
     if !skills.is_empty() {
-        let mut skill_section = "# User-defined Skills\nThe following custom skills are available as slash commands:\n".to_string();
-        for (name, desc, when_to_use) in skills {
-            skill_section.push_str(&format!(" - /{name}: {desc}\n"));
-            if let Some(wtu) = when_to_use {
-                skill_section.push_str(&format!("   When to use: {wtu}\n"));
-            }
-        }
-        skill_section.push_str("\nWhen a task matches a skill's purpose, suggest the user invoke it with the slash command.");
-        sections.push(skill_section);
+        sections.push(build_skills_section(skills));
     }
 
-    let commit_line = if commit_attribution {
-        "  - Commit attribution is allowed (Co-Authored-By trailers, etc.)."
-    } else {
-        "  - No AI/assistant attribution in commits (no Co-Authored-By, no \"Generated with\")."
-    };
-    sections.push(format!(
-        "# Project-specific rules\n \
- - No code comments of any kind.\n\
-{commit_line}\n \
- - Max 200 lines per source file — split before reaching the limit.\n \
- - Single-responsibility files. Low coupling, high cohesion."
-    ));
+    sections.push(build_rules_section(commit_attribution));
 
     sections.push(build_environment_section(env));
 
@@ -109,6 +90,33 @@ pub fn build_system_prompt(
     sections.push(format!("# Current Date\nToday's date is {today}."));
 
     sections.join("\n\n")
+}
+
+fn build_skills_section(skills: &[(String, String, Option<String>)]) -> String {
+    let mut skill_section = "# User-defined Skills\nThe following custom skills are available as slash commands:\n".to_string();
+    for (name, desc, when_to_use) in skills {
+        skill_section.push_str(&format!(" - /{name}: {desc}\n"));
+        if let Some(wtu) = when_to_use {
+            skill_section.push_str(&format!("   When to use: {wtu}\n"));
+        }
+    }
+    skill_section.push_str("\nWhen a task matches a skill's purpose, suggest the user invoke it with the slash command.");
+    skill_section
+}
+
+fn build_rules_section(commit_attribution: bool) -> String {
+    let commit_line = if commit_attribution {
+        "  - Commit attribution is allowed (Co-Authored-By trailers, etc.)."
+    } else {
+        "  - No AI/assistant attribution in commits (no Co-Authored-By, no \"Generated with\")."
+    };
+    format!(
+        "# Project-specific rules\n \
+ - No code comments of any kind.\n\
+{commit_line}\n \
+ - Max 200 lines per source file — split before reaching the limit.\n \
+ - Single-responsibility files. Low coupling, high cohesion."
+    )
 }
 
 fn build_rust_section() -> String {

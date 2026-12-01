@@ -14,7 +14,7 @@ use gpui_kit::{
 use super::colors::{TerminalColors, to_hsla};
 use super::view::TerminalView;
 use crate::ui::theme;
-use cells::Cells;
+use cells::{Cells, Spans};
 pub use coordinates::GridGeometry;
 use cursor::CursorLayout;
 use text::Typeface;
@@ -126,13 +126,7 @@ impl Element for TerminalElement {
         let term = self.view.read(cx).term();
         let cells = Cells::from_term(term, colors);
         let cursor = CursorLayout::new(term, colors, &grid, focused, &typeface, window);
-        let rects = cells
-            .backgrounds
-            .0
-            .into_iter()
-            .chain(cells.selection.0)
-            .map(|span| (grid.compute_cell_bounds(span.line, span.column, span.columns), span.color))
-            .collect();
+        let rects = build_rects(cells.backgrounds, cells.selection, &grid);
         let lines = cells
             .text
             .0
@@ -185,4 +179,13 @@ impl Element for TerminalElement {
         });
         self.register_mouse_listeners(layout, window);
     }
+}
+
+fn build_rects(backgrounds: Spans, selection: Spans, grid: &GridGeometry) -> Vec<(Bounds<Pixels>, Hsla)> {
+    backgrounds
+        .0
+        .into_iter()
+        .chain(selection.0)
+        .map(|span| (grid.compute_cell_bounds(span.line, span.column, span.columns), span.color))
+        .collect()
 }

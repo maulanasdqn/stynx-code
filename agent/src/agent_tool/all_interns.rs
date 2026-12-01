@@ -2,8 +2,9 @@ use std::sync::Arc;
 
 use crate::engine::sub_agent_sink::SUB_AGENT_SINK;
 use stynx_core::errors::AppResult;
-use stynx_core::{InterruptBehavior, PermissionLevel, Tool};
+use stynx_core::{EngineEvent, InterruptBehavior, PermissionLevel, Tool};
 use serde_json::{Value, json};
+use tokio::sync::mpsc::UnboundedSender;
 
 use super::intern::InternTool;
 
@@ -64,39 +65,53 @@ impl Tool for AllInternsTool {
 
         tracing::info!(intern_count = self.interns.len(), task_len = task.len(), "fanning out to all interns");
 
+        let futures = self.spawn_intern_runs(task);
+        Ok(join_sections(futures).await)
+    }
+}
+
+type InternRun = tokio::task::JoinHandle<(String, AppResult<String>)>;
+
+impl AllInternsTool {
+    fn spawn_intern_runs(&self, task: String) -> Vec<InternRun> {
         let task_arc = Arc::new(task);
         let parent_sink = SUB_AGENT_SINK.try_with(|s| s.clone()).ok();
-        let futures: Vec<_> = self.interns.iter().map(|tool| {
-            let t = tool.clone();
-            let task = task_arc.clone();
-            let sink = parent_sink.clone();
-            tokio::spawn(async move {
-                let label = t.label().to_string();
-                let fut = async {
-                    let result = t.run_task(&task).await;
-                    (label, result)
-                };
-                match sink {
-                    Some(s) => SUB_AGENT_SINK.scope(s, fut).await,
-                    None => fut.await,
-                }
-            })
-        }).collect();
+        self.interns.iter().map(|tool| {
+            tokio::spawn(run_intern(tool.clone(), task_arc.clone(), parent_sink.clone()))
+        }).collect()
+    }
+}
 
-        let mut sections: Vec<String> = Vec::with_capacity(futures.len());
-        for handle in futures {
-            match handle.await {
-                Ok((label, Ok(output))) => {
-                    sections.push(format!("─── {label} ───\n{output}"));
-                }
-                Ok((label, Err(e))) => {
-                    sections.push(format!("─── {label} ───\n[failed: {e}]"));
-                }
-                Err(e) => {
-                    sections.push(format!("─── ? ───\n[join error: {e}]"));
-                }
+async fn run_intern(
+    intern: Arc<InternTool>,
+    task: Arc<String>,
+    sink: Option<UnboundedSender<EngineEvent>>,
+) -> (String, AppResult<String>) {
+    let label = intern.label().to_string();
+    let fut = async {
+        let result = intern.run_task(&task).await;
+        (label, result)
+    };
+    match sink {
+        Some(s) => SUB_AGENT_SINK.scope(s, fut).await,
+        None => fut.await,
+    }
+}
+
+async fn join_sections(futures: Vec<InternRun>) -> String {
+    let mut sections: Vec<String> = Vec::with_capacity(futures.len());
+    for handle in futures {
+        match handle.await {
+            Ok((label, Ok(output))) => {
+                sections.push(format!("─── {label} ───\n{output}"));
+            }
+            Ok((label, Err(e))) => {
+                sections.push(format!("─── {label} ───\n[failed: {e}]"));
+            }
+            Err(e) => {
+                sections.push(format!("─── ? ───\n[join error: {e}]"));
             }
         }
-        Ok(sections.join("\n\n"))
     }
+    sections.join("\n\n")
 }

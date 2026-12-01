@@ -25,6 +25,16 @@ impl FullCompactor {
         conversation: &Conversation,
         provider: &dyn Provider,
     ) -> AppResult<Conversation> {
+        let summary_conv = self.build_summary_request(conversation);
+
+        let Some(summary_text) = stream_summary(&summary_conv, provider).await else {
+            return Ok(self.truncate_conversation(conversation));
+        };
+
+        Ok(build_compacted(conversation, summary_text))
+    }
+
+    fn build_summary_request(&self, conversation: &Conversation) -> Conversation {
         let conversation_text = self.build_conversation_text(conversation);
 
         let conversation_text = if conversation_text.len() > 100_000 {
@@ -40,54 +50,7 @@ impl FullCompactor {
         summary_conv.push(Message::new_user(prompt::build_compaction_user_prompt(
             &conversation_text,
         )));
-
-        let tools: Vec<serde_json::Value> = vec![];
-        let mut summary_text = String::new();
-
-        let idle_timeout = std::time::Duration::from_secs(180);
-        match provider.stream(&summary_conv, &tools).await {
-            Ok(mut stream) => loop {
-                match tokio::time::timeout(idle_timeout, stream.next()).await {
-                    Ok(Some(StreamEvent::ContentDelta { text })) => summary_text.push_str(&text),
-                    Ok(Some(_)) => {}
-                    Ok(None) => break,
-                    Err(_) => {
-                        tracing::warn!("compaction summary stream stalled — using local fallback");
-                        return Ok(self.truncate_conversation(conversation));
-                    }
-                }
-            },
-            Err(e) => {
-                tracing::error!("full compaction failed: {e}");
-                return Ok(self.truncate_conversation(conversation));
-            }
-        }
-
-        if summary_text.is_empty() {
-            summary_text = "Previous conversation context was compacted.".into();
-        }
-
-        let mut compacted = Conversation {
-            system: conversation.system.clone(),
-            ..Default::default()
-        };
-        compacted.push(Message::new_user(format!(
-            "[Context from previous conversation]\n{summary_text}"
-        )));
-
-        let suffix = extract_clean_suffix(&conversation.messages, KEEP_SUFFIX);
-        if let Some(first) = suffix.first()
-            && first.role == Role::User
-        {
-            compacted.push(Message::new_assistant(vec![ContentBlock::Text {
-                text: "I understand. I have the context from our previous conversation and will continue from there.".into(),
-            }]));
-        }
-        for msg in suffix {
-            compacted.push(msg.clone());
-        }
-
-        Ok(compacted)
+        summary_conv
     }
 
     fn build_conversation_text(&self, conversation: &Conversation) -> String {
@@ -132,6 +95,60 @@ impl FullCompactor {
         }
         compacted
     }
+}
+
+async fn stream_summary(summary_conv: &Conversation, provider: &dyn Provider) -> Option<String> {
+    let tools: Vec<serde_json::Value> = vec![];
+    let mut summary_text = String::new();
+
+    let idle_timeout = std::time::Duration::from_secs(180);
+    let mut stream = match provider.stream(summary_conv, &tools).await {
+        Ok(stream) => stream,
+        Err(e) => {
+            tracing::error!("full compaction failed: {e}");
+            return None;
+        }
+    };
+    loop {
+        match tokio::time::timeout(idle_timeout, stream.next()).await {
+            Ok(Some(StreamEvent::ContentDelta { text })) => summary_text.push_str(&text),
+            Ok(Some(_)) => {}
+            Ok(None) => return Some(summary_text),
+            Err(_) => {
+                tracing::warn!("compaction summary stream stalled — using local fallback");
+                return None;
+            }
+        }
+    }
+}
+
+fn build_compacted(conversation: &Conversation, summary_text: String) -> Conversation {
+    let summary_text = if summary_text.is_empty() {
+        "Previous conversation context was compacted.".into()
+    } else {
+        summary_text
+    };
+
+    let mut compacted = Conversation {
+        system: conversation.system.clone(),
+        ..Default::default()
+    };
+    compacted.push(Message::new_user(format!(
+        "[Context from previous conversation]\n{summary_text}"
+    )));
+
+    let suffix = extract_clean_suffix(&conversation.messages, KEEP_SUFFIX);
+    if let Some(first) = suffix.first()
+        && first.role == Role::User
+    {
+        compacted.push(Message::new_assistant(vec![ContentBlock::Text {
+            text: "I understand. I have the context from our previous conversation and will continue from there.".into(),
+        }]));
+    }
+    for msg in suffix {
+        compacted.push(msg.clone());
+    }
+    compacted
 }
 
 fn truncate_for_preview(s: &str) -> String {

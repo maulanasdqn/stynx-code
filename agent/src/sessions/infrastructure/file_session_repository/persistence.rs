@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use async_trait::async_trait;
@@ -27,6 +29,37 @@ fn extract_title(conv: &Conversation) -> String {
         }
     }
     "Untitled session".to_string()
+}
+
+async fn load_summary(entry: &fs::DirEntry, titles: &HashMap<String, String>) -> Option<SessionSummary> {
+    let path = entry.path();
+    if path.extension().and_then(|s| s.to_str()) != Some("json") { return None; }
+    let id = path.file_stem().and_then(|s| s.to_str())?.to_string();
+    let meta = entry.metadata().await.ok()?;
+    let updated_at = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let (title, message_count) = load_title_and_count(&path, &id, titles).await;
+    Some(SessionSummary { id, title, updated_at, message_count })
+}
+
+async fn load_title_and_count(path: &Path, id: &str, titles: &HashMap<String, String>) -> (String, usize) {
+    match fs::read_to_string(path).await {
+        Ok(s) => match serde_json::from_str::<Conversation>(&s) {
+            Ok(c) => {
+                let title = titles
+                    .get(id)
+                    .cloned()
+                    .unwrap_or_else(|| extract_title(&c));
+                (title, c.messages.len())
+            }
+            Err(_) => (titles.get(id).cloned().unwrap_or_else(|| id.to_string()), 0),
+        },
+        Err(_) => (titles.get(id).cloned().unwrap_or_else(|| id.to_string()), 0),
+    }
 }
 
 #[async_trait]
@@ -97,36 +130,9 @@ impl SessionRepository for FileSessionRepository {
                 Ok(None) => break,
                 Err(_) => continue,
             };
-            let path = entry.path();
-            if path.extension().and_then(|s| s.to_str()) != Some("json") { continue; }
-            let id = match path.file_stem().and_then(|s| s.to_str()) {
-                Some(s) => s.to_string(),
-                None => continue,
-            };
-            let meta = match entry.metadata().await {
-                Ok(m) => m,
-                Err(_) => continue,
-            };
-            let updated_at = meta
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            let (title, message_count) = match fs::read_to_string(&path).await {
-                Ok(s) => match serde_json::from_str::<Conversation>(&s) {
-                    Ok(c) => {
-                        let title = titles
-                            .get(&id)
-                            .cloned()
-                            .unwrap_or_else(|| extract_title(&c));
-                        (title, c.messages.len())
-                    }
-                    Err(_) => (titles.get(&id).cloned().unwrap_or_else(|| id.clone()), 0),
-                },
-                Err(_) => (titles.get(&id).cloned().unwrap_or_else(|| id.clone()), 0),
-            };
-            out.push(SessionSummary { id, title, updated_at, message_count });
+            if let Some(summary) = load_summary(&entry, &titles).await {
+                out.push(summary);
+            }
         }
         out.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
         Ok(out)

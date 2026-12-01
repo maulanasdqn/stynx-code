@@ -1,13 +1,17 @@
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Paragraph, Widget},
 };
 
 use crate::tui::theme;
 use crate::tui::widgets::spinner::FRAMES;
+
+mod line_wrap;
+
+use line_wrap::{split_inline_words, split_line_prefix, wrap_indented_words, WrapIndent};
 
 pub struct ThinkingPanel<'a> {
     pub text: &'a str,
@@ -20,6 +24,48 @@ impl<'a> ThinkingPanel<'a> {
     }
 }
 
+fn list_body_lines(text: &str, visible_body: usize) -> Vec<&str> {
+    let mut v: Vec<&str> = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .collect();
+    if v.len() > visible_body {
+        v = v[v.len() - visible_body..].to_vec();
+    }
+    v
+}
+
+fn paint_panel_background(area: Rect, buf: &mut Buffer, accent: Color) {
+    for y in area.y..area.y + area.height {
+        for x in area.x..area.x + area.width {
+            buf[(x, y)].set_style(Style::default().bg(theme::get_background()));
+        }
+    }
+
+    for y in area.y..area.y + area.height {
+        buf[(area.x, y)]
+            .set_char('▌')
+            .set_style(Style::default().fg(accent).bg(theme::get_background()));
+    }
+}
+
+fn build_header_line(frame: char, accent: Color) -> Line<'static> {
+    Line::from(vec![
+        Span::styled(
+            format!("{frame} "),
+            Style::default()
+                .fg(accent)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            "thinking",
+            Style::default()
+                .fg(theme::get_subtle())
+                .add_modifier(Modifier::ITALIC),
+        ),
+    ])
+}
+
 impl<'a> Widget for ThinkingPanel<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         if self.text.trim().is_empty() || area.height == 0 || area.width < 4 {
@@ -29,52 +75,19 @@ impl<'a> Widget for ThinkingPanel<'a> {
         let frame = FRAMES[self.spinner_frame % FRAMES.len()];
 
         let visible_body = (area.height as usize).saturating_sub(1);
-        let body_lines: Vec<&str> = {
-            let mut v: Vec<&str> = self
-                .text
-                .lines()
-                .filter(|l| !l.trim().is_empty())
-                .collect();
-            if v.len() > visible_body {
-                v = v[v.len() - visible_body..].to_vec();
-            }
-            v
-        };
-
-        for y in area.y..area.y + area.height {
-            for x in area.x..area.x + area.width {
-                buf[(x, y)].set_style(Style::default().bg(theme::get_background()));
-            }
-        }
+        let body_lines = list_body_lines(self.text, visible_body);
 
         let accent = theme::get_iris();
         let bar_col = theme::get_overlay();
 
-        for y in area.y..area.y + area.height {
-            buf[(area.x, y)]
-                .set_char('▌')
-                .set_style(Style::default().fg(accent).bg(theme::get_background()));
-        }
+        paint_panel_background(area, buf, accent);
 
         let pad: u16 = 2;
         let inner_x = area.x + pad;
         let inner_width = area.width.saturating_sub(pad + 1) as usize;
         let _ = bar_col;
 
-        let header = Line::from(vec![
-            Span::styled(
-                format!("{frame} "),
-                Style::default()
-                    .fg(accent)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                "thinking",
-                Style::default()
-                    .fg(theme::get_subtle())
-                    .add_modifier(Modifier::ITALIC),
-            ),
-        ]);
+        let header = build_header_line(frame, accent);
 
         let inner_area = Rect {
             x: inner_x,
@@ -98,66 +111,15 @@ fn wrap_thinking_line(raw: &str, width: usize) -> Vec<Line<'static>> {
     let indent_w = raw.len() - trimmed.len();
     let base_indent = indent_w;
 
-    let (prefix, body, prefix_style) = if let Some(rest) = trimmed.strip_prefix("### ") {
-        ("### ".to_string(), rest, Style::default().fg(theme::get_subtle()).add_modifier(Modifier::BOLD))
-    } else if let Some(rest) = trimmed.strip_prefix("## ") {
-        ("## ".to_string(), rest, Style::default().fg(theme::get_subtle()).add_modifier(Modifier::BOLD))
-    } else if let Some(rest) = trimmed.strip_prefix("# ") {
-        ("# ".to_string(), rest, Style::default().fg(theme::get_subtle()).add_modifier(Modifier::BOLD))
-    } else if let Some(rest) = trimmed.strip_prefix("- ").or_else(|| trimmed.strip_prefix("* ")) {
-        ("• ".to_string(), rest, Style::default().fg(theme::get_subtle()))
-    } else if let Some((num, rest)) = split_numbered(trimmed) {
-        (format!("{num}. "), rest, Style::default().fg(theme::get_subtle()))
-    } else {
-        (String::new(), trimmed, Style::default())
-    };
+    let (prefix, body, prefix_style) = split_line_prefix(trimmed);
 
     let hang = base_indent + prefix.chars().count();
     let avail = width.saturating_sub(hang).max(1);
 
-    let mut words: Vec<(String, Style)> = Vec::new();
-    for span in parse_thinking_inline(body) {
-        let style = span.style;
-        for w in span.content.split(' ') {
-            if !w.is_empty() {
-                words.push((w.to_string(), style));
-            }
-        }
-    }
+    let words = split_inline_words(body);
 
-    let new_line = |first: bool| -> Vec<Span<'static>> {
-        if first {
-            let mut v = vec![Span::styled(" ".repeat(base_indent), Style::default())];
-            if !prefix.is_empty() {
-                v.push(Span::styled(prefix.clone(), prefix_style));
-            }
-            v
-        } else {
-            vec![Span::styled(" ".repeat(hang), Style::default())]
-        }
-    };
-
-    let mut out: Vec<Line<'static>> = Vec::new();
-    let mut spans = new_line(true);
-    let mut line_columns = 0usize;
-
-    for (word, style) in words {
-        let wlen = word.chars().count();
-        let need = if line_columns == 0 { wlen } else { wlen + 1 };
-        if line_columns > 0 && line_columns + need > avail {
-            out.push(Line::from(std::mem::take(&mut spans)));
-            spans = new_line(false);
-            line_columns = 0;
-        }
-        if line_columns > 0 {
-            spans.push(Span::styled(" ".to_string(), Style::default()));
-            line_columns += 1;
-        }
-        spans.push(Span::styled(word, style));
-        line_columns += wlen;
-    }
-    out.push(Line::from(spans));
-    out
+    let indent = WrapIndent { base_indent, hang, prefix, prefix_style };
+    wrap_indented_words(words, &indent, avail)
 }
 
 fn split_numbered(s: &str) -> Option<(String, &str)> {
@@ -172,6 +134,26 @@ fn split_numbered(s: &str) -> Option<(String, &str)> {
     } else {
         None
     }
+}
+
+fn extract_bold_text(chars: &[char], start: usize) -> (String, usize) {
+    let mut i = start;
+    let mut inner = String::new();
+    while i + 1 < chars.len() && !(chars[i] == '*' && chars[i + 1] == '*') {
+        inner.push(chars[i]);
+        i += 1;
+    }
+    (inner, i)
+}
+
+fn extract_code_text(chars: &[char], start: usize) -> (String, usize) {
+    let mut i = start;
+    let mut inner = String::new();
+    while i < chars.len() && chars[i] != '`' {
+        inner.push(chars[i]);
+        i += 1;
+    }
+    (inner, i)
 }
 
 fn parse_thinking_inline(text: &str) -> Vec<Span<'static>> {
@@ -192,23 +174,14 @@ fn parse_thinking_inline(text: &str) -> Vec<Span<'static>> {
     while i < chars.len() {
         if i + 1 < chars.len() && chars[i] == '*' && chars[i + 1] == '*' {
             flush(&mut buf, &mut spans);
-            i += 2;
-            let mut inner = String::new();
-            while i + 1 < chars.len() && !(chars[i] == '*' && chars[i + 1] == '*') {
-                inner.push(chars[i]);
-                i += 1;
-            }
+            let (inner, end) = extract_bold_text(&chars, i + 2);
             spans.push(Span::styled(inner, bold));
-            i += 2;
+            i = end + 2;
         } else if chars[i] == '`' {
             flush(&mut buf, &mut spans);
-            i += 1;
-            let mut inner = String::new();
-            while i < chars.len() && chars[i] != '`' {
-                inner.push(chars[i]);
-                i += 1;
-            }
+            let (inner, end) = extract_code_text(&chars, i + 1);
             spans.push(Span::styled(inner, code));
+            i = end;
             if i < chars.len() { i += 1; }
         } else {
             buf.push(chars[i]);

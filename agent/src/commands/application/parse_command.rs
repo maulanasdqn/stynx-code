@@ -2,40 +2,45 @@ use crate::commands::domain::SlashCommand;
 
 pub fn parse_command(input: &str) -> Option<SlashCommand> {
     let trimmed = input.trim();
+    parse_exact_command(trimmed).or_else(|| parse_command_with_argument(trimmed))
+}
 
+fn parse_exact_command(trimmed: &str) -> Option<SlashCommand> {
     match trimmed {
-        "/help" => return Some(SlashCommand::Help),
-        "/clear" => return Some(SlashCommand::Clear),
-        "/compact" => return Some(SlashCommand::Compact),
-        "/cost" => return Some(SlashCommand::Cost),
-        "/quit" | "/exit" => return Some(SlashCommand::Quit),
-        "/diff" => return Some(SlashCommand::Diff),
-        "/status" => return Some(SlashCommand::Status),
-        "/doctor" => return Some(SlashCommand::Doctor),
-        "/config" => return Some(SlashCommand::Config),
-        "/permissions" => return Some(SlashCommand::Permissions),
-        "/plan" => return Some(SlashCommand::Plan),
-        "/usage" => return Some(SlashCommand::Usage),
-        "/mode" => return Some(SlashCommand::Mode),
-        "/model" => return Some(SlashCommand::Model(String::new())),
-        "/session" => return Some(SlashCommand::Session(String::new())),
-        "/think" => return Some(SlashCommand::Think),
-        "/files" => return Some(SlashCommand::Files),
-        "/memory" => return Some(SlashCommand::Memory),
-        "/export" => return Some(SlashCommand::Export),
-        "/review" => return Some(SlashCommand::Review),
-        "/commit" => return Some(SlashCommand::Commit),
-        "/fast" => return Some(SlashCommand::Fast),
-        "/effort" => return Some(SlashCommand::Effort(String::new())),
-        "/copy" => return Some(SlashCommand::Copy),
-        "/login" => return Some(SlashCommand::Login),
-        "/logout" => return Some(SlashCommand::Logout),
-        "/vim" => return Some(SlashCommand::Vim),
-        "/version" => return Some(SlashCommand::Version),
-        "/rewind" => return Some(SlashCommand::Rewind(1)),
-        _ => {}
+        "/help" => Some(SlashCommand::Help),
+        "/clear" => Some(SlashCommand::Clear),
+        "/compact" => Some(SlashCommand::Compact),
+        "/cost" => Some(SlashCommand::Cost),
+        "/quit" | "/exit" => Some(SlashCommand::Quit),
+        "/diff" => Some(SlashCommand::Diff),
+        "/status" => Some(SlashCommand::Status),
+        "/doctor" => Some(SlashCommand::Doctor),
+        "/config" => Some(SlashCommand::Config),
+        "/permissions" => Some(SlashCommand::Permissions),
+        "/plan" => Some(SlashCommand::Plan),
+        "/usage" => Some(SlashCommand::Usage),
+        "/mode" => Some(SlashCommand::Mode),
+        "/model" => Some(SlashCommand::Model(String::new())),
+        "/session" => Some(SlashCommand::Session(String::new())),
+        "/think" => Some(SlashCommand::Think),
+        "/files" => Some(SlashCommand::Files),
+        "/memory" => Some(SlashCommand::Memory),
+        "/export" => Some(SlashCommand::Export),
+        "/review" => Some(SlashCommand::Review),
+        "/commit" => Some(SlashCommand::Commit),
+        "/fast" => Some(SlashCommand::Fast),
+        "/effort" => Some(SlashCommand::Effort(String::new())),
+        "/copy" => Some(SlashCommand::Copy),
+        "/login" => Some(SlashCommand::Login),
+        "/logout" => Some(SlashCommand::Logout),
+        "/vim" => Some(SlashCommand::Vim),
+        "/version" => Some(SlashCommand::Version),
+        "/rewind" => Some(SlashCommand::Rewind(1)),
+        _ => None,
     }
+}
 
+fn parse_command_with_argument(trimmed: &str) -> Option<SlashCommand> {
     if let Some(rest) = trimmed.strip_prefix("/model ") {
         let name = rest.trim();
         if !name.is_empty() {

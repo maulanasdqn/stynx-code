@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use stynx_core::{ContentBlock, Conversation, EngineEvent, Role};
 
 use super::AppState;
@@ -32,60 +34,68 @@ impl AppState {
     pub fn restore_conversation(&mut self, conversation: &Conversation) {
         let mut replay = AppState::new();
         replay.cwd = self.cwd.clone();
-        let mut tool_names: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+        let mut tool_names: HashMap<&str, &str> = HashMap::new();
 
         for msg in &conversation.messages {
             match msg.role {
-                Role::User => {
-                    for block in &msg.content {
-                        if let ContentBlock::ToolResult { tool_use_id, content, is_error } = block {
-                            if let Some(name) = tool_names.get(tool_use_id.as_str()) {
-                                replay.apply_engine_event(EngineEvent::ToolResult {
-                                    name: name.to_string(),
-                                    output: content.clone(),
-                                    is_error: is_error.unwrap_or(false),
-                                });
-                            }
-                        }
-                    }
-                    let text = msg.content.iter().filter_map(|b| match b {
-                        ContentBlock::Text { text } => Some(text.as_str()),
-                        _ => None,
-                    }).collect::<Vec<_>>().join("");
-                    if !text.is_empty() {
-                        replay.apply_engine_event(EngineEvent::TurnComplete);
-                        replay.push_user_message(text);
-                    }
-                }
-                Role::Assistant => {
-                    for block in &msg.content {
-                        match block {
-                            ContentBlock::Text { text } if !text.is_empty() => {
-                                replay.apply_engine_event(EngineEvent::TextDelta(text.clone()));
-                            }
-                            ContentBlock::Thinking { thinking } => {
-                                replay.apply_engine_event(EngineEvent::ThinkingDelta(thinking.clone()));
-                            }
-                            ContentBlock::ToolUse { id, name, input } => {
-                                tool_names.insert(id, name);
-                                replay.apply_engine_event(EngineEvent::ToolStart { name: name.clone(), id: id.clone() });
-                                replay.apply_engine_event(EngineEvent::ToolInput { json_chunk: input.to_string() });
-                            }
-                            _ => {}
-                        }
-                    }
-                }
+                Role::User => replay.replay_user_blocks(&msg.content, &tool_names),
+                Role::Assistant => replay.replay_assistant_blocks(&msg.content, &mut tool_names),
             }
         }
         replay.apply_engine_event(EngineEvent::TurnComplete);
 
-        for tool in replay.conversation.messages.iter_mut().flat_map(|m| m.tool_uses.iter_mut()) {
+        replay.finish_running_tools();
+        self.conversation.messages = replay.conversation.messages;
+    }
+
+    fn replay_user_blocks(&mut self, blocks: &[ContentBlock], tool_names: &HashMap<&str, &str>) {
+        for block in blocks {
+            if let ContentBlock::ToolResult { tool_use_id, content, is_error } = block {
+                if let Some(name) = tool_names.get(tool_use_id.as_str()) {
+                    self.apply_engine_event(EngineEvent::ToolResult {
+                        name: name.to_string(),
+                        output: content.clone(),
+                        is_error: is_error.unwrap_or(false),
+                    });
+                }
+            }
+        }
+        let text = blocks.iter().filter_map(|b| match b {
+            ContentBlock::Text { text } => Some(text.as_str()),
+            _ => None,
+        }).collect::<Vec<_>>().join("");
+        if !text.is_empty() {
+            self.apply_engine_event(EngineEvent::TurnComplete);
+            self.push_user_message(text);
+        }
+    }
+
+    fn replay_assistant_blocks<'a>(&mut self, blocks: &'a [ContentBlock], tool_names: &mut HashMap<&'a str, &'a str>) {
+        for block in blocks {
+            match block {
+                ContentBlock::Text { text } if !text.is_empty() => {
+                    self.apply_engine_event(EngineEvent::TextDelta(text.clone()));
+                }
+                ContentBlock::Thinking { thinking } => {
+                    self.apply_engine_event(EngineEvent::ThinkingDelta(thinking.clone()));
+                }
+                ContentBlock::ToolUse { id, name, input } => {
+                    tool_names.insert(id, name);
+                    self.apply_engine_event(EngineEvent::ToolStart { name: name.clone(), id: id.clone() });
+                    self.apply_engine_event(EngineEvent::ToolInput { json_chunk: input.to_string() });
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn finish_running_tools(&mut self) {
+        for tool in self.conversation.messages.iter_mut().flat_map(|m| m.tool_uses.iter_mut()) {
             if tool.status == ToolUseStatus::Running {
                 tool.status = ToolUseStatus::Error;
                 tool.output_preview = "no result (interrupted)".to_string();
             }
         }
-        self.conversation.messages = replay.conversation.messages;
     }
 
     pub fn push_system_message(&mut self, text: impl Into<String>) {

@@ -1,102 +1,46 @@
-use crate::commands::application::command_registry::{build_local_callback, CommandRegistry};
-use crate::commands::domain::{
-    CommandAvailability, CommandDefinition, CommandOutput, CommandSource, CommandType,
-};
+use crate::commands::application::command_registry::CommandRegistry;
+
+use super::command_table::{BuiltinCommand, Reply, register_commands};
+
+const AUTH_COMMANDS: &[BuiltinCommand] = &[
+    BuiltinCommand {
+        name: "/extra-usage",
+        description: "Extra usage information",
+        argument_hint: None,
+        reply: Reply::Text("Extra usage information not yet available"),
+    },
+    BuiltinCommand {
+        name: "/rate-limit-options",
+        description: "Rate limit options",
+        argument_hint: None,
+        reply: Reply::Text("Rate limit options not yet available"),
+    },
+    BuiltinCommand {
+        name: "/upgrade",
+        description: "Manage your plan",
+        argument_hint: None,
+        reply: Reply::Text("Visit claude.ai/settings to manage your plan"),
+    },
+    BuiltinCommand {
+        name: "/install-github-app",
+        description: "Install GitHub App",
+        argument_hint: None,
+        reply: Reply::Text("GitHub App installation guide coming in Phase 5"),
+    },
+    BuiltinCommand {
+        name: "/install-slack-app",
+        description: "Install Slack App",
+        argument_hint: None,
+        reply: Reply::Text("Slack App installation guide coming in Phase 5"),
+    },
+    BuiltinCommand {
+        name: "/feedback",
+        description: "Submit feedback",
+        argument_hint: None,
+        reply: Reply::Text("Submit feedback at https://github.com/anthropics/claude-code/issues"),
+    },
+];
 
 pub(super) fn register(registry: &mut CommandRegistry) {
-    registry.register(CommandDefinition {
-        name: "/extra-usage".to_string(),
-        aliases: vec![],
-        description: "Extra usage information".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Extra usage information not yet available".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/rate-limit-options".to_string(),
-        aliases: vec![],
-        description: "Rate limit options".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Rate limit options not yet available".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/upgrade".to_string(),
-        aliases: vec![],
-        description: "Manage your plan".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Visit claude.ai/settings to manage your plan".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/install-github-app".to_string(),
-        aliases: vec![],
-        description: "Install GitHub App".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "GitHub App installation guide coming in Phase 5".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/install-slack-app".to_string(),
-        aliases: vec![],
-        description: "Install Slack App".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Slack App installation guide coming in Phase 5".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/feedback".to_string(),
-        aliases: vec![],
-        description: "Submit feedback".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Submit feedback at https://github.com/anthropics/claude-code/issues".to_string(),
-            ))
-        }),
-    });
+    register_commands(registry, AUTH_COMMANDS);
 }

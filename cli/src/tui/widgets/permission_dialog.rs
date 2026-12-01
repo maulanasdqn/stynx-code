@@ -27,50 +27,63 @@ impl<'a> PermissionDialog<'a> {
     }
 }
 
-impl<'a> Widget for PermissionDialog<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
-        let dialog = Self::compute_dialog_rect(area);
-        Clear.render(dialog, buf);
-
-        for y in dialog.y..dialog.y + dialog.height {
-            for x in dialog.x..dialog.x + dialog.width {
-                buf[(x, y)].set_style(Style::default().bg(theme::get_background_panel()));
-            }
-            buf[(dialog.x, y)].set_symbol("▏");
-            buf[(dialog.x, y)].set_style(
-                Style::default().fg(theme::get_warning()).bg(theme::get_background_panel()),
-            );
+fn paint_dialog_background(dialog: Rect, buf: &mut Buffer) {
+    for y in dialog.y..dialog.y + dialog.height {
+        for x in dialog.x..dialog.x + dialog.width {
+            buf[(x, y)].set_style(Style::default().bg(theme::get_background_panel()));
         }
+        buf[(dialog.x, y)].set_symbol("▏");
+        buf[(dialog.x, y)].set_style(
+            Style::default().fg(theme::get_warning()).bg(theme::get_background_panel()),
+        );
+    }
+}
 
-        let content = Rect {
-            x: dialog.x + 2,
-            y: dialog.y + 1,
-            width: dialog.width.saturating_sub(4),
-            height: dialog.height.saturating_sub(2),
-        };
+fn paint_bar_background(bar_area: Rect, buf: &mut Buffer) {
+    for y in bar_area.y..bar_area.y + bar_area.height {
+        for x in bar_area.x..bar_area.x + bar_area.width {
+            buf[(x, y)].set_style(Style::default().bg(theme::get_background_element()));
+        }
+    }
+}
 
-        let chunks = Layout::vertical([
-            Constraint::Length(1),
-            Constraint::Length(1),
-            Constraint::Min(1),
-            Constraint::Length(2),
-        ])
-        .split(content);
+fn build_title_line() -> Line<'static> {
+    Line::from(vec![
+        Span::styled("△ ", Style::default().fg(theme::get_warning()).bg(theme::get_background_panel())),
+        Span::styled(
+            "Permission required",
+            Style::default()
+                .fg(theme::get_text())
+                .bg(theme::get_background_panel())
+                .add_modifier(Modifier::BOLD),
+        ),
+    ])
+}
 
-        Paragraph::new(Line::from(vec![
-            Span::styled("△ ", Style::default().fg(theme::get_warning()).bg(theme::get_background_panel())),
-            Span::styled(
-                "Permission required",
-                Style::default()
-                    .fg(theme::get_text())
-                    .bg(theme::get_background_panel())
-                    .add_modifier(Modifier::BOLD),
-            ),
-        ]))
-        .style(Style::default().bg(theme::get_background_panel()))
-        .render(chunks[0], buf);
+fn build_hint_line() -> Line<'static> {
+    Line::from(vec![
+        Span::styled(
+            "←→ ",
+            Style::default().fg(theme::get_text()).bg(theme::get_background_element()),
+        ),
+        Span::styled(
+            "select  ",
+            Style::default().fg(theme::get_text_muted()).bg(theme::get_background_element()),
+        ),
+        Span::styled(
+            "↵ ",
+            Style::default().fg(theme::get_text()).bg(theme::get_background_element()),
+        ),
+        Span::styled(
+            "confirm ",
+            Style::default().fg(theme::get_text_muted()).bg(theme::get_background_element()),
+        ),
+    ])
+}
 
-        Paragraph::new(Line::from(vec![
+impl<'a> PermissionDialog<'a> {
+    fn build_tool_line(&self) -> Line<'static> {
+        Line::from(vec![
             Span::styled(
                 "Tool: ",
                 Style::default().fg(theme::get_text_muted()).bg(theme::get_background_panel()),
@@ -82,22 +95,10 @@ impl<'a> Widget for PermissionDialog<'a> {
                     .bg(theme::get_background_panel())
                     .add_modifier(Modifier::BOLD),
             ),
-        ]))
-        .style(Style::default().bg(theme::get_background_panel()))
-        .render(chunks[1], buf);
+        ])
+    }
 
-        Paragraph::new(self.description)
-            .style(Style::default().fg(theme::get_text()).bg(theme::get_background_panel()))
-            .wrap(Wrap { trim: false })
-            .render(chunks[2], buf);
-
-        let bar_area = chunks[3];
-        for y in bar_area.y..bar_area.y + bar_area.height {
-            for x in bar_area.x..bar_area.x + bar_area.width {
-                buf[(x, y)].set_style(Style::default().bg(theme::get_background_element()));
-            }
-        }
-
+    fn build_button_spans(&self) -> Vec<Span<'static>> {
         let opts = [
             (PermissionChoice::Once, "Allow once"),
             (PermissionChoice::Always, "Allow always"),
@@ -129,27 +130,14 @@ impl<'a> Widget for PermissionDialog<'a> {
                 ));
             }
         }
+        spans
+    }
 
-        let hint = Line::from(vec![
-            Span::styled(
-                "←→ ",
-                Style::default().fg(theme::get_text()).bg(theme::get_background_element()),
-            ),
-            Span::styled(
-                "select  ",
-                Style::default().fg(theme::get_text_muted()).bg(theme::get_background_element()),
-            ),
-            Span::styled(
-                "↵ ",
-                Style::default().fg(theme::get_text()).bg(theme::get_background_element()),
-            ),
-            Span::styled(
-                "confirm ",
-                Style::default().fg(theme::get_text_muted()).bg(theme::get_background_element()),
-            ),
-        ]);
+    fn render_choice_bar(&self, bar_area: Rect, buf: &mut Buffer) {
+        paint_bar_background(bar_area, buf);
 
-        let buttons_line = Line::from(spans);
+        let buttons_line = Line::from(self.build_button_spans());
+        let hint = build_hint_line();
         let buttons_w = buttons_line.width() as u16;
         let hint_w = hint.width() as u16;
 
@@ -177,5 +165,43 @@ impl<'a> Widget for PermissionDialog<'a> {
                     buf,
                 );
         }
+    }
+}
+
+impl<'a> Widget for PermissionDialog<'a> {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        let dialog = Self::compute_dialog_rect(area);
+        Clear.render(dialog, buf);
+        paint_dialog_background(dialog, buf);
+
+        let content = Rect {
+            x: dialog.x + 2,
+            y: dialog.y + 1,
+            width: dialog.width.saturating_sub(4),
+            height: dialog.height.saturating_sub(2),
+        };
+
+        let chunks = Layout::vertical([
+            Constraint::Length(1),
+            Constraint::Length(1),
+            Constraint::Min(1),
+            Constraint::Length(2),
+        ])
+        .split(content);
+
+        Paragraph::new(build_title_line())
+            .style(Style::default().bg(theme::get_background_panel()))
+            .render(chunks[0], buf);
+
+        Paragraph::new(self.build_tool_line())
+            .style(Style::default().bg(theme::get_background_panel()))
+            .render(chunks[1], buf);
+
+        Paragraph::new(self.description)
+            .style(Style::default().fg(theme::get_text()).bg(theme::get_background_panel()))
+            .wrap(Wrap { trim: false })
+            .render(chunks[2], buf);
+
+        self.render_choice_bar(chunks[3], buf);
     }
 }

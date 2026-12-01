@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use super::EditorArea;
-use crate::state::ide::{TabContent, extract_name};
+use crate::state::ide::{IdeState, TabContent, extract_name};
 use crate::ui::dialogs::confirm_destructive;
 use crate::ui::theme::Palette;
 
@@ -30,14 +30,7 @@ impl EditorArea {
     pub(super) fn render_tabs(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let ide = self.ide.read(cx);
         let active = ide.active_key().map(str::to_string);
-        let tabs: Vec<(String, String, bool, bool, bool)> = ide
-            .tabs()
-            .iter()
-            .map(|tab| {
-                let is_diff = matches!(tab.content, TabContent::Diff(_));
-                (tab.key.clone(), tab.name.clone(), tab.dirty, tab.conflict, is_diff)
-            })
-            .collect();
+        let tabs = list_tabs(ide);
         h_flex()
             .id("editor-tabs")
             .h(px(34.))
@@ -49,7 +42,6 @@ impl EditorArea {
             .children(tabs.into_iter().map(|(key, name, dirty, conflict, is_diff)| {
                 let is_active = active.as_deref() == Some(key.as_str());
                 let select_key = key.clone();
-                let close_key = key.clone();
                 h_flex()
                     .id(SharedString::from(format!("tab-{key}")))
                     .h_full()
@@ -64,27 +56,44 @@ impl EditorArea {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.ide.update(cx, |ide, cx| ide.set_active(&select_key, cx))
                     }))
-                    .child(
-                        Icon::new(if is_diff { IconName::Diff } else { IconName::File })
-                            .xsmall()
-                            .text_color(if conflict { palette.orange } else { palette.secondary }),
-                    )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(if is_active { palette.label } else { palette.secondary })
-                            .child(name),
-                    )
+                    .child(render_tab_icon(is_diff, conflict, palette))
+                    .child(render_tab_label(name, is_active, palette))
                     .when(dirty, |tab| tab.child(div().size(px(6.)).rounded_full().bg(palette.secondary)))
-                    .child(
-                        Button::new(SharedString::from(format!("tab-close-{key}")))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::X)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.close(close_key.clone(), window, cx)
-                            })),
-                    )
+                    .child(Self::render_close_button(&key, cx))
             }))
     }
+
+    fn render_close_button(key: &str, cx: &Context<Self>) -> impl IntoElement {
+        let close_key = key.to_string();
+        Button::new(SharedString::from(format!("tab-close-{key}")))
+            .ghost()
+            .xsmall()
+            .icon(IconName::X)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.close(close_key.clone(), window, cx)
+            }))
+    }
+}
+
+fn list_tabs(ide: &IdeState) -> Vec<(String, String, bool, bool, bool)> {
+    ide.tabs()
+        .iter()
+        .map(|tab| {
+            let is_diff = matches!(tab.content, TabContent::Diff(_));
+            (tab.key.clone(), tab.name.clone(), tab.dirty, tab.conflict, is_diff)
+        })
+        .collect()
+}
+
+fn render_tab_icon(is_diff: bool, has_conflict: bool, palette: Palette) -> impl IntoElement {
+    Icon::new(if is_diff { IconName::Diff } else { IconName::File })
+        .xsmall()
+        .text_color(if has_conflict { palette.orange } else { palette.secondary })
+}
+
+fn render_tab_label(name: String, is_active: bool, palette: Palette) -> impl IntoElement {
+    div()
+        .text_sm()
+        .text_color(if is_active { palette.label } else { palette.secondary })
+        .child(name)
 }

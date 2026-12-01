@@ -1,86 +1,40 @@
-use crate::commands::application::command_registry::{build_local_callback, CommandRegistry};
-use crate::commands::domain::{
-    CommandAvailability, CommandDefinition, CommandOutput, CommandSource, CommandType,
-};
+use crate::commands::application::command_registry::CommandRegistry;
+
+use super::command_table::{BuiltinCommand, Reply, register_commands};
+
+const IDE_COMMANDS: &[BuiltinCommand] = &[
+    BuiltinCommand {
+        name: "/ide",
+        description: "IDE integration status",
+        argument_hint: None,
+        reply: Reply::Text("IDE integration status: not connected (Phase 5)"),
+    },
+    BuiltinCommand {
+        name: "/bridge",
+        description: "Bridge mode",
+        argument_hint: None,
+        reply: Reply::Text("Bridge mode not yet available (Phase 5)"),
+    },
+    BuiltinCommand {
+        name: "/chrome",
+        description: "Chrome integration",
+        argument_hint: None,
+        reply: Reply::Text("Chrome integration not yet available"),
+    },
+    BuiltinCommand {
+        name: "/desktop",
+        description: "Desktop integration",
+        argument_hint: None,
+        reply: Reply::Text("Desktop integration not yet available"),
+    },
+    BuiltinCommand {
+        name: "/mobile",
+        description: "Mobile integration",
+        argument_hint: None,
+        reply: Reply::Text("Mobile integration not yet available"),
+    },
+];
 
 pub(super) fn register(registry: &mut CommandRegistry) {
-    registry.register(CommandDefinition {
-        name: "/ide".to_string(),
-        aliases: vec![],
-        description: "IDE integration status".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "IDE integration status: not connected (Phase 5)".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/bridge".to_string(),
-        aliases: vec![],
-        description: "Bridge mode".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Bridge mode not yet available (Phase 5)".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/chrome".to_string(),
-        aliases: vec![],
-        description: "Chrome integration".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Chrome integration not yet available".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/desktop".to_string(),
-        aliases: vec![],
-        description: "Desktop integration".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Desktop integration not yet available".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/mobile".to_string(),
-        aliases: vec![],
-        description: "Mobile integration".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Mobile integration not yet available".to_string(),
-            ))
-        }),
-    });
+    register_commands(registry, IDE_COMMANDS);
 }

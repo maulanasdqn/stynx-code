@@ -1,104 +1,56 @@
-use crate::commands::application::command_registry::{build_local_callback, build_prompt_callback, CommandRegistry};
-use crate::commands::domain::{
-    CommandAvailability, CommandDefinition, CommandOutput, CommandSource, CommandType,
-};
+use crate::commands::application::command_registry::CommandRegistry;
 
-pub(super) fn register(registry: &mut CommandRegistry) {
-    registry.register(CommandDefinition {
-        name: "/security-review".to_string(),
-        aliases: vec![],
-        description: "Security-focused code review".to_string(),
-        command_type: CommandType::Prompt,
+use super::command_table::{ArgumentReply, BuiltinCommand, Reply, register_commands};
+
+const DEV_COMMANDS: &[BuiltinCommand] = &[
+    BuiltinCommand {
+        name: "/security-review",
+        description: "Security-focused code review",
         argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_prompt_callback(|_args| {
+        reply: Reply::Prompt(
             "Review this codebase for security vulnerabilities. Focus on OWASP Top 10, \
              secrets exposure, injection flaws, and authentication issues. Report findings \
-             with severity ratings."
-                .to_string()
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/bughunter".to_string(),
-        aliases: vec![],
-        description: "Enter bug hunting mode".to_string(),
-        command_type: CommandType::Prompt,
+             with severity ratings.",
+        ),
+    },
+    BuiltinCommand {
+        name: "/bughunter",
+        description: "Enter bug hunting mode",
         argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_prompt_callback(|_args| {
+        reply: Reply::Prompt(
             "Enter bug hunting mode. Systematically search for bugs, edge cases, and potential \
-             issues in the codebase"
-                .to_string()
+             issues in the codebase",
+        ),
+    },
+    BuiltinCommand {
+        name: "/autofix-pr",
+        description: "Auto-fix issues in a PR",
+        argument_hint: Some("[pr-number]"),
+        reply: Reply::PromptWithArgument(ArgumentReply {
+            without_argument: "Review and auto-fix issues in the current PR",
+            argument_prefix: "Review and auto-fix issues in PR #",
         }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/autofix-pr".to_string(),
-        aliases: vec![],
-        description: "Auto-fix issues in a PR".to_string(),
-        command_type: CommandType::Prompt,
-        argument_hint: Some("[pr-number]".to_string()),
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_prompt_callback(|args| {
-            if args.is_empty() {
-                "Review and auto-fix issues in the current PR".to_string()
-            } else {
-                format!("Review and auto-fix issues in PR #{args}")
-            }
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/init-verifiers".to_string(),
-        aliases: vec![],
-        description: "Initialize verifiers".to_string(),
-        command_type: CommandType::Local,
+    },
+    BuiltinCommand {
+        name: "/init-verifiers",
+        description: "Initialize verifiers",
         argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Verifier initialization not yet available".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/advisor".to_string(),
-        aliases: vec![],
-        description: "Coding advisor mode".to_string(),
-        command_type: CommandType::Prompt,
+        reply: Reply::Text("Verifier initialization not yet available"),
+    },
+    BuiltinCommand {
+        name: "/advisor",
+        description: "Coding advisor mode",
         argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_prompt_callback(|_args| {
-            "Enter coding advisor mode. Provide guidance, best practices, and architectural advice"
-                .to_string()
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/passes".to_string(),
-        aliases: vec![],
-        description: "Multi-pass processing".to_string(),
-        command_type: CommandType::Local,
+        reply: Reply::Prompt("Enter coding advisor mode. Provide guidance, best practices, and architectural advice"),
+    },
+    BuiltinCommand {
+        name: "/passes",
+        description: "Multi-pass processing",
         argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Multi-pass processing not yet available".to_string(),
-            ))
-        }),
-    });
+        reply: Reply::Text("Multi-pass processing not yet available"),
+    },
+];
+
+pub(super) fn register(registry: &mut CommandRegistry) {
+    register_commands(registry, DEV_COMMANDS);
 }

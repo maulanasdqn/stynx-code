@@ -79,12 +79,7 @@ impl Tool for NotebookEditTool {
 
         tracing::info!(notebook_path, operation, cell_index, "editing notebook");
 
-        let content = tokio::fs::read_to_string(notebook_path)
-            .await
-            .map_err(|e| AppError::Tool(format!("cannot read '{notebook_path}': {e}")))?;
-
-        let mut notebook: Value = serde_json::from_str(&content)
-            .map_err(|e| AppError::Tool(format!("invalid notebook JSON: {e}")))?;
+        let mut notebook = load_notebook(notebook_path).await?;
 
         let cells = notebook
             .get_mut("cells")
@@ -92,102 +87,9 @@ impl Tool for NotebookEditTool {
             .ok_or_else(|| AppError::Tool("notebook has no 'cells' array".into()))?;
 
         let result = match operation {
-            "insert_cell" => {
-                let cell_type = input
-                    .get("cell_type")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("code");
-
-                let source = input
-                    .get("source")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("");
-
-                let source_lines: Vec<Value> = source
-                    .lines()
-                    .enumerate()
-                    .map(|(i, line)| {
-                        let total = source.lines().count();
-                        if i < total - 1 {
-                            Value::String(format!("{line}\n"))
-                        } else {
-                            Value::String(line.to_string())
-                        }
-                    })
-                    .collect();
-
-                let source_lines = if source_lines.is_empty() {
-                    vec![Value::String(String::new())]
-                } else {
-                    source_lines
-                };
-
-                let new_cell = if cell_type == "code" {
-                    json!({
-                        "cell_type": "code",
-                        "execution_count": null,
-                        "metadata": {},
-                        "outputs": [],
-                        "source": source_lines
-                    })
-                } else {
-                    json!({
-                        "cell_type": "markdown",
-                        "metadata": {},
-                        "source": source_lines
-                    })
-                };
-
-                let index = cell_index.min(cells.len());
-                cells.insert(index, new_cell);
-                format!("Inserted {cell_type} cell at index {index}.")
-            }
-            "replace_cell" => {
-                if cell_index >= cells.len() {
-                    return Err(AppError::Tool(format!(
-                        "cell_index {cell_index} out of range (notebook has {} cells)",
-                        cells.len()
-                    )));
-                }
-
-                let source = input
-                    .get("source")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("");
-
-                let source_lines: Vec<Value> = source
-                    .lines()
-                    .enumerate()
-                    .map(|(i, line)| {
-                        let total = source.lines().count();
-                        if i < total - 1 {
-                            Value::String(format!("{line}\n"))
-                        } else {
-                            Value::String(line.to_string())
-                        }
-                    })
-                    .collect();
-
-                let source_lines = if source_lines.is_empty() {
-                    vec![Value::String(String::new())]
-                } else {
-                    source_lines
-                };
-
-                cells[cell_index]["source"] = Value::Array(source_lines);
-                format!("Replaced source of cell at index {cell_index}.")
-            }
-            "delete_cell" => {
-                if cell_index >= cells.len() {
-                    return Err(AppError::Tool(format!(
-                        "cell_index {cell_index} out of range (notebook has {} cells)",
-                        cells.len()
-                    )));
-                }
-
-                cells.remove(cell_index);
-                format!("Deleted cell at index {cell_index}.")
-            }
+            "insert_cell" => insert_cell(cells, &input, cell_index),
+            "replace_cell" => replace_cell(cells, &input, cell_index)?,
+            "delete_cell" => delete_cell(cells, cell_index)?,
             _ => {
                 return Err(AppError::Tool(format!(
                     "unknown operation '{operation}': expected insert_cell, replace_cell, or delete_cell"
@@ -195,13 +97,112 @@ impl Tool for NotebookEditTool {
             }
         };
 
-        let output = serde_json::to_string_pretty(&notebook)
-            .map_err(|e| AppError::Tool(format!("failed to serialize notebook: {e}")))?;
-
-        tokio::fs::write(notebook_path, output)
-            .await
-            .map_err(|e| AppError::Tool(format!("cannot write '{notebook_path}': {e}")))?;
+        save_notebook(notebook_path, &notebook).await?;
 
         Ok(result)
+    }
+}
+
+async fn load_notebook(notebook_path: &str) -> AppResult<Value> {
+    let content = tokio::fs::read_to_string(notebook_path)
+        .await
+        .map_err(|e| AppError::Tool(format!("cannot read '{notebook_path}': {e}")))?;
+
+    let notebook: Value = serde_json::from_str(&content)
+        .map_err(|e| AppError::Tool(format!("invalid notebook JSON: {e}")))?;
+    Ok(notebook)
+}
+
+async fn save_notebook(notebook_path: &str, notebook: &Value) -> AppResult<()> {
+    let output = serde_json::to_string_pretty(notebook)
+        .map_err(|e| AppError::Tool(format!("failed to serialize notebook: {e}")))?;
+
+    tokio::fs::write(notebook_path, output)
+        .await
+        .map_err(|e| AppError::Tool(format!("cannot write '{notebook_path}': {e}")))?;
+    Ok(())
+}
+
+fn insert_cell(cells: &mut Vec<Value>, input: &Value, cell_index: usize) -> String {
+    let cell_type = input
+        .get("cell_type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("code");
+
+    let source = input
+        .get("source")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+
+    let source_lines = build_source_lines(source);
+
+    let new_cell = if cell_type == "code" {
+        json!({
+            "cell_type": "code",
+            "execution_count": null,
+            "metadata": {},
+            "outputs": [],
+            "source": source_lines
+        })
+    } else {
+        json!({
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": source_lines
+        })
+    };
+
+    let index = cell_index.min(cells.len());
+    cells.insert(index, new_cell);
+    format!("Inserted {cell_type} cell at index {index}.")
+}
+
+fn replace_cell(cells: &mut [Value], input: &Value, cell_index: usize) -> AppResult<String> {
+    if cell_index >= cells.len() {
+        return Err(AppError::Tool(format!(
+            "cell_index {cell_index} out of range (notebook has {} cells)",
+            cells.len()
+        )));
+    }
+
+    let source = input
+        .get("source")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+
+    cells[cell_index]["source"] = Value::Array(build_source_lines(source));
+    Ok(format!("Replaced source of cell at index {cell_index}."))
+}
+
+fn delete_cell(cells: &mut Vec<Value>, cell_index: usize) -> AppResult<String> {
+    if cell_index >= cells.len() {
+        return Err(AppError::Tool(format!(
+            "cell_index {cell_index} out of range (notebook has {} cells)",
+            cells.len()
+        )));
+    }
+
+    cells.remove(cell_index);
+    Ok(format!("Deleted cell at index {cell_index}."))
+}
+
+fn build_source_lines(source: &str) -> Vec<Value> {
+    let source_lines: Vec<Value> = source
+        .lines()
+        .enumerate()
+        .map(|(i, line)| {
+            let total = source.lines().count();
+            if i < total - 1 {
+                Value::String(format!("{line}\n"))
+            } else {
+                Value::String(line.to_string())
+            }
+        })
+        .collect();
+
+    if source_lines.is_empty() {
+        vec![Value::String(String::new())]
+    } else {
+        source_lines
     }
 }

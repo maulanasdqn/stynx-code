@@ -23,22 +23,38 @@ fn format_kind(kind: &str) -> &str {
 impl McpTab {
     pub(super) fn render_listing(&self, listing: &McpListing, palette: Palette, cx: &mut Context<Self>) -> AnyElement {
         let id = listing.id.clone();
-        let links = [
-            listing.repository.clone().map(|url| {
-                let icon = if url.contains("github.com") { IconName::Github } else { IconName::ExternalLink };
-                (url, icon, "Open repository", "repo")
-            }),
-            listing.website.clone().map(|url| (url, IconName::Globe, "Open website", "web")),
-        ];
-        let link_buttons = links.into_iter().flatten().map(|(url, icon, tooltip, kind)| {
-            Button::new(SharedString::from(format!("mcp-{kind}-{id}")))
-                .ghost()
-                .xsmall()
-                .icon(icon)
-                .tooltip(tooltip)
-                .on_click(move |_, _, cx| cx.open_url(&url))
-        });
-        let install = match &listing.plan {
+        v_flex()
+            .id(SharedString::from(format!("mcp-listing-{id}")))
+            .gap_0p5()
+            .px_2()
+            .py_1p5()
+            .rounded(px(10.))
+            .hover(move |style| style.bg(palette.hover))
+            .child(render_title(listing, palette))
+            .when(!listing.description.is_empty(), |card| {
+                card.child(div().line_clamp(2).text_xs().text_color(palette.secondary).child(listing.description.clone()))
+            })
+            .child(
+                div()
+                    .truncate()
+                    .text_xs()
+                    .text_color(palette.tertiary)
+                    .child(if listing.version.is_empty() { id.clone() } else { format!("{id} · v{}", listing.version) }),
+            )
+            .child(
+                h_flex()
+                    .pt_1()
+                    .gap_1()
+                    .children(build_link_buttons(listing))
+                    .child(div().flex_1())
+                    .child(self.render_install_button(listing, cx)),
+            )
+            .into_any_element()
+    }
+
+    fn render_install_button(&self, listing: &McpListing, cx: &Context<Self>) -> Button {
+        let id = &listing.id;
+        match &listing.plan {
             Some(_) => {
                 let listing = listing.clone();
                 Button::new(SharedString::from(format!("mcp-install-{id}")))
@@ -53,34 +69,38 @@ impl McpTab {
                 .label("Manual setup")
                 .tooltip("The registry has no install recipe for this server — see its repository.")
                 .disabled(true),
-        };
-
-        v_flex()
-            .id(SharedString::from(format!("mcp-listing-{id}")))
-            .gap_0p5()
-            .px_2()
-            .py_1p5()
-            .rounded(px(10.))
-            .hover(move |style| style.bg(palette.hover))
-            .child(
-                h_flex()
-                    .gap_1p5()
-                    .child(div().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(listing.title.clone()))
-                    .when_some(listing.plan.as_ref(), |row, plan| row.child(render_badge(format_kind(&plan.kind).to_string(), palette))),
-            )
-            .when(!listing.description.is_empty(), |card| {
-                card.child(div().line_clamp(2).text_xs().text_color(palette.secondary).child(listing.description.clone()))
-            })
-            .child(
-                div()
-                    .truncate()
-                    .text_xs()
-                    .text_color(palette.tertiary)
-                    .child(if listing.version.is_empty() { id.clone() } else { format!("{id} · v{}", listing.version) }),
-            )
-            .child(h_flex().pt_1().gap_1().children(link_buttons).child(div().flex_1()).child(install))
-            .into_any_element()
+        }
     }
+}
+
+fn build_link_buttons(listing: &McpListing) -> Vec<Button> {
+    let id = &listing.id;
+    let links = [
+        listing.repository.clone().map(|url| {
+            let icon = if url.contains("github.com") { IconName::Github } else { IconName::ExternalLink };
+            (url, icon, "Open repository", "repo")
+        }),
+        listing.website.clone().map(|url| (url, IconName::Globe, "Open website", "web")),
+    ];
+    links
+        .into_iter()
+        .flatten()
+        .map(|(url, icon, tooltip, kind)| {
+            Button::new(SharedString::from(format!("mcp-{kind}-{id}")))
+                .ghost()
+                .xsmall()
+                .icon(icon)
+                .tooltip(tooltip)
+                .on_click(move |_, _, cx| cx.open_url(&url))
+        })
+        .collect()
+}
+
+fn render_title(listing: &McpListing, palette: Palette) -> impl IntoElement {
+    h_flex()
+        .gap_1p5()
+        .child(div().min_w_0().truncate().text_sm().font_weight(FontWeight::SEMIBOLD).child(listing.title.clone()))
+        .when_some(listing.plan.as_ref(), |row, plan| row.child(render_badge(format_kind(&plan.kind).to_string(), palette)))
 }
 
 pub(super) fn render_badge(text: String, palette: Palette) -> impl IntoElement {

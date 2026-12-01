@@ -61,6 +61,14 @@ pub(super) fn format_markdown(reports: &[InternReport]) -> String {
         BENCH_TASKS.len()
     ));
 
+    push_markdown_leaderboard(&mut md, reports);
+    push_markdown_scores(&mut md, reports);
+    push_judge_notes(&mut md, reports);
+
+    md
+}
+
+fn push_markdown_leaderboard(md: &mut String, reports: &[InternReport]) {
     md.push_str("## Leaderboard\n\n");
     md.push_str("| Rank | Intern | Avg /10 | Total | Passed | Time |\n");
     md.push_str("|------|--------|---------|-------|--------|------|\n");
@@ -77,7 +85,9 @@ pub(super) fn format_markdown(reports: &[InternReport]) -> String {
             r.total_secs(),
         ));
     }
+}
 
+fn push_markdown_scores(md: &mut String, reports: &[InternReport]) {
     md.push_str("\n## Per-task scores\n\n");
     md.push_str("| Task | Category |");
     for r in reports {
@@ -97,7 +107,9 @@ pub(super) fn format_markdown(reports: &[InternReport]) -> String {
         }
         md.push('\n');
     }
+}
 
+fn push_judge_notes(md: &mut String, reports: &[InternReport]) {
     md.push_str("\n## Judge notes\n\n");
     for r in reports {
         md.push_str(&format!("### {}\n\n", r.name));
@@ -109,6 +121,4 @@ pub(super) fn format_markdown(reports: &[InternReport]) -> String {
         }
         md.push('\n');
     }
-
-    md
 }

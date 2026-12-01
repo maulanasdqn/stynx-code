@@ -1,5 +1,5 @@
 use gpui_kit::component::input::{EditorState, InputEvent};
-use gpui_kit::{AppContext as _, Context, Window};
+use gpui_kit::{AppContext as _, Context, Entity, Subscription, Window};
 
 use crate::application::workspace::fs_ops;
 use crate::runtime;
@@ -96,14 +96,7 @@ impl IdeState {
                 editor.set_value(text, window, cx);
                 editor
             });
-            let subscription = {
-                let path = path.clone();
-                cx.subscribe(&editor, move |ide, _, event: &InputEvent, cx| {
-                    if let InputEvent::Change = event {
-                        ide.on_document_changed(&path, cx);
-                    }
-                })
-            };
+            let subscription = Self::subscribe_document(path.clone(), &editor, cx);
             TabContent::Text(Document {
                 editor,
                 fingerprint: file.fingerprint,
@@ -112,15 +105,25 @@ impl IdeState {
                 _subscription: subscription,
             })
         };
-        let is_text = matches!(content, TabContent::Text(_));
-        self.tabs.push(Tab {
-            key: path.clone(),
-            name: extract_name(&path).to_string(),
-            path: path.clone(),
-            content,
-            dirty: false,
-            conflict: false,
-        });
+        self.push_tab(build_tab(&path, content), cx);
+    }
+
+    fn subscribe_document(
+        path: String,
+        editor: &Entity<EditorState>,
+        cx: &mut Context<Self>,
+    ) -> Subscription {
+        cx.subscribe(editor, move |ide, _, event: &InputEvent, cx| {
+            if let InputEvent::Change = event {
+                ide.on_document_changed(&path, cx);
+            }
+        })
+    }
+
+    fn push_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        let is_text = matches!(tab.content, TabContent::Text(_));
+        let path = tab.path.clone();
+        self.tabs.push(tab);
         self.active = Some(path.clone());
         if is_text {
             cx.emit(IdeEvent::DocumentOpened { path });
@@ -161,5 +164,16 @@ impl IdeState {
                 .map(|tab| tab.key.clone());
         }
         cx.notify();
+    }
+}
+
+fn build_tab(path: &str, content: TabContent) -> Tab {
+    Tab {
+        key: path.to_string(),
+        name: extract_name(path).to_string(),
+        path: path.to_string(),
+        content,
+        dirty: false,
+        conflict: false,
     }
 }

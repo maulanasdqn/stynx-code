@@ -4,13 +4,14 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
-    App, AppContext as _, Entity, ParentElement as _, PromptLevel, SharedString, Styled as _,
-    Window, div,
+    App, AppContext as _, Entity, IntoElement, ParentElement as _, PromptLevel, SharedString,
+    Styled as _, Window, div,
 };
 
 use crate::ui::theme;
 
 type SubmitFn = Rc<dyn Fn(String, &mut Window, &mut App)>;
+type SubmitInputFn = Rc<dyn Fn(&mut Window, &mut App)>;
 
 pub struct TextPrompt {
     pub title: SharedString,
@@ -64,26 +65,8 @@ impl TextPrompt {
         cx: &mut App,
         on_submit: impl Fn(String, &mut Window, &mut App) + 'static,
     ) {
-        let input: Entity<InputState> = cx.new(|cx| {
-            let mut state = InputState::new(window, cx)
-                .placeholder(self.placeholder.clone())
-                .masked(self.masked);
-            state.set_value(self.initial.clone(), window, cx);
-            state
-        });
-        let on_submit: SubmitFn = Rc::new(on_submit);
-        let submit = {
-            let input = input.clone();
-            let on_submit = on_submit.clone();
-            Rc::new(move |window: &mut Window, cx: &mut App| {
-                let value = input.read(cx).value().trim().to_string();
-                if value.is_empty() {
-                    return;
-                }
-                window.close_dialog(cx);
-                on_submit(value, window, cx);
-            })
-        };
+        let input = self.build_input(window, cx);
+        let submit = build_submit(&input, Rc::new(on_submit));
         {
             let submit = submit.clone();
             window
@@ -111,25 +94,49 @@ impl TextPrompt {
                         .append_hint(hint.clone(), palette.secondary)
                         .child(Input::new(&input)),
                 )
-                .footer(
-                    h_flex()
-                        .w_full()
-                        .justify_end()
-                        .gap_2()
-                        .child(
-                            Button::new("prompt-cancel")
-                                .label("Cancel")
-                                .on_click(|_, window, cx| window.close_dialog(cx)),
-                        )
-                        .child(
-                            Button::new("prompt-ok")
-                                .primary()
-                                .label(ok_label.clone())
-                                .on_click(move |_, window, cx| submit(window, cx)),
-                        ),
-                )
+                .footer(render_footer(ok_label.clone(), submit))
         });
     }
+
+    fn build_input(&self, window: &mut Window, cx: &mut App) -> Entity<InputState> {
+        cx.new(|cx| {
+            let mut state = InputState::new(window, cx)
+                .placeholder(self.placeholder.clone())
+                .masked(self.masked);
+            state.set_value(self.initial.clone(), window, cx);
+            state
+        })
+    }
+}
+
+fn build_submit(input: &Entity<InputState>, on_submit: SubmitFn) -> SubmitInputFn {
+    let input = input.clone();
+    Rc::new(move |window: &mut Window, cx: &mut App| {
+        let value = input.read(cx).value().trim().to_string();
+        if value.is_empty() {
+            return;
+        }
+        window.close_dialog(cx);
+        on_submit(value, window, cx);
+    })
+}
+
+fn render_footer(ok_label: SharedString, submit: SubmitInputFn) -> impl IntoElement {
+    h_flex()
+        .w_full()
+        .justify_end()
+        .gap_2()
+        .child(
+            Button::new("prompt-cancel")
+                .label("Cancel")
+                .on_click(|_, window, cx| window.close_dialog(cx)),
+        )
+        .child(
+            Button::new("prompt-ok")
+                .primary()
+                .label(ok_label)
+                .on_click(move |_, window, cx| submit(window, cx)),
+        )
 }
 
 trait HintExt {

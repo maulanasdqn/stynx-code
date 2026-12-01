@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use stynx_core::errors::{AppError, AppResult};
 use tokio::io::AsyncReadExt;
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
 
 use super::{BgProcess, MAX_BG_OUTPUT, READ_CHUNK, ShellRegistry};
@@ -36,18 +36,7 @@ impl ShellRegistry {
         spawn_bg_reader(stdout, output.clone());
         spawn_bg_reader(stderr, output.clone());
 
-        let exit_clone = exit.clone();
-        let child_clone = child_arc.clone();
-        tokio::spawn(async move {
-            let code = {
-                let mut g = child_clone.lock().await;
-                match g.as_mut() {
-                    Some(c) => c.wait().await.ok().and_then(|s| s.code()),
-                    None => None,
-                }
-            };
-            *exit_clone.lock().await = code;
-        });
+        spawn_exit_waiter(child_arc.clone(), exit.clone());
 
         let bg = BgProcess {
             cmd: command.to_string(),
@@ -117,6 +106,19 @@ impl ShellRegistry {
         }
         out
     }
+}
+
+fn spawn_exit_waiter(child: Arc<Mutex<Option<Child>>>, exit: Arc<Mutex<Option<i32>>>) {
+    tokio::spawn(async move {
+        let code = {
+            let mut g = child.lock().await;
+            match g.as_mut() {
+                Some(c) => c.wait().await.ok().and_then(|s| s.code()),
+                None => None,
+            }
+        };
+        *exit.lock().await = code;
+    });
 }
 
 fn spawn_bg_reader<R>(mut r: R, output: Arc<Mutex<Vec<u8>>>)

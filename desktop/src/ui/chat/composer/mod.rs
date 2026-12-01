@@ -42,12 +42,7 @@ impl Composer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let input = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .auto_grow(1, MAX_ROWS)
-                .submit_on_enter(true)
-                .placeholder(DEFAULT_PLACEHOLDER)
-        });
+        let input = build_input(window, cx);
         let subscriptions = vec![
             cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| match event {
                 InputEvent::PressEnter { shift: false, .. } => this.submit(window, cx),
@@ -150,6 +145,15 @@ impl Composer {
             cx.propagate();
         }
     }
+}
+
+fn build_input(window: &mut Window, cx: &mut Context<Composer>) -> Entity<TextareaState> {
+    cx.new(|cx| {
+        TextareaState::new(window, cx)
+            .auto_grow(1, MAX_ROWS)
+            .submit_on_enter(true)
+            .placeholder(DEFAULT_PLACEHOLDER)
+    })
 }
 
 impl Focusable for Composer {

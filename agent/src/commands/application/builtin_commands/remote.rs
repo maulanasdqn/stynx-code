@@ -1,70 +1,34 @@
-use crate::commands::application::command_registry::{build_local_callback, CommandRegistry};
-use crate::commands::domain::{
-    CommandAvailability, CommandDefinition, CommandOutput, CommandSource, CommandType,
-};
+use crate::commands::application::command_registry::CommandRegistry;
+
+use super::command_table::{BuiltinCommand, Reply, register_commands};
+
+const REMOTE_COMMANDS: &[BuiltinCommand] = &[
+    BuiltinCommand {
+        name: "/remote-setup",
+        description: "Remote setup",
+        argument_hint: None,
+        reply: Reply::Text("Remote setup not yet available (Phase 5)"),
+    },
+    BuiltinCommand {
+        name: "/remote-env",
+        description: "Remote environment",
+        argument_hint: None,
+        reply: Reply::Text("Remote environment not yet available"),
+    },
+    BuiltinCommand {
+        name: "/terminal-setup",
+        description: "Terminal setup guide",
+        argument_hint: None,
+        reply: Reply::Text("Terminal setup guide coming in Phase 5"),
+    },
+    BuiltinCommand {
+        name: "/onboarding",
+        description: "Welcome onboarding",
+        argument_hint: None,
+        reply: Reply::Text("Welcome to stynx-code! Run /help to see available commands."),
+    },
+];
 
 pub(super) fn register(registry: &mut CommandRegistry) {
-    registry.register(CommandDefinition {
-        name: "/remote-setup".to_string(),
-        aliases: vec![],
-        description: "Remote setup".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Remote setup not yet available (Phase 5)".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/remote-env".to_string(),
-        aliases: vec![],
-        description: "Remote environment".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Remote environment not yet available".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/terminal-setup".to_string(),
-        aliases: vec![],
-        description: "Terminal setup guide".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Terminal setup guide coming in Phase 5".to_string(),
-            ))
-        }),
-    });
-
-    registry.register(CommandDefinition {
-        name: "/onboarding".to_string(),
-        aliases: vec![],
-        description: "Welcome onboarding".to_string(),
-        command_type: CommandType::Local,
-        argument_hint: None,
-        is_hidden: false,
-        availability: vec![CommandAvailability::Universal],
-        source: CommandSource::Builtin,
-        handler: build_local_callback(|_args| {
-            Ok(CommandOutput::Text(
-                "Welcome to stynx-code! Run /help to see available commands.".to_string(),
-            ))
-        }),
-    });
+    register_commands(registry, REMOTE_COMMANDS);
 }

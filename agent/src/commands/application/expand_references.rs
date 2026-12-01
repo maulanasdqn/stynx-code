@@ -53,8 +53,6 @@ pub fn expand_file_references(input: &str) -> String {
 }
 
 pub fn expand_message_content(input: &str) -> Vec<stynx_core::ContentBlock> {
-    use base64::Engine;
-
     let mut text = input.to_string();
     let mut text_file_blocks: Vec<String> = Vec::new();
     let mut image_blocks: Vec<stynx_core::ContentBlock> = Vec::new();
@@ -64,42 +62,10 @@ pub fn expand_message_content(input: &str) -> Vec<stynx_core::ContentBlock> {
             Some(m) => m.as_str(),
             None => continue,
         };
-        let path = std::path::Path::new(path_text);
-        let metadata = match std::fs::metadata(path) {
-            Ok(m) => m,
-            Err(_) => continue,
-        };
-        if !metadata.is_file() { continue; }
-
-        let ext = path.extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("")
-            .to_lowercase();
-
-        if IMAGE_EXTS.contains(&ext.as_str()) {
-            if metadata.len() > MAX_IMAGE_SIZE { continue; }
-            let image_bytes = match std::fs::read(path) {
-                Ok(d) => d,
-                Err(_) => continue,
-            };
-            let media_type = match ext.as_str() {
-                "jpg" | "jpeg" => "image/jpeg",
-                "gif"  => "image/gif",
-                "webp" => "image/webp",
-                _      => "image/png",
-            };
-            let encoded = base64::engine::general_purpose::STANDARD.encode(&image_bytes);
-            image_blocks.push(stynx_core::ContentBlock::Image {
-                media_type: media_type.to_string(),
-                data: encoded,
-            });
-        } else {
-            if metadata.len() > MAX_FILE_SIZE { continue; }
-            let contents = match std::fs::read_to_string(path) {
-                Ok(c) => c,
-                Err(_) => continue,
-            };
-            text_file_blocks.push(format!("<file path=\"{path_text}\">{contents}</file>"));
+        match load_mention(path_text) {
+            Some(MentionContent::Image(block)) => image_blocks.push(block),
+            Some(MentionContent::Text(block)) => text_file_blocks.push(block),
+            None => {}
         }
     }
 
@@ -112,4 +78,49 @@ pub fn expand_message_content(input: &str) -> Vec<stynx_core::ContentBlock> {
         vec![stynx_core::ContentBlock::Text { text }];
     result.extend(image_blocks);
     result
+}
+
+enum MentionContent {
+    Image(stynx_core::ContentBlock),
+    Text(String),
+}
+
+fn load_mention(path_text: &str) -> Option<MentionContent> {
+    let path = std::path::Path::new(path_text);
+    let metadata = std::fs::metadata(path).ok()?;
+    if !metadata.is_file() { return None; }
+
+    let ext = path.extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+
+    if IMAGE_EXTS.contains(&ext.as_str()) {
+        if metadata.len() > MAX_IMAGE_SIZE { return None; }
+        return load_image_block(path, &ext).map(MentionContent::Image);
+    }
+    if metadata.len() > MAX_FILE_SIZE { return None; }
+    load_text_block(path_text).map(MentionContent::Text)
+}
+
+fn load_image_block(path: &std::path::Path, ext: &str) -> Option<stynx_core::ContentBlock> {
+    use base64::Engine;
+
+    let image_bytes = std::fs::read(path).ok()?;
+    let media_type = match ext {
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif"  => "image/gif",
+        "webp" => "image/webp",
+        _      => "image/png",
+    };
+    let encoded = base64::engine::general_purpose::STANDARD.encode(&image_bytes);
+    Some(stynx_core::ContentBlock::Image {
+        media_type: media_type.to_string(),
+        data: encoded,
+    })
+}
+
+fn load_text_block(path_text: &str) -> Option<String> {
+    let contents = std::fs::read_to_string(std::path::Path::new(path_text)).ok()?;
+    Some(format!("<file path=\"{path_text}\">{contents}</file>"))
 }

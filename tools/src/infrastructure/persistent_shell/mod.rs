@@ -80,44 +80,58 @@ fn detect_interactive(command: &str) -> Option<String> {
     let rest: Vec<&str> = tokens.collect();
 
     match first {
-        "ssh" => {
-            let has_batchmode = rest.windows(2).any(|w| w[0] == "-o" && w[1].eq_ignore_ascii_case("BatchMode=yes"));
-            let has_i_arg = rest.iter().any(|t| *t == "-i" || t.starts_with("-i") && t.len() > 2);
-            if !has_batchmode && !has_i_arg {
-                return Some("blocked: `ssh` without key auth or `-o BatchMode=yes` will hit a password prompt.".into());
-            }
-        }
-        "scp" | "sftp" | "rsync" => {
-            let has_batchmode = rest.windows(2).any(|w| w[0] == "-o" && w[1].eq_ignore_ascii_case("BatchMode=yes"));
-            if !has_batchmode && !rest.iter().any(|t| *t == "-i") {
-                return Some(format!("blocked: `{first}` will prompt for a password without key auth or `-o BatchMode=yes`."));
-            }
-        }
-        "sudo" => {
-            let has_n = rest.iter().any(|t| *t == "-n" || *t == "--non-interactive");
-            if !has_n {
-                return Some("blocked: `sudo` without `-n` will prompt for a password.".into());
-            }
-        }
+        "ssh" => detect_ssh_prompt(&rest),
+        "scp" | "sftp" | "rsync" => detect_copy_prompt(first, &rest),
+        "sudo" => detect_sudo_prompt(&rest),
         "passwd" | "su" | "login" => {
-            return Some(format!("blocked: `{first}` is interactive and cannot run in the persistent shell."));
+            Some(format!("blocked: `{first}` is interactive and cannot run in the persistent shell."))
         }
         "vim" | "vi" | "nvim" | "nano" | "emacs" | "less" | "more" | "top" | "htop" | "btop" | "watch" | "tmux" | "screen" | "man" => {
-            return Some(format!("blocked: `{first}` is a TUI/curses program and will deadlock the persistent shell."));
+            Some(format!("blocked: `{first}` is a TUI/curses program and will deadlock the persistent shell."))
         }
-        "mysql" | "psql" | "sqlite3" | "redis-cli" | "mongo" | "mongosh" => {
-            let has_command_flag = rest.iter().any(|t| matches!(*t, "-c" | "--command" | "-e" | "--execute"));
-            if !has_command_flag {
-                return Some(format!("blocked: `{first}` without `-c`/`-e` opens an interactive REPL that will deadlock."));
-            }
-        }
-        "gpg" | "ssh-keygen" | "ssh-add" => {
-            let has_batch = rest.iter().any(|t| *t == "--batch" || *t == "--pinentry-mode=loopback" || *t == "-N");
-            if !has_batch {
-                return Some(format!("blocked: `{first}` may prompt for a passphrase — pass `--batch` or `-N \"\"` if you know what you're doing."));
-            }
-        }
-        _ => {}
+        "mysql" | "psql" | "sqlite3" | "redis-cli" | "mongo" | "mongosh" => detect_repl_prompt(first, &rest),
+        "gpg" | "ssh-keygen" | "ssh-add" => detect_passphrase_prompt(first, &rest),
+        _ => None,
+    }
+}
+
+fn detect_ssh_prompt(rest: &[&str]) -> Option<String> {
+    let has_batchmode = rest.windows(2).any(|w| w[0] == "-o" && w[1].eq_ignore_ascii_case("BatchMode=yes"));
+    let has_i_arg = rest.iter().any(|t| *t == "-i" || t.starts_with("-i") && t.len() > 2);
+    if !has_batchmode && !has_i_arg {
+        return Some("blocked: `ssh` without key auth or `-o BatchMode=yes` will hit a password prompt.".into());
+    }
+    None
+}
+
+fn detect_copy_prompt(first: &str, rest: &[&str]) -> Option<String> {
+    let has_batchmode = rest.windows(2).any(|w| w[0] == "-o" && w[1].eq_ignore_ascii_case("BatchMode=yes"));
+    if !has_batchmode && !rest.iter().any(|t| *t == "-i") {
+        return Some(format!("blocked: `{first}` will prompt for a password without key auth or `-o BatchMode=yes`."));
+    }
+    None
+}
+
+fn detect_sudo_prompt(rest: &[&str]) -> Option<String> {
+    let has_n = rest.iter().any(|t| *t == "-n" || *t == "--non-interactive");
+    if !has_n {
+        return Some("blocked: `sudo` without `-n` will prompt for a password.".into());
+    }
+    None
+}
+
+fn detect_repl_prompt(first: &str, rest: &[&str]) -> Option<String> {
+    let has_command_flag = rest.iter().any(|t| matches!(*t, "-c" | "--command" | "-e" | "--execute"));
+    if !has_command_flag {
+        return Some(format!("blocked: `{first}` without `-c`/`-e` opens an interactive REPL that will deadlock."));
+    }
+    None
+}
+
+fn detect_passphrase_prompt(first: &str, rest: &[&str]) -> Option<String> {
+    let has_batch = rest.iter().any(|t| *t == "--batch" || *t == "--pinentry-mode=loopback" || *t == "-N");
+    if !has_batch {
+        return Some(format!("blocked: `{first}` may prompt for a passphrase — pass `--batch` or `-N \"\"` if you know what you're doing."));
     }
     None
 }

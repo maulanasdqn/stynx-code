@@ -6,44 +6,7 @@ pub fn strip_ansi(input: &str) -> String {
     while i < bytes.len() {
         let b = bytes[i];
         if b == 0x1b && i + 1 < bytes.len() {
-            let next = bytes[i + 1];
-
-            if next == b'[' {
-                i += 2;
-                while i < bytes.len() {
-                    let c = bytes[i];
-                    if (0x40..=0x7e).contains(&c) {
-                        i += 1;
-                        break;
-                    }
-                    i += 1;
-                }
-                continue;
-            }
-
-            if next == b']' {
-                i += 2;
-                while i < bytes.len() {
-                    let c = bytes[i];
-                    if c == 0x07 {
-                        i += 1;
-                        break;
-                    }
-                    if c == 0x1b && i + 1 < bytes.len() && bytes[i + 1] == b'\\' {
-                        i += 2;
-                        break;
-                    }
-                    i += 1;
-                }
-                continue;
-            }
-
-            if matches!(next, b'(' | b')' | b'*' | b'+' | b'#') && i + 2 < bytes.len() {
-                i += 3;
-                continue;
-            }
-
-            i += 1;
+            i = compute_escape_end(bytes, i);
             continue;
         }
 
@@ -57,6 +20,54 @@ pub fn strip_ansi(input: &str) -> String {
         i = char_end;
     }
     out
+}
+
+fn compute_escape_end(bytes: &[u8], start: usize) -> usize {
+    let next = bytes[start + 1];
+
+    if next == b'[' {
+        return compute_control_sequence_end(bytes, start + 2);
+    }
+
+    if next == b']' {
+        return compute_system_command_end(bytes, start + 2);
+    }
+
+    if matches!(next, b'(' | b')' | b'*' | b'+' | b'#') && start + 2 < bytes.len() {
+        return start + 3;
+    }
+
+    start + 1
+}
+
+fn compute_control_sequence_end(bytes: &[u8], start: usize) -> usize {
+    let mut end = start;
+    while end < bytes.len() {
+        let byte = bytes[end];
+        if (0x40..=0x7e).contains(&byte) {
+            end += 1;
+            break;
+        }
+        end += 1;
+    }
+    end
+}
+
+fn compute_system_command_end(bytes: &[u8], start: usize) -> usize {
+    let mut end = start;
+    while end < bytes.len() {
+        let byte = bytes[end];
+        if byte == 0x07 {
+            end += 1;
+            break;
+        }
+        if byte == 0x1b && end + 1 < bytes.len() && bytes[end + 1] == b'\\' {
+            end += 2;
+            break;
+        }
+        end += 1;
+    }
+    end
 }
 
 fn compute_char_end(bytes: &[u8], i: usize) -> usize {

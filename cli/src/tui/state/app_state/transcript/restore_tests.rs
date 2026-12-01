@@ -3,10 +3,8 @@ use crate::tui::state::MessagePart;
 use crate::tui::state::app_state::tool_summary::summarize_tool_input;
 use stynx_core::Message;
 
-#[test]
-fn test_restored_session_keeps_tool_rows_in_one_turn() {
-    let cwd = "/work/proj";
-    let conversation = Conversation {
+fn build_two_read_conversation() -> Conversation {
+    Conversation {
         system: None,
         messages: vec![
             Message::new_user("fix it"),
@@ -32,7 +30,13 @@ fn test_restored_session_keeps_tool_rows_in_one_turn() {
             },
             Message::new_assistant(vec![ContentBlock::Text { text: "Done.".into() }]),
         ],
-    };
+    }
+}
+
+#[test]
+fn test_restored_session_keeps_tool_rows_in_one_turn() {
+    let cwd = "/work/proj";
+    let conversation = build_two_read_conversation();
 
     let mut state = AppState::new();
     state.cwd = cwd.into();

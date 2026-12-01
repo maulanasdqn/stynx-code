@@ -31,15 +31,8 @@ impl MainLayout {
         usize::from(main.saturating_sub(4)).max(1)
     }
 
-    pub fn split(
-        area: Rect,
-        input_lines: usize,
-        thinking_lines: usize,
-        delegate_lines: usize,
-        has_summary: bool,
-        info_lines: usize,
-    ) -> LayoutResult {
-        let (main, side) = if Self::has_sidebar(area) {
+    fn split_columns(area: Rect) -> (Rect, Option<Rect>) {
+        if Self::has_sidebar(area) {
             let chunks = Layout::horizontal([
                 Constraint::Length(Self::GUTTER),
                 Constraint::Min(1),
@@ -56,16 +49,31 @@ impl MainLayout {
             ])
             .split(area);
             (chunks[1], None)
-        };
+        }
+    }
 
-        let (tool_info, diff) = match side {
+    fn split_side_column(side: Option<Rect>, info_lines: usize) -> (Option<Rect>, Option<Rect>) {
+        match side {
             Some(col) => {
                 let context_height = (info_lines as u16 + 1).min(col.height.saturating_sub(6));
                 let parts = Layout::vertical([Constraint::Length(context_height), Constraint::Min(1)]).split(col);
                 (Some(parts[0]), Some(parts[1]))
             }
             None => (None, None),
-        };
+        }
+    }
+
+    pub fn split(
+        area: Rect,
+        input_lines: usize,
+        thinking_lines: usize,
+        delegate_lines: usize,
+        has_summary: bool,
+        info_lines: usize,
+    ) -> LayoutResult {
+        let (main, side) = Self::split_columns(area);
+
+        let (tool_info, diff) = Self::split_side_column(side, info_lines);
 
         let content = input_lines.clamp(1, 8) as u16;
         let input_h = (content + 2).min(main.height.saturating_sub(5));

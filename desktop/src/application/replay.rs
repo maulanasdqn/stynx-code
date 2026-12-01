@@ -6,50 +6,61 @@ use crate::domain::models::{ImagePayload, Turn};
 
 const REFERENCES_END: &str = "</reference_documents>";
 
+#[derive(Default)]
+struct ReplayState {
+    turns: Vec<Turn>,
+    tool_index: HashMap<String, usize>,
+    text: String,
+    images: Vec<ImagePayload>,
+}
+
 pub fn replay(conversation: &Conversation) -> Vec<Turn> {
-    let mut turns: Vec<Turn> = Vec::new();
-    let mut tool_index: HashMap<String, usize> = HashMap::new();
+    let mut state = ReplayState::default();
 
     for message in &conversation.messages {
         let role = match message.role {
             Role::User => "user",
             Role::Assistant => "assistant",
         };
-        let mut text = String::new();
-        let mut images = Vec::new();
 
         for block in &message.content {
-            match block {
-                ContentBlock::Text { text: chunk } => text.push_str(chunk),
-                ContentBlock::Image { media_type, data } => images.push(ImagePayload {
-                    media_type: media_type.clone(),
-                    data: data.clone(),
-                }),
-                ContentBlock::Thinking { thinking } if !thinking.trim().is_empty() => {
-                    turns.push(Turn { role: "thinking".into(), text: thinking.clone(), ..Turn::default() });
-                }
-                ContentBlock::ToolUse { id, name, input } => {
-                    flush(&mut turns, role, &mut text, &mut images);
-                    tool_index.insert(id.clone(), turns.len());
-                    turns.push(Turn {
-                        role: "tool".into(),
-                        tool_name: Some(name.clone()),
-                        tool_input: Some(input.to_string()),
-                        ..Turn::default()
-                    });
-                }
-                ContentBlock::ToolResult { tool_use_id, content, is_error } => {
-                    if let Some(&index) = tool_index.get(tool_use_id) {
-                        turns[index].tool_output = Some(content.clone());
-                        turns[index].is_error = is_error.unwrap_or(false);
-                    }
-                }
-                ContentBlock::Thinking { .. } => {}
-            }
+            state.apply_block(role, block);
         }
-        flush(&mut turns, role, &mut text, &mut images);
+        flush(&mut state.turns, role, &mut state.text, &mut state.images);
     }
-    turns
+    state.turns
+}
+
+impl ReplayState {
+    fn apply_block(&mut self, role: &str, block: &ContentBlock) {
+        match block {
+            ContentBlock::Text { text: chunk } => self.text.push_str(chunk),
+            ContentBlock::Image { media_type, data } => self.images.push(ImagePayload {
+                media_type: media_type.clone(),
+                data: data.clone(),
+            }),
+            ContentBlock::Thinking { thinking } if !thinking.trim().is_empty() => {
+                self.turns.push(Turn { role: "thinking".into(), text: thinking.clone(), ..Turn::default() });
+            }
+            ContentBlock::ToolUse { id, name, input } => {
+                flush(&mut self.turns, role, &mut self.text, &mut self.images);
+                self.tool_index.insert(id.clone(), self.turns.len());
+                self.turns.push(Turn {
+                    role: "tool".into(),
+                    tool_name: Some(name.clone()),
+                    tool_input: Some(input.to_string()),
+                    ..Turn::default()
+                });
+            }
+            ContentBlock::ToolResult { tool_use_id, content, is_error } => {
+                if let Some(&index) = self.tool_index.get(tool_use_id) {
+                    self.turns[index].tool_output = Some(content.clone());
+                    self.turns[index].is_error = is_error.unwrap_or(false);
+                }
+            }
+            ContentBlock::Thinking { .. } => {}
+        }
+    }
 }
 
 fn flush(turns: &mut Vec<Turn>, role: &str, text: &mut String, images: &mut Vec<ImagePayload>) {

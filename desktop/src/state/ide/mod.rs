@@ -104,21 +104,7 @@ impl IdeState {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let subscriptions = vec![
-            cx.subscribe(&app, |ide, _, event, cx| match event {
-                AppEvent::SessionStarted { .. } => ide.attach_current(cx),
-            }),
-            cx.subscribe(&chat, |ide, _, event, cx| {
-                if let ChatEvent::AgentEdited(path) = event {
-                    ide.on_agent_edited(path, cx);
-                }
-            }),
-            cx.observe(&app, |ide, app, cx| {
-                if let Some(path) = app.update(cx, |app, _| app.take_pending_open()) {
-                    ide.open_external_path(&path, cx);
-                }
-            }),
-        ];
+        let subscriptions = Self::subscribe_sources(&app, &chat, cx);
         let mut this = Self {
             app,
             window: window.window_handle(),
@@ -148,6 +134,28 @@ impl IdeState {
             this.open_external_path(&path, cx);
         }
         this
+    }
+
+    fn subscribe_sources(
+        app: &Entity<AppState>,
+        chat: &Entity<ChatState>,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
+        vec![
+            cx.subscribe(app, |ide, _, event, cx| match event {
+                AppEvent::SessionStarted { .. } => ide.attach_current(cx),
+            }),
+            cx.subscribe(chat, |ide, _, event, cx| {
+                if let ChatEvent::AgentEdited(path) = event {
+                    ide.on_agent_edited(path, cx);
+                }
+            }),
+            cx.observe(app, |ide, app, cx| {
+                if let Some(path) = app.update(cx, |app, _| app.take_pending_open()) {
+                    ide.open_external_path(&path, cx);
+                }
+            }),
+        ]
     }
 
     pub fn root(&self) -> Option<&WorkspaceRoot> {

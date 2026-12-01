@@ -3,6 +3,8 @@ use stynx_core::{InterruptBehavior, PermissionLevel, Tool};
 use serde_json::{Value, json};
 use tokio::process::Command;
 
+use super::output_text::format_command_output;
+
 pub struct PowerShellTool;
 
 impl PowerShellTool {
@@ -73,29 +75,6 @@ impl Tool for PowerShellTool {
                 format!("failed to spawn {program}: {e}")
             ))?;
 
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-
-        let mut result = String::new();
-        if !stdout.is_empty() {
-            result.push_str(&stdout);
-        }
-        if !stderr.is_empty() {
-            if !result.is_empty() {
-                result.push('\n');
-            }
-            result.push_str("STDERR:\n");
-            result.push_str(&stderr);
-        }
-        if result.is_empty() {
-            result.push_str("(no output)");
-        }
-
-        if result.len() > 100_000 {
-            result.truncate(100_000);
-            result.push_str("\n... (truncated)");
-        }
-
-        Ok(result)
+        Ok(format_command_output(&output))
     }
 }

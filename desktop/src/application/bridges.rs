@@ -16,72 +16,76 @@ pub struct BridgeResponders {
     pub workspace: WorkspaceResponders,
 }
 
+#[derive(Clone)]
+struct BridgeContext {
+    sink: EventSink,
+    next_id: Arc<AtomicU64>,
+}
+
 pub fn install(handles: &AppHandles, sink: EventSink) -> BridgeResponders {
     let responders = BridgeResponders {
         prompt: PromptResponders::default(),
         question: QuestionResponders::default(),
         workspace: WorkspaceResponders::default(),
     };
-    let next_id = Arc::new(AtomicU64::new(1));
+    let context = BridgeContext { sink, next_id: Arc::new(AtomicU64::new(1)) };
+    install_prompt_bridge(handles, context.clone(), responders.prompt.clone());
+    install_question_bridge(handles, context.clone(), responders.question.clone());
+    install_workspace_bridge(handles, context, responders.workspace.clone());
+    responders
+}
 
+fn install_prompt_bridge(handles: &AppHandles, context: BridgeContext, responders: PromptResponders) {
     let (prompt_bridge, mut prompt_rx) = PromptBridge::new();
     handles.permission.install_prompt_bridge(prompt_bridge);
-    {
-        let sink = sink.clone();
-        let responders = responders.prompt.clone();
-        let next_id = next_id.clone();
-        tokio::spawn(async move {
-            while let Some(request) = prompt_rx.recv().await {
-                let PromptRequest { tool_name, description, responder } = request;
-                let id = next_id.fetch_add(1, Ordering::Relaxed);
-                responders.lock().unwrap().insert(id, responder);
-                if !sink(UiEvent::PermissionRequest { id, tool_name, description })
-                    && let Some(responder) = responders.lock().unwrap().remove(&id)
-                {
-                    let _ = responder.send(PromptChoice::Deny);
-                }
+    let BridgeContext { sink, next_id } = context;
+    tokio::spawn(async move {
+        while let Some(request) = prompt_rx.recv().await {
+            let PromptRequest { tool_name, description, responder } = request;
+            let id = next_id.fetch_add(1, Ordering::Relaxed);
+            responders.lock().unwrap().insert(id, responder);
+            if !sink(UiEvent::PermissionRequest { id, tool_name, description })
+                && let Some(responder) = responders.lock().unwrap().remove(&id)
+            {
+                let _ = responder.send(PromptChoice::Deny);
             }
-        });
-    }
+        }
+    });
+}
 
+fn install_question_bridge(handles: &AppHandles, context: BridgeContext, responders: QuestionResponders) {
     let (question_bridge, mut question_rx) = QuestionBridge::new();
     handles.ask_user_bridge.set(question_bridge);
-    {
-        let sink = sink.clone();
-        let responders = responders.question.clone();
-        let next_id = next_id.clone();
-        tokio::spawn(async move {
-            while let Some(request) = question_rx.recv().await {
-                let QuestionRequest { question, responder } = request;
-                let id = next_id.fetch_add(1, Ordering::Relaxed);
-                responders.lock().unwrap().insert(id, responder);
-                if !sink(UiEvent::AskUserRequest { id, question })
-                    && let Some(responder) = responders.lock().unwrap().remove(&id)
-                {
-                    let _ = responder.send(None);
-                }
+    let BridgeContext { sink, next_id } = context;
+    tokio::spawn(async move {
+        while let Some(request) = question_rx.recv().await {
+            let QuestionRequest { question, responder } = request;
+            let id = next_id.fetch_add(1, Ordering::Relaxed);
+            responders.lock().unwrap().insert(id, responder);
+            if !sink(UiEvent::AskUserRequest { id, question })
+                && let Some(responder) = responders.lock().unwrap().remove(&id)
+            {
+                let _ = responder.send(None);
             }
-        });
-    }
+        }
+    });
+}
 
+fn install_workspace_bridge(handles: &AppHandles, context: BridgeContext, responders: WorkspaceResponders) {
     let (workspace_bridge, mut workspace_rx) = stynx_agent::WorkspaceBridge::new();
     handles.workspace_bridge.set(workspace_bridge);
-    {
-        let responders = responders.workspace.clone();
-        tokio::spawn(async move {
-            while let Some(request) = workspace_rx.recv().await {
-                let stynx_agent::workspace_bridge::WorkspaceRequest { target, task, responder } =
-                    request;
-                let id = next_id.fetch_add(1, Ordering::Relaxed);
-                responders.lock().unwrap().insert(id, responder);
-                if !sink(UiEvent::WorkspaceMessageRequest { id, target, task })
-                    && let Some(responder) = responders.lock().unwrap().remove(&id)
-                {
-                    let _ = responder.send("(no UI connected to route the message)".to_string());
-                }
+    let BridgeContext { sink, next_id } = context;
+    tokio::spawn(async move {
+        while let Some(request) = workspace_rx.recv().await {
+            let stynx_agent::workspace_bridge::WorkspaceRequest { target, task, responder } =
+                request;
+            let id = next_id.fetch_add(1, Ordering::Relaxed);
+            responders.lock().unwrap().insert(id, responder);
+            if !sink(UiEvent::WorkspaceMessageRequest { id, target, task })
+                && let Some(responder) = responders.lock().unwrap().remove(&id)
+            {
+                let _ = responder.send("(no UI connected to route the message)".to_string());
             }
-        });
-    }
-
-    responders
+        }
+    });
 }

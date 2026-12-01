@@ -40,13 +40,7 @@ pub fn render_item(
         }
         FeedKind::Assistant { text } => v_flex()
             .gap_1()
-            .child(
-                div()
-                    .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(palette.secondary)
-                    .child("Stynx"),
-            )
+            .child(render_assistant_label(palette))
             .child(
                 TextView::markdown(SharedString::from(format!("md-{}", item.id)), text.clone())
                     .selectable(true)
@@ -61,21 +55,33 @@ pub fn render_item(
             render_cross_workspace(tool, true, palette)
         }
         FeedKind::Tool(tool) => render_action_card(item.id, tool, expanded, toggle, palette, cx),
-        FeedKind::Compact { original_turns } => h_flex()
-            .gap_3()
-            .py_1()
-            .child(div().flex_1().h(px(1.)).bg(palette.separator))
-            .child(
-                h_flex()
-                    .gap_1()
-                    .text_xs()
-                    .text_color(palette.secondary)
-                    .child(Icon::new(IconName::RotateCcw).xsmall())
-                    .child(format!("Context compacted · {original_turns} turns summarised")),
-            )
-            .child(div().flex_1().h(px(1.)).bg(palette.separator))
-            .into_any_element(),
+        FeedKind::Compact { original_turns } => render_compaction(*original_turns, palette),
     }
+}
+
+fn render_assistant_label(palette: Palette) -> impl IntoElement {
+    div()
+        .text_xs()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(palette.secondary)
+        .child("Stynx")
+}
+
+fn render_compaction(original_turns: u32, palette: Palette) -> AnyElement {
+    h_flex()
+        .gap_3()
+        .py_1()
+        .child(div().flex_1().h(px(1.)).bg(palette.separator))
+        .child(
+            h_flex()
+                .gap_1()
+                .text_xs()
+                .text_color(palette.secondary)
+                .child(Icon::new(IconName::RotateCcw).xsmall())
+                .child(format!("Context compacted · {original_turns} turns summarised")),
+        )
+        .child(div().flex_1().h(px(1.)).bg(palette.separator))
+        .into_any_element()
 }
 
 fn render_thinking(id: u64, text: &str, expanded: bool, toggle: ToggleRow, palette: Palette) -> AnyElement {

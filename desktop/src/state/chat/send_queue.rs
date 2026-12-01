@@ -59,16 +59,8 @@ impl ChatState {
         if !text.is_empty() {
             self.history.append(&text);
         }
-        let (body, reference_count) = if self.references_dirty && !self.references.is_empty() {
-            self.references_dirty = false;
-            (references::inject(&self.references, &text), self.references.len())
-        } else {
-            (text.clone(), 0)
-        };
-        let payload = match &context {
-            Some(context) => format!("{}\n\n{}", context.prompt, body),
-            None => body,
-        };
+        let (body, reference_count) = self.inject_references(&text);
+        let payload = format_payload(context.as_ref(), body);
         let id = self.next_id();
         let payloads: Vec<ImagePayload> = images.iter().map(|image| image.payload.clone()).collect();
         self.feed.push(FeedItem {
@@ -91,6 +83,15 @@ impl ChatState {
             sink(event);
         });
         cx.notify();
+    }
+
+    fn inject_references(&mut self, text: &str) -> (String, usize) {
+        if self.references_dirty && !self.references.is_empty() {
+            self.references_dirty = false;
+            (references::inject(&self.references, text), self.references.len())
+        } else {
+            (text.to_string(), 0)
+        }
     }
 
     fn push_error(&mut self, message: String, cx: &mut Context<Self>) {
@@ -140,5 +141,12 @@ impl ChatState {
 
     pub fn focus_composer(&mut self, cx: &mut Context<Self>) {
         cx.emit(ChatEvent::FocusComposer);
+    }
+}
+
+fn format_payload(context: Option<&MessageContext>, body: String) -> String {
+    match context {
+        Some(context) => format!("{}\n\n{}", context.prompt, body),
+        None => body,
     }
 }
