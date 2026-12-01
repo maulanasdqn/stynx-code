@@ -1,6 +1,6 @@
 [package]
 name = "stynx-agent"
-version = "0.33.18"
+version = "0.34.0"
 edition = "2024"
 description = "The stynx agent: engine, sessions, commands, and app assembly"
 license = "MIT"

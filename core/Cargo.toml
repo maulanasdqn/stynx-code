@@ -1,6 +1,6 @@
 [package]
 name = "stynx-core"
-version = "0.33.18"
+version = "0.34.0"
 edition = "2024"
 description = "Shared types, errors, and settings for stynx"
 license = "MIT"
