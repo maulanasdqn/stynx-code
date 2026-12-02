@@ -4,9 +4,8 @@ pub mod prompts;
 mod queue;
 mod transcript_rows;
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::message_scroller::{MessageScroller, MessageScrollerState};
-use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, FontWeight, Hsla, IntoElement,
     ParentElement as _, Render, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _,
@@ -18,6 +17,8 @@ use crate::ui::theme;
 use composer::Composer;
 use feed::FeedUi;
 use prompts::PromptsView;
+
+const EMPTY_MARK_SIZE: f32 = 56.;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Trailing {
@@ -148,7 +149,7 @@ fn render_default_empty(palette: theme::Palette) -> impl IntoElement {
         .items_center()
         .justify_center()
         .gap_2()
-        .child(Icon::new(IconName::Sparkles).large().text_color(palette.accent))
+        .child(crate::ui::brand::render_mark(EMPTY_MARK_SIZE))
         .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("What are we building?"))
         .child(
             div()

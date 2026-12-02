@@ -9,6 +9,8 @@ use super::IdeWorkspace;
 use crate::state::ide::{IdeState, SidePanel};
 use crate::ui::theme::Palette;
 
+const RAIL_MARK_SIZE: f32 = 18.;
+
 impl IdeWorkspace {
     pub(super) fn render_rail(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let ide = self.ide.read(cx);
@@ -54,7 +56,7 @@ impl IdeWorkspace {
         let ide = self.ide.clone();
         Button::new("rail-agent")
             .ghost()
-            .icon(IconName::Sparkles)
+            .child(crate::ui::brand::render_mark(RAIL_MARK_SIZE))
             .tooltip("Stynx Agent (⌘L)")
             .selected(is_visible)
             .on_click(move |_, _, cx| ide.update(cx, |ide, cx| ide.set_agent_visible(!is_visible, cx)))

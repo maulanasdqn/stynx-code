@@ -10,6 +10,8 @@ use crate::state::chat::ChatState;
 use crate::state::ide::{EditorContext, IdeState, extract_name};
 use crate::ui::theme::{self, Palette};
 
+const EMPTY_MARK_SIZE: f32 = 48.;
+
 fn list_suggestions(context: Option<&EditorContext>) -> Vec<String> {
     match context {
         None => vec![
@@ -57,7 +59,7 @@ pub(super) fn render_agent_empty(ide: &Entity<IdeState>, chat: &Entity<ChatState
         .justify_center()
         .gap_3()
         .px_6()
-        .child(Icon::new(IconName::Sparkles).large().text_color(palette.accent))
+        .child(crate::ui::brand::render_mark(EMPTY_MARK_SIZE))
         .child(div().text_base().font_weight(FontWeight::SEMIBOLD).child("Ask Stynx about your code"))
         .child(render_hint(name.as_deref(), palette))
         .child(v_flex().w_full().gap_1().children(list_suggestions(context.as_ref()).into_iter().map(|text| {

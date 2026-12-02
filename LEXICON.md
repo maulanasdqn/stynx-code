@@ -43,6 +43,7 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | `endpoint` | The base URL, the API key, and the model that stynx uses for one provider. |
 | `key source` | The place that an API key comes from: `keys.json`, the environment, or a Claude login. |
 | `monogram` | The colored tile with 1 or 2 letters that the desktop app shows for a provider. |
+| `mark` | The Stynx logo. The desktop app shows the same image as the favicon of stynx.app. |
 | `chip` | A small rounded button that the desktop app shows for one choice, such as a model. |
 
 ## Technical verbs

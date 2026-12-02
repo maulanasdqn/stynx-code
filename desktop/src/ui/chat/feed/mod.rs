@@ -18,6 +18,8 @@ use crate::ui::theme::{self, Palette};
 use tool_cards::{render_action_card, render_cross_workspace};
 use user_bubble::render_user_bubble;
 
+const LABEL_MARK_SIZE: f32 = 14.;
+
 #[derive(Default)]
 pub struct FeedUi {
     pub expanded: HashSet<u64>,
@@ -60,10 +62,12 @@ pub fn render_item(
 }
 
 fn render_assistant_label(palette: Palette) -> impl IntoElement {
-    div()
+    h_flex()
+        .gap_1p5()
         .text_xs()
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(palette.secondary)
+        .child(crate::ui::brand::render_mark(LABEL_MARK_SIZE))
         .child("Stynx")
 }
 

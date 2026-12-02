@@ -1,7 +1,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{Disableable as _, Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
     Context, FontWeight, IntoElement, ParentElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
@@ -9,6 +9,8 @@ use gpui_kit::{
 use super::AgentPanel;
 use crate::state::app_state::ViewMode;
 use crate::ui::theme::Palette;
+
+const HEADER_MARK_SIZE: f32 = 20.;
 
 impl AgentPanel {
     pub(super) fn render_header(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -27,7 +29,7 @@ impl AgentPanel {
             .bg(palette.agent_header)
             .border_b_1()
             .border_color(palette.agent_edge)
-            .child(Icon::new(IconName::Sparkles).small().text_color(palette.accent))
+            .child(crate::ui::brand::render_mark(HEADER_MARK_SIZE))
             .child(render_title(model, palette))
             .child(render_status(streaming, status, palette))
             .child(self.render_new_button(streaming))

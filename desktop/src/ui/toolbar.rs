@@ -11,10 +11,12 @@ use gpui_kit::{
 use crate::domain::models::SessionSummary;
 use crate::state::app_state::{AppState, ViewMode};
 use crate::state::chat::ChatState;
+use crate::ui::brand::render_mark;
 use crate::ui::theme::{self, Palette};
 use crate::ui::providers::OpenRequest;
 
 pub const TOOLBAR_HEIGHT: f32 = 52.;
+const TITLE_MARK_SIZE: f32 = 26.;
 
 pub fn render(
     app: &Entity<AppState>,
@@ -105,14 +107,15 @@ fn render_mode_switch(app: &Entity<AppState>, mode: ViewMode) -> impl IntoElemen
 }
 
 fn render_titles(subtitle: String, palette: Palette) -> impl IntoElement {
-    v_flex()
+    let titles = v_flex()
         .min_w_0()
         .child(div().text_sm().font_weight(gpui_kit::FontWeight::BOLD).child("Stynx"))
         .when(!subtitle.is_empty(), |titles| {
             titles.child(
                 div().text_xs().text_color(palette.secondary).truncate().child(subtitle),
             )
-        })
+        });
+    h_flex().min_w_0().gap_2().child(render_mark(TITLE_MARK_SIZE)).child(titles)
 }
 
 fn render_status_pill(status: SharedString, is_streaming: bool, palette: Palette) -> impl IntoElement {

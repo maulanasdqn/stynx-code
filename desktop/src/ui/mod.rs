@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod brand;
 pub mod chat;
 #[cfg(feature = "dev-screenshot")]
 pub mod dev_screenshot;
