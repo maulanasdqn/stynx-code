@@ -39,6 +39,7 @@ stynx-core = { workspace = true }
 stynx-providers = { workspace = true }
 stynx-tools = { workspace = true }
 stynx-agent = { workspace = true }
+stynx-remote = { workspace = true }
 gpui-kit = { version = "0.12", features = ["tree-sitter-languages"] }
 alacritty_terminal = "0.26"
 anyhow = { workspace = true }

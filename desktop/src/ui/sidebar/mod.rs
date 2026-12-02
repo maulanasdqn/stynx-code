@@ -1,4 +1,5 @@
 mod agent_settings;
+mod machines;
 mod reference_section;
 mod workspace_sessions;
 
@@ -12,6 +13,7 @@ use gpui_kit::{
 };
 
 use crate::state::app_state::{AppState, ModeChoice};
+use machines::MachinesView;
 use crate::state::chat::ChatState;
 use crate::ui::theme::{self, Palette};
 
@@ -25,6 +27,7 @@ pub struct SidebarView {
     model: Entity<SelectState<Choices>>,
     mode: Entity<SelectState<Choices>>,
     model_input: Entity<InputState>,
+    machines: Entity<MachinesView>,
     synced_info: Option<SyncedInfo>,
     _subscriptions: Vec<Subscription>,
 }
@@ -41,6 +44,7 @@ impl SidebarView {
         let modes: Choices = ModeChoice::ALL.iter().map(|mode| mode.label().into()).collect();
         let mode = cx.new(|cx| SelectState::new(modes, Some(gpui_kit::component::IndexPath::new(0)), window, cx));
         let model_input = cx.new(|cx| InputState::new(window, cx).placeholder("model id"));
+        let machines = cx.new(MachinesView::new);
 
         let subscriptions = vec![
             cx.observe_in(&app, window, |this, _, window, cx| this.sync(window, cx)),
@@ -68,6 +72,7 @@ impl SidebarView {
             model,
             mode,
             model_input,
+            machines,
             synced_info: None,
             _subscriptions: subscriptions,
         }
@@ -119,6 +124,7 @@ impl Render for SidebarView {
                     .gap_4()
                     .text_sm()
                     .child(self.render_workspaces(palette, cx))
+                    .child(self.machines.clone())
                     .child(self.render_sessions(palette, cx))
                     .child(self.render_model_section(palette, cx))
                     .child(self.render_permission_section(palette, cx))
