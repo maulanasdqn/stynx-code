@@ -52,6 +52,11 @@ The **AI providers** window lists each provider. Open it with the plug button in
 
 The **Machines** section of the sidebar lists the hosts in `~/.ssh/config`. A green dot shows a machine with the current stynx. Click **Install** or **Update** to install stynx on a machine.
 
+Click a machine to select it. The sidebar then shows the workspaces of that machine. **This computer** shows your local workspaces and sessions.
+
+On another machine, **Add workspace** adds a folder of that machine. The **Agents** section lists the agents in the selected folder and shows if each agent works, waits for you, or is idle.
+Click **New agent** and send a message to start an agent on that machine. You can send messages, answer permission prompts, and stop the turn. The row of each machine shows how many agents work or wait for you.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-chat-dark.png">
   <img alt="Stynx desktop app in Chat mode" src="assets/screenshots/desktop-chat-light.png">
@@ -492,6 +497,21 @@ The install puts the binary in `~/.stynx/bin/stynx` on each machine. It needs no
 There are builds for Linux (x64 and ARM64) and macOS (Apple silicon and Intel). The Linux builds have static links, so they also run on NixOS.
 The install downloads the build of your stynx version from the GitHub release. To use your own builds, see [`remote/README.md`](remote/README.md).
 
+### Agents on other machines
+
+Each machine runs a `stynx serve` daemon. The daemon keeps the agents of that machine. An agent continues its work when you close the desktop app or when the SSH connection stops.
+
+```bash
+stynx remote agents                 # the agents on each SSH host, with their state
+```
+
+The desktop app connects with `ssh <host> stynx serve --stdio`. This command starts the daemon if it does not run. The daemon listens on the Unix socket `~/.stynx/serve.sock`, so only your user can connect to it.
+
+The daemon keeps the workspace list of its machine in `~/.stynx/workspaces.json`. The first list comes from the recent workspaces of the desktop app on that machine.
+
+Each agent is a separate process in its own folder. It uses the providers and the API keys of that machine. Log in on the machine, or set the keys there, before you start an agent.
+If the stynx version of a daemon is old, the app stops the daemon and starts the new one. This stops the agents of that daemon.
+
 ## Terminal sessions
 
 `bash` is a **persistent shell**. The first call starts a `bash --norc --noprofile` process, and all the next calls use the same shell.
@@ -591,11 +611,11 @@ Most modules use `domain/`, `application/`, and `infrastructure/` layers, where 
 | [`providers/`](providers/README.md) | `stynx-providers` | The Anthropic provider with SSE streams, the OpenAI-compatible provider, and the credentials (`auth`). |
 | [`tools/`](tools/README.md) | `stynx-tools` | 39 tools, such as file I/O, shell, web, tasks, schedules, and LSP, and the MCP tool wrapper. |
 | [`agent/`](agent/README.md) | `stynx-agent` | The app assembly, the engine with hooks and the undo stack (`engine`), compaction (`compact`), permissions (`permission`), session files (`sessions`), slash commands (`commands`), and truncus (`truncus`). |
-| [`remote/`](remote/README.md) | `stynx-remote` | The SSH hosts, the status of each machine, and the install of stynx over SSH. |
+| [`remote/`](remote/README.md) | `stynx-remote` | The SSH hosts, the status of each machine, the install of stynx over SSH, and the `stynx serve` daemon for agents on other machines. |
 | [`cli/`](cli/README.md) | `stynx-code` | The `stynx` binary: flags, the main loop, skills, and the ratatui terminal UI (`tui`). |
 | [`desktop/`](desktop/README.md) | `stynx-desktop` | The GPUI desktop app: Chat mode and Code mode, files, terminals, git, language servers, and MCP. |
 
-The dependency order is `core` → `providers`, `tools` → `agent` → `cli`, `desktop`. The `remote` crate uses `core` only, and `cli` and `desktop` use `remote`.
+The dependency order is `core` → `providers`, `tools` → `agent` → `cli`, `desktop`. The `remote` crate uses `core` and `agent`, and `cli` and `desktop` use `remote`.
 
 ## License
 

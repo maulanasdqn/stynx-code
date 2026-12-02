@@ -49,11 +49,25 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | `platform` | The operating system and the CPU architecture of a machine, from `uname -sm`. |
 | `target` | The Rust target triple of a build, such as `aarch64-unknown-linux-musl`. |
 | `chip` | A small rounded button that the desktop app shows for one choice, such as a model. |
+| `daemon` | The `stynx serve` process. It keeps the agents of a machine when no app is connected. |
+| `agent host` | The child process of the daemon that runs one agent in its workspace folder. |
+| `frame` | One JSON line of the daemon protocol. |
+| `link` | The connection of the app to the daemon of one machine. |
+| `agent request` | A permission prompt or a question that an agent sends, with the id of the agent and the id of the request. |
+| `draft` | A conversation on another machine that has no agent yet. The first message starts the agent. |
+| `workspace list` | The folders that the daemon of a machine keeps in `~/.stynx/workspaces.json`. |
+| `stash` | The local conversation that the app keeps while it shows an agent of another machine. |
+| `backlog` | The local events that arrive while the app shows an agent of another machine. The app applies them when you go back. |
 
 ## Technical verbs
 
 | Word | Meaning |
 |---|---|
+| `answer` | Send the choice of the user for a permission request or a question of an agent. |
+| `watch` | Get the history of an agent, then get each new event of that agent. |
+| `forward` | Send a frame from one channel to the next, with no change. |
+| `bind` | Attach a listener to a socket path. |
+| `record` | Add an event to the history of an agent. |
 | `compact` | Replace old messages with a summary to make the conversation shorter. |
 | `delegate` | Give a task to an intern. |
 | `dispatch` | Send a message to the engine and start a turn. |
