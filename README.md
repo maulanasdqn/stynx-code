@@ -57,6 +57,9 @@ Click a machine to select it. The sidebar then shows the workspaces of that mach
 On another machine, **Add workspace** adds a folder of that machine. The **Agents** section lists the agents in the selected folder and shows if each agent works, waits for you, or is idle.
 Click **New agent** and send a message to start an agent on that machine. You can send messages, answer permission prompts, and stop the turn. The row of each machine shows how many agents work or wait for you.
 
+To open a terminal on the selected machine, click the terminal button in the toolbar or press `` ⌘` ``. The terminal opens under the chat and starts in the selected folder. On **This computer**, it is a local shell in the workspace.
+In Code mode, `` ⌘` `` also opens the terminals of the selected machine. Code mode and Chat mode show the same terminals.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-chat-dark.png">
   <img alt="Stynx desktop app in Chat mode" src="assets/screenshots/desktop-chat-light.png">
@@ -510,7 +513,11 @@ The desktop app connects with `ssh <host> stynx serve --stdio`. This command sta
 The daemon keeps the workspace list of its machine in `~/.stynx/workspaces.json`. The first list comes from the recent workspaces of the desktop app on that machine.
 
 Each agent is a separate process in its own folder. It uses the providers and the API keys of that machine. Log in on the machine, or set the keys there, before you start an agent.
-If the stynx version of a daemon is old, the app stops the daemon and starts the new one. This stops the agents of that daemon.
+If the stynx version of a daemon is old, the app stops the daemon and starts the new one. This stops the agents and the terminals of that daemon.
+
+The daemon also keeps the terminals of its machine. A terminal continues to run when you close the app. When you open the terminal again, it shows the last 1 MiB of its output, then the new output.
+
+On Linux, the proxy starts the daemon in a systemd user scope when it can. So the daemon continues to run after the SSH session stops, also on systems that stop user processes at logout, such as SteamOS. These systems also need lingering for your user. To turn it on, run `loginctl enable-linger` on the machine.
 
 ## Terminal sessions
 

@@ -13,15 +13,17 @@ The UI applies them to GPUI entities on the main thread.
 | Folder | Contents |
 |---|---|
 | `src/domain/` | Plain data types: UI events, session, git, LSP, and MCP models. |
-| `src/application/` | Services with no UI: the engine session and its event loop, the permission and question bridges, the workspace files, git, language servers, terminals, the MCP registry and config, and interns. |
+| `src/application/` | Services with no UI: the engine session and its event loop, the permission and question bridges, the workspace files, git, language servers, the MCP registry and config, and interns. The PTY code is in `stynx-remote`, so the daemon of a machine uses the same code. |
 | `src/state/` | GPUI models: `AppState` (workspace, session, settings), `ChatState` (transcript, queue, attachments, references, file changes), and `IdeState` (file tree, documents, git status, diagnostics). Also pure functions for tool titles, diffs, Q&A forms, mentions, and fuzzy search. |
-| `src/ui/` | The views: toolbar, sidebar, chat, the panel of changed files, the AI providers window in `ui/providers/`, and `ui/ide/` for Code mode. |
+| `src/ui/` | The views: toolbar, sidebar, chat, the panel of changed files, the AI providers window in `ui/providers/`, the terminal of the selected machine in `ui/machine_terminal.rs` and `ui/remote_terminal/`, and `ui/ide/` for Code mode. |
 | `src/runtime.rs`, `src/prefs.rs` | The tokio runtime, and the app preferences in `~/.stynx/desktop.json`. |
 
 ## Chat mode
 
 Chat mode shows the agent conversation. It has workspaces, saved sessions, model and permission controls, reference documents, and interns.
 A diff panel shows each file that the agent changes. You can select diff lines and quote them in the composer.
+
+A terminal panel under the chat opens shells on the selected machine, in the selected folder. `` ⌘` `` shows or hides it. Code mode shows the same terminals in its bottom panel.
 
 ## Machines
 
