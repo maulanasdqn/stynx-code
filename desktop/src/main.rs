@@ -108,8 +108,8 @@ fn register_key_bindings(cx: &mut App) {
 fn install_menus(cx: &mut App) {
     cx.set_menus(vec![
         Menu {
-            name: "Stynx".into(),
-            items: vec![MenuItem::action("Quit Stynx", Quit)],
+            name: "Stynx Code".into(),
+            items: vec![MenuItem::action("Quit Stynx Code", Quit)],
             disabled: false,
         },
         build_file_menu(),

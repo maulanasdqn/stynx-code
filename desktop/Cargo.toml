@@ -32,6 +32,7 @@ resources = ["THIRD_PARTY_NOTICES.md"]
 
 [package.metadata.packager.macos]
 minimum-system-version = "11.0"
+info-plist-path = "assets/macos/Info.plist"
 signing-identity = "-"
 
 [dependencies]
