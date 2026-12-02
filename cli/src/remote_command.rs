@@ -1,4 +1,4 @@
-use stynx_remote::{MachineStatus, Platform, RemoteError, STYNX_VERSION, SshHost};
+use stynx_remote::{AgentSummary, MachineStatus, MachineTarget, Platform, RemoteError, STYNX_VERSION, SshHost};
 
 use crate::infrastructure::cli::RemoteAction;
 
@@ -7,6 +7,7 @@ const LOCAL_NAME: &str = "This computer";
 pub async fn run_remote_command(action: &RemoteAction) -> bool {
     match action {
         RemoteAction::List => list_machines().await,
+        RemoteAction::Agents => list_agents().await,
         RemoteAction::Install { hosts } => install_on_hosts(hosts).await,
     }
 }
@@ -69,4 +70,31 @@ async fn install_on_hosts(hosts: &[String]) -> bool {
         }
     }
     is_done
+}
+
+async fn list_agents() -> bool {
+    let hosts = stynx_remote::list_ssh_hosts();
+    let tasks: Vec<_> = hosts.iter().map(|host| tokio::spawn(fetch_agents(host.alias.clone()))).collect();
+    for (host, task) in hosts.iter().zip(tasks) {
+        match task.await {
+            Ok(Ok(agents)) if agents.is_empty() => println!("{}: no agents", host.alias),
+            Ok(Ok(agents)) => {
+                println!("{}: {} agents", host.alias, agents.len());
+                agents.iter().for_each(|agent| println!("  {}", format_agent(agent)));
+            }
+            Ok(Err(err)) => println!("{}: unreachable. {err}", host.alias),
+            Err(err) => println!("{}: the check stopped. {err}", host.alias),
+        }
+    }
+    true
+}
+
+async fn fetch_agents(alias: String) -> Result<Vec<AgentSummary>, RemoteError> {
+    let (link, _events) = stynx_remote::connect_machine(&MachineTarget::Ssh { host: alias }).await?;
+    link.list_agents().await
+}
+
+fn format_agent(agent: &AgentSummary) -> String {
+    let branch = agent.branch.as_deref().map(|branch| format!(" ({branch})")).unwrap_or_default();
+    format!("{}  {:?}  {}{branch}  {}", agent.id, agent.state, agent.workspace, agent.title)
 }

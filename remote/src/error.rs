@@ -16,6 +16,16 @@ pub enum RemoteError {
     Io { path: String, source: std::io::Error },
     #[error("the new stynx on {host} did not print its version. Output: {output}")]
     BrokenInstall { host: String, output: String },
+    #[error("could not start the stynx daemon at {path}. Read ~/.stynx/serve.log on that machine")]
+    DaemonUnavailable { path: String },
+    #[error("the connection to {host} closed ({reason}). Make sure that stynx is installed there, then try again")]
+    Disconnected { host: String, reason: String },
+    #[error("{host}: {message}")]
+    Daemon { host: String, message: String },
+    #[error("{host} runs stynx {version}, and this app needs {expected}. Update stynx on {host}, then try again")]
+    OutdatedStynx { host: String, version: String, expected: &'static str },
+    #[error("{host} sent a reply that this app does not know. Update stynx on both machines")]
+    UnexpectedReply { host: String },
 }
 
 impl RemoteError {

@@ -3,6 +3,7 @@ mod infrastructure;
 mod logging;
 mod provider_choice;
 mod remote_command;
+mod serve_command;
 mod session_start;
 mod tui;
 
@@ -26,19 +27,34 @@ use logging::{build_session_id, start_tracing};
 use provider_choice::{MainProvider, load_main_provider};
 use session_start::{load_startup_conversation, open_session_repo, show_session_start};
 
-#[tokio::main]
-async fn main() {
+async fn run_machine_command(command: Option<&Command>) -> Option<bool> {
+    match command? {
+        Command::Serve { stdio, agent, workspace, provider } => {
+            let options = serve_command::ServeOptions {
+                is_stdio: *stdio,
+                is_agent: *agent,
+                workspace: workspace.clone(),
+                provider: provider.clone(),
+            };
+            Some(serve_command::run_serve_command(options).await)
+        }
+        Command::Remote { action } => Some(remote_command::run_remote_command(action).await),
+    }
+}
 
+async fn start_cli() -> Cli {
     let _ = dotenvy::dotenv();
-
     let cli = Cli::parse();
-
     start_tracing(&cli);
-
-    if let Some(Command::Remote { action }) = &cli.command {
-        let is_done = remote_command::run_remote_command(action).await;
+    if let Some(is_done) = run_machine_command(cli.command.as_ref()).await {
         std::process::exit(if is_done { 0 } else { 1 });
     }
+    cli
+}
+
+#[tokio::main]
+async fn main() {
+    let cli = start_cli().await;
 
     let session_id: String = build_session_id();
     let _entered = tracing::info_span!("stynx", session_id = %session_id).entered();

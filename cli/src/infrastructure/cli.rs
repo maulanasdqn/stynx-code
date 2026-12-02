@@ -52,12 +52,25 @@ pub enum Command {
         #[command(subcommand)]
         action: RemoteAction,
     },
+    #[command(about = "Run the daemon that keeps the agents of this machine")]
+    Serve {
+        #[arg(long, help = "Connect stdin and stdout to the daemon. Start the daemon if it does not run")]
+        stdio: bool,
+        #[arg(long, hide = true)]
+        agent: bool,
+        #[arg(long, hide = true)]
+        workspace: Option<String>,
+        #[arg(long = "provider", id = "agent_provider", hide = true)]
+        provider: Option<String>,
+    },
 }
 
 #[derive(Subcommand, Debug)]
 pub enum RemoteAction {
     #[command(about = "List the hosts in ~/.ssh/config and the stynx version on each")]
     List,
+    #[command(about = "List the agents on each host")]
+    Agents,
     #[command(about = "Install or update stynx in ~/.stynx/bin on each host")]
     Install {
         #[arg(required = true, help = "Host names from ~/.ssh/config")]

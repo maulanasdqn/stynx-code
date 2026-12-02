@@ -1,6 +1,7 @@
 pub mod agent_tool;
 pub mod build;
 pub mod git;
+pub mod host;
 pub mod intern_registry;
 pub mod intern_tools;
 pub mod interns;

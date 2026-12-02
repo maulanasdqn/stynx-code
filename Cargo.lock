@@ -7706,6 +7706,9 @@ version = "0.34.0"
 dependencies = [
  "glob",
  "reqwest",
+ "serde",
+ "serde_json",
+ "stynx-agent",
  "stynx-core",
  "thiserror 2.0.18",
  "tokio",

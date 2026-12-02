@@ -45,10 +45,10 @@ pub async fn upload_file(upload: Upload<'_>) -> Result<String, RemoteError> {
     read_stdout(upload.host, output)
 }
 
-fn build_ssh_command(host: &str, script: &str) -> Command {
+pub(crate) fn build_ssh_command(host: &str, script: &str) -> Command {
     let mut command = Command::new("ssh");
     command
-        .args(["-T", "-o", "BatchMode=yes", "-o"])
+        .args(["-T", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=15", "-o"])
         .arg(format!("ConnectTimeout={CONNECT_TIMEOUT_SECONDS}"))
         .arg("--")
         .arg(host)
