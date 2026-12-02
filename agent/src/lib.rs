@@ -18,11 +18,13 @@ pub mod truncus;
 
 pub use build::{AppHandles, AppOptions, build_app, should_apply_model};
 pub use git::{load_git_branch, load_git_status, is_git_repo};
-pub use keys::{apply_persisted_keys, save_provider_key};
+pub use keys::{apply_persisted_keys, remove_provider_key, load_key_file, save_provider_key};
 pub use prompt_sections::Environment;
 pub use provider::{
-    InternSummary, ResolvedProvider, list_interns, list_interns_current, list_main_providers,
-    resolve_provider,
+    EndpointError, InternSummary, KeySource, ProviderEndpoint, ProviderStatus, ResolvedProvider,
+    SettingsFileError, find_model_presets, list_interns, list_interns_current, list_main_providers,
+    list_main_providers_for, list_provider_statuses, resolve_provider, save_main_provider,
+    save_provider_settings,
 };
 pub use system_prompt::{build_environment, build_system_prompt};
 pub use workspace_bridge::{MessageWorkspaceTool, SharedWorkspaceBridge, WorkspaceBridge};

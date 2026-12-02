@@ -47,7 +47,7 @@ pub(super) fn resolve_legacy_mimo() -> Option<ResolvedIntern> {
         .unwrap_or_else(|| "mimo-v2.5-pro".to_string());
     Some(ResolvedIntern {
         name: "mimo".to_string(),
-        provider_label: "custom".to_string(),
+        provider_label: "mimo".to_string(),
         description: build_tool_description("mimo", &model),
         base_url,
         api_key,

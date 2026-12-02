@@ -50,7 +50,8 @@ pub fn build_intern_tools(
         }
 
         let intern_provider: Arc<dyn stynx_core::Provider> = Arc::new(
-            OpenAiProvider::new(&r.provider_label, r.base_url.clone(), r.api_key.clone(), &r.model),
+            OpenAiProvider::new(&r.provider_label, r.base_url.clone(), r.api_key.clone(), &r.model)
+                .with_dialect(stynx_providers::catalog::find_dialect(&r.provider_label)),
         );
 
         eprintln!(

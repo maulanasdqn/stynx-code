@@ -1,13 +1,14 @@
 use std::sync::Arc;
 use std::sync::atomic::AtomicU8;
 
-use stynx_providers::auth::Credential;
-use stynx_core::config::{InternConfig, Settings};
-use stynx_providers::{AnthropicProvider, OpenAiProvider};
+use stynx_core::config::Settings;
+use stynx_providers::AnthropicProvider;
 
 use crate::infrastructure::cli::Cli;
 use crate::infrastructure::event_renderer::render_error_box;
-use crate::infrastructure::main_provider_picker::{MainProviderChoice, MainProviderKind};
+use crate::infrastructure::main_provider_picker::{ask_choice, resolve_choice};
+
+const MISSING_PROVIDER_MESSAGE: &str = "No provider is connected. Log in with `claude`, set ANTHROPIC_API_KEY, or set the API key of another provider, such as OPENAI_API_KEY, GEMINI_API_KEY, DEEPSEEK_API_KEY, or OPENROUTER_API_KEY.";
 
 pub(crate) struct MainProvider {
     pub(crate) provider: Arc<dyn stynx_core::Provider>,
@@ -17,79 +18,39 @@ pub(crate) struct MainProvider {
 
 pub(crate) fn load_main_provider(cli: &Cli, config: &Settings, mode_flag: &Arc<AtomicU8>) -> MainProvider {
     let credential = stynx_providers::auth::resolve_credential().ok();
-    let picked = resolve_main_provider(cli, config, credential.is_some());
-    let main_provider = build_main_provider(picked, &credential, mode_flag);
+    let label = resolve_main_label(cli, config, credential.is_some());
+    let resolved = match stynx_agent::resolve_provider(config, credential, mode_flag.clone(), Some(&label)) {
+        Ok(resolved) => resolved,
+        Err(message) => {
+            render_error_box(&message);
+            std::process::exit(1);
+        }
+    };
+    let main_provider = MainProvider { provider: resolved.provider, anthropic: resolved.anthropic, label: resolved.label };
     main_provider.apply_model_settings(cli, config);
     main_provider.apply_effort(cli, config);
     main_provider
 }
 
-pub(crate) fn resolve_main_provider(cli: &Cli, config: &Settings, has_credential: bool) -> MainProviderChoice {
-    let mut candidates = crate::infrastructure::main_provider_picker::list_candidates(config, has_credential);
-    if candidates.is_empty() {
-        render_error_box(
-            "No credentials found. Configure Claude (ANTHROPIC_API_KEY / OAuth login) or an intern provider (e.g. MIMO_API_KEY, DEEPSEEK_API_KEY, QWEN_API_KEY, OPENROUTER_API_KEY).",
-        );
+fn resolve_main_label(cli: &Cli, config: &Settings, has_credential: bool) -> String {
+    let labels = stynx_agent::list_main_providers_for(config, has_credential);
+    if labels.is_empty() {
+        render_error_box(MISSING_PROVIDER_MESSAGE);
         std::process::exit(1);
     }
-    let resolved_index = crate::infrastructure::main_provider_picker::resolve_choice(
-        cli.provider.as_deref(),
-        config,
-        &candidates,
-    );
-    let picked_index = match resolved_index {
-        Some(i) => i,
-        None => read_provider_choice(&candidates),
+    let index = match resolve_choice(cli.provider.as_deref(), config, &labels) {
+        Some(index) => index,
+        None => read_provider_choice(&labels),
     };
-    candidates.swap_remove(picked_index)
+    labels[index].clone()
 }
 
-fn read_provider_choice(candidates: &[MainProviderChoice]) -> usize {
-    let index = crate::infrastructure::main_provider_picker::ask_choice(candidates).unwrap_or(0);
-    let label = &candidates[index].label;
-    if let Err(e) = crate::infrastructure::main_provider_picker::save_choice(label) {
-        tracing::warn!("could not persist main_provider choice: {e}");
+fn read_provider_choice(labels: &[String]) -> usize {
+    let index = ask_choice(labels).unwrap_or(0);
+    if let Err(err) = stynx_agent::save_main_provider(&labels[index]) {
+        tracing::warn!("Could not save the main provider choice: {err}");
     }
     index
-}
-
-pub(crate) fn build_main_provider(
-    picked: MainProviderChoice,
-    credential: &Option<Credential>,
-    mode_flag: &Arc<AtomicU8>,
-) -> MainProvider {
-    let mut anthropic_handle: Option<Arc<AnthropicProvider>> = None;
-    let provider: Arc<dyn stynx_core::Provider> = match &picked.kind {
-        MainProviderKind::Claude => {
-            let cred = credential.clone().expect("claude picked but credential missing");
-            let a = Arc::new(AnthropicProvider::new(cred, mode_flag.clone()));
-            anthropic_handle = Some(a.clone());
-            a
-        }
-        MainProviderKind::Intern(cfg) => build_intern_provider(cfg, &picked.label),
-    };
-    MainProvider { provider, anthropic: anthropic_handle, label: picked.label }
-}
-
-fn build_intern_provider(intern_config: &InternConfig, label: &str) -> Arc<dyn stynx_core::Provider> {
-    let (default_base, default_key_env, provider_label) = match intern_config.provider.trim().to_lowercase().as_str() {
-        "deepseek" => ("https://api.deepseek.com/v1", "DEEPSEEK_API_KEY", "deepseek"),
-        "openrouter" => ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY", "openrouter"),
-        "openai" => ("https://api.openai.com/v1", "OPENAI_API_KEY", "openai"),
-        "qwen" => ("https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "QWEN_API_KEY", "qwen"),
-        "mimo" | "custom" => ("https://api.xiaomimimo.com/v1", "MIMO_API_KEY", "custom"),
-        _ => ("", "", "custom"),
-    };
-    let base_url = intern_config.base_url.clone().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| default_base.into());
-    let key_env = intern_config.api_key_env.clone().filter(|s| !s.trim().is_empty()).unwrap_or_else(|| default_key_env.into());
-    let api_key = match std::env::var(&key_env).ok().filter(|s| !s.trim().is_empty()) {
-        Some(k) => k,
-        None => {
-            render_error_box(&format!("Main provider '{}' selected but {} is not set in env.", label, key_env));
-            std::process::exit(1);
-        }
-    };
-    Arc::new(OpenAiProvider::new(provider_label, base_url, api_key, &intern_config.model))
 }
 
 impl MainProvider {

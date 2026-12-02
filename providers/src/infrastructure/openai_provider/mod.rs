@@ -7,10 +7,13 @@ use futures::stream::BoxStream;
 use reqwest::{Client, Response};
 use serde_json::{Value, json};
 
+use crate::catalog::{AuthHeader, Dialect, TokenLimitField};
 use crate::infrastructure::http_retry::send_with_retry;
 
 mod message_translation;
 mod stream_chunk;
+#[cfg(test)]
+mod tests;
 mod tool_schema;
 
 use message_translation::translate_messages;
@@ -23,7 +26,7 @@ pub struct OpenAiProvider {
     api_key: String,
     model: Mutex<String>,
     label: String,
-    max_tokens: u32,
+    dialect: Dialect,
 }
 
 impl OpenAiProvider {
@@ -46,8 +49,13 @@ impl OpenAiProvider {
             api_key: api_key.into(),
             model: Mutex::new(model.into()),
             label: label.into(),
-            max_tokens: 4096,
+            dialect: Dialect::STANDARD,
         }
+    }
+
+    pub fn with_dialect(mut self, dialect: Dialect) -> Self {
+        self.dialect = dialect;
+        self
     }
 
     pub fn new_deepseek(api_key: impl Into<String>, model: impl Into<String>) -> Self {
@@ -87,29 +95,11 @@ impl Provider for OpenAiProvider {
         tools: &[Value],
     ) -> AppResult<BoxStream<'static, StreamEvent>> {
         let model = self.model_name();
-        let messages = translate_messages(conversation);
-        let translated_tools = translate_tools(tools);
-
-        let mut body = json!({
-            "model": model,
-            "messages": messages,
-            "stream": true,
-            "stream_options": { "include_usage": true },
-            "max_tokens": self.max_tokens,
-        });
-        if !translated_tools.is_empty() {
-            body["tools"] = Value::Array(translated_tools);
-        }
-
+        let body = self.build_body(conversation, tools);
         let url = format!("{}/chat/completions", self.base_url);
         tracing::debug!(provider = %self.label, model = %model, url = %url, "sending OpenAI-compat request");
 
-        let request = self
-            .client
-            .post(&url)
-            .header("Authorization", format!("Bearer {}", self.api_key))
-            .header("content-type", "application/json")
-            .json(&body);
+        let request = self.apply_auth_header(self.client.post(&url)).header("content-type", "application/json").json(&body);
         let response = send_with_retry(request, &self.label).await?;
 
         let status = response.status();
@@ -122,6 +112,35 @@ impl Provider for OpenAiProvider {
 }
 
 impl OpenAiProvider {
+    fn build_body(&self, conversation: &Conversation, tools: &[Value]) -> Value {
+        let model = self.model_name();
+        let messages = translate_messages(conversation);
+        let tools = translate_tools(tools);
+        let limit_field = match self.dialect.token_limit_field {
+            TokenLimitField::MaxTokens => "max_tokens",
+            TokenLimitField::MaxCompletionTokens => "max_completion_tokens",
+        };
+        let mut body = json!({ "model": model, "messages": messages, "stream": true });
+        body[limit_field] = self.dialect.max_output_tokens.into();
+        if self.dialect.has_usage_option {
+            body["stream_options"] = json!({ "include_usage": true });
+        }
+        if !tools.is_empty() {
+            body["tools"] = Value::Array(tools);
+        }
+        body
+    }
+
+    fn apply_auth_header(&self, request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        if self.api_key.is_empty() {
+            return request;
+        }
+        match self.dialect.auth_header {
+            AuthHeader::Bearer => request.bearer_auth(&self.api_key),
+            AuthHeader::ApiKey => request.header("api-key", &self.api_key),
+        }
+    }
+
     async fn read_api_error(&self, response: Response) -> AppError {
         let status = response.status();
         let retry_after = response.headers()

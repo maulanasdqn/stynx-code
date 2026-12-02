@@ -1,6 +1,8 @@
 use stynx_core::config::{InternConfig, Settings};
 
-use super::get_provider_defaults;
+use stynx_providers::catalog::{KeyPolicy, find_provider_spec};
+
+use super::endpoint::read_env;
 
 pub struct InternSummary {
     pub name: String,
@@ -47,15 +49,16 @@ fn build_intern_summary(cfg: &InternConfig, description: String) -> InternSummar
         model: cfg.model.clone(),
         description,
         key_env: resolve_key_env(cfg),
-        available: find_api_key(cfg).is_some(),
+        available: is_intern_available(cfg),
     }
 }
 
-fn resolve_key_env(cfg: &InternConfig) -> String {
-    let (_, default_key_env, _) = get_provider_defaults(&cfg.provider);
-    cfg.api_key_env
+fn resolve_key_env(intern: &InternConfig) -> String {
+    let default_key_env = find_provider_spec(&intern.provider).map_or("", |spec| spec.key_env);
+    intern
+        .api_key_env
         .clone()
-        .filter(|s| !s.trim().is_empty())
+        .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| default_key_env.into())
 }
 
@@ -66,19 +69,14 @@ fn get_default_description(provider: &str) -> String {
         "mimo" => "Mechanical / grunt work",
         "openrouter" => "Routed models via OpenRouter",
         "openai" => "OpenAI GPT models",
-        _ => "OpenAI-compatible intern",
+        other => find_provider_spec(other).map_or("OpenAI-compatible intern", |spec| spec.summary),
     }
     .to_string()
 }
 
-fn find_api_key(cfg: &InternConfig) -> Option<String> {
-    let (_, default_key_env, _) = get_provider_defaults(&cfg.provider);
-    let key_env = cfg
-        .api_key_env
-        .clone()
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| default_key_env.into());
-    std::env::var(&key_env).ok().filter(|s| !s.trim().is_empty())
+fn is_intern_available(intern: &InternConfig) -> bool {
+    let needs_key = find_provider_spec(&intern.provider).is_none_or(|spec| spec.key_policy == KeyPolicy::Required);
+    !needs_key || read_env(&resolve_key_env(intern)).is_some()
 }
 
 fn list_legacy_interns() -> Vec<InternConfig> {

@@ -52,6 +52,9 @@ fn merge(global: Settings, project: Settings) -> Settings {
         }
     }
 
+    let mut providers = global.providers;
+    providers.extend(project.providers);
+
     Settings {
         permissions: crate::config::domain::config::PermissionSettings { allow, deny },
         model: project.model.or(global.model),
@@ -62,6 +65,7 @@ fn merge(global: Settings, project: Settings) -> Settings {
         commit_attribution: project.commit_attribution || global.commit_attribution,
         interns,
         main_provider: project.main_provider.or(global.main_provider),
+        providers,
     }
 }
 
@@ -131,6 +135,19 @@ mod tests {
         let project = Settings::default();
         let merged = merge(global, project);
         assert_eq!(merged.effort, Some("low".into()));
+    }
+
+    #[test]
+    fn test_merge_project_provider_replaces_global_entry() {
+        let global: Settings = serde_json::from_str(
+            r#"{"providers": {"ollama": {"enabled": true}, "openai": {"model": "gpt-5"}}}"#,
+        )
+        .expect("the global settings parse");
+        let project: Settings =
+            serde_json::from_str(r#"{"providers": {"openai": {"model": "gpt-4.1"}}}"#).expect("the project settings parse");
+        let merged = merge(global, project);
+        assert!(merged.providers["ollama"].is_enabled);
+        assert_eq!(merged.providers["openai"].model.as_deref(), Some("gpt-4.1"));
     }
 
     #[test]
