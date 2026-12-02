@@ -30,17 +30,14 @@ impl IdeWorkspace {
         }
     }
 
-    pub(super) fn toggle_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn toggle_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let visible = self.ide.read(cx).terminal_visible();
         if visible {
             self.ide.update(cx, |ide, cx| ide.set_terminal_visible(false, cx));
             return;
         }
-        if !self.terminal.read(cx).has_terminals() {
-            self.terminal.update(cx, |terminal, cx| terminal.open_new(window, cx));
-        }
         self.ide.update(cx, |ide, cx| ide.set_terminal_visible(true, cx));
-        self.terminal.update(cx, |terminal, cx| terminal.focus_active(window, cx));
+        self.terminal.update(cx, |terminal, cx| terminal.show(window, cx));
     }
 
     pub(super) fn close_active_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {

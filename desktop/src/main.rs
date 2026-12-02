@@ -81,6 +81,8 @@ fn register_key_bindings(cx: &mut App) {
         KeyBinding::new("ctrl-shift-f", FindInFiles, Some("Ide")),
         KeyBinding::new("cmd-`", ToggleTerminal, Some("Ide")),
         KeyBinding::new("ctrl-`", ToggleTerminal, Some("Ide")),
+        KeyBinding::new("cmd-`", ToggleTerminal, Some("Stynx")),
+        KeyBinding::new("ctrl-`", ToggleTerminal, Some("Stynx")),
         KeyBinding::new("cmd-l", AskAgent, Some("Ide")),
         KeyBinding::new("ctrl-l", AskAgent, Some("Ide")),
         KeyBinding::new("cmd-w", CloseTab, Some("Ide")),

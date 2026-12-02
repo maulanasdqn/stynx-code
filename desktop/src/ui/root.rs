@@ -1,10 +1,12 @@
+#[cfg(feature = "dev-screenshot")]
+mod dev_steps;
 mod layout;
 
 use futures::channel::mpsc;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::{
-    AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
+    App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
     Render, Styled as _, Subscription, Window, div,
 };
 
@@ -14,11 +16,11 @@ use crate::state::remote::RemoteState;
 use crate::ui::actions::*;
 use crate::ui::chat::ChatView;
 use crate::ui::files_panel::FilesPanel;
-use crate::ui::ide::IdeWorkspace;
+use crate::ui::ide::{IdeParts, IdeWorkspace};
+use crate::ui::machine_terminal::MachineTerminal;
 use crate::ui::sidebar::{SidebarParts, SidebarView};
+use crate::ui::toolbar::ToolbarParts;
 use crate::ui::{theme, toolbar};
-#[cfg(feature = "dev-screenshot")]
-use crate::ui::providers::OpenRequest;
 
 pub struct StynxWindow {
     app: Entity<AppState>,
@@ -26,6 +28,7 @@ pub struct StynxWindow {
     sidebar: Entity<SidebarView>,
     chat_view: Entity<ChatView>,
     remote: Entity<RemoteState>,
+    terminal: Entity<MachineTerminal>,
     files: Entity<FilesPanel>,
     ide: Option<Entity<IdeWorkspace>>,
     _subscriptions: Vec<Subscription>,
@@ -40,6 +43,25 @@ fn apply_launch(app: &Entity<AppState>, launch: crate::LaunchOptions, cx: &mut C
     });
 }
 
+fn build_subscriptions(
+    entities: (&Entity<AppState>, &Entity<RemoteState>, &Entity<MachineTerminal>),
+    window: &mut Window,
+    cx: &mut Context<StynxWindow>,
+) -> Vec<Subscription> {
+    let (app, remote, terminal) = entities;
+    vec![
+        cx.observe_in(app, window, |this, app, window, cx| {
+            if app.read(cx).view_mode() == ViewMode::Code {
+                this.ensure_ide(window, cx);
+            }
+            cx.notify();
+        }),
+        cx.observe_window_appearance(window, |_, window, cx| theme::apply(window, cx)),
+        cx.observe(remote, |_, _, cx| cx.notify()),
+        cx.observe(terminal, |_, _, cx| cx.notify()),
+    ]
+}
+
 impl StynxWindow {
     pub fn new(launch: crate::LaunchOptions, window: &mut Window, cx: &mut Context<Self>) -> Self {
         theme::apply(window, cx);
@@ -51,17 +73,8 @@ impl StynxWindow {
         let sidebar = cx.new(|cx| SidebarView::new(parts, window, cx));
         let chat_view = cx.new(|cx| ChatView::new(app.clone(), chat.clone(), window, cx));
         let files = cx.new(|cx| FilesPanel::new(app.clone(), chat.clone(), cx));
-
-        let subscriptions = vec![
-            cx.observe_in(&app, window, |this, app, window, cx| {
-                if app.read(cx).view_mode() == ViewMode::Code {
-                    this.ensure_ide(window, cx);
-                }
-                cx.notify();
-            }),
-            cx.observe_window_appearance(window, |_, window, cx| theme::apply(window, cx)),
-            cx.observe(&remote, |_, _, cx| cx.notify()),
-        ];
+        let terminal = cx.new(|cx| MachineTerminal::new(&app, remote.clone(), window, cx));
+        let subscriptions = build_subscriptions((&app, &remote, &terminal), window, cx);
 
         apply_launch(&app, launch, cx);
 
@@ -71,6 +84,7 @@ impl StynxWindow {
             sidebar,
             chat_view,
             remote,
+            terminal,
             files,
             ide: None,
             _subscriptions: subscriptions,
@@ -83,41 +97,17 @@ impl StynxWindow {
         this
     }
 
-    #[cfg(feature = "dev-screenshot")]
-    pub fn run_dev_step(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(mode) = crate::ui::dev_screenshot::parse_view_mode(step) {
-            self.app.update(cx, |app, cx| app.set_view_mode(mode, cx));
-            return;
-        }
-        if let Some(choice) = crate::ui::dev_screenshot::parse_choice(step) {
-            self.chat.update(cx, |chat, cx| chat.respond_permission(choice, cx));
-            return;
-        }
-        if step == "light" || step == "dark" {
-            theme::set_appearance(step == "dark", window, cx);
-            return;
-        }
-        if let Some(selected) = step.strip_prefix("providers") {
-            let selected = selected.strip_prefix(':').map(str::to_string);
-            crate::ui::providers::open(OpenRequest { app: self.app.clone(), selected }, window, cx);
-            return;
-        }
-        if let Some(machine) = step.strip_prefix("machine:") {
-            let choice = crate::ui::dev_screenshot::parse_machine(machine);
-            self.remote.update(cx, |remote, cx| remote.select_machine(choice, cx));
-            return;
-        }
-        if step == "sidebar" {
-            self.app.update(cx, |app, cx| app.set_show_sidebar(true, cx));
-            return;
-        }
-        if let Some(text) = step.strip_prefix("send:") {
-            let text = text.to_string();
-            self.chat.update(cx, |chat, cx| chat.send(text, Vec::new(), None, cx));
-            return;
-        }
-        if let Some(ide) = &self.ide {
-            ide.update(cx, |ide, cx| ide.run_dev_step(step, window, cx));
+    fn build_toolbar_parts(&self, cx: &App) -> ToolbarParts<'_> {
+        let terminal = self.terminal.read(cx);
+        let is_open = terminal.can_open(cx).then(|| terminal.is_chat_visible());
+        ToolbarParts { app: &self.app, chat: &self.chat, terminal: is_open }
+    }
+
+    fn toggle_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ide = self.ide.clone().filter(|_| self.app.read(cx).view_mode() == ViewMode::Code);
+        match ide {
+            Some(ide) => ide.update(cx, |ide, cx| ide.toggle_terminal(window, cx)),
+            None => self.terminal.update(cx, |terminal, cx| terminal.toggle_chat(window, cx)),
         }
     }
 
@@ -125,9 +115,13 @@ impl StynxWindow {
         if self.ide.is_some() {
             return;
         }
-        let ide = cx.new(|cx| {
-            IdeWorkspace::new(self.app.clone(), self.chat.clone(), self.chat_view.clone(), window, cx)
-        });
+        let parts = IdeParts {
+            app: self.app.clone(),
+            chat: self.chat.clone(),
+            chat_view: self.chat_view.clone(),
+            terminal: self.terminal.clone(),
+        };
+        let ide = cx.new(|cx| IdeWorkspace::new(parts, window, cx));
         self.ide = Some(ide);
     }
 
@@ -149,7 +143,7 @@ impl StynxWindow {
 }
 
 impl Render for StynxWindow {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *theme::get_palette(cx);
         let body = self.render_body(cx);
 
@@ -168,7 +162,8 @@ impl Render for StynxWindow {
             .on_action(cx.listener(|this, _: &OpenWorkspace, _, cx| {
                 this.app.update(cx, |app, cx| app.pick_workspace(cx));
             }))
-            .child(toolbar::render(&self.app, &self.chat, window, cx))
+            .on_action(cx.listener(|this, _: &ToggleTerminal, window, cx| this.toggle_terminal(window, cx)))
+            .child(toolbar::render(self.build_toolbar_parts(cx), cx))
             .child(self.render_content_row(body, cx))
     }
 }

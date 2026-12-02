@@ -6,25 +6,27 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{Disableable as _, Selectable as _, Sizable as _, TitleBar, h_flex};
 use gpui_kit::{
-    App, Entity, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px,
+    App, Entity, IntoElement, ParentElement as _, SharedString, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::domain::models::SessionSummary;
 use crate::state::app_state::{AppState, ViewMode};
 use crate::state::chat::ChatState;
+use crate::ui::actions::ToggleTerminal;
 use crate::ui::theme::{self, Palette};
 use crate::ui::providers::OpenRequest;
 use titles::TitleText;
 
 pub const TOOLBAR_HEIGHT: f32 = 52.;
 
-pub fn render(
-    app: &Entity<AppState>,
-    chat: &Entity<ChatState>,
-    _window: &mut Window,
-    cx: &mut App,
-) -> impl IntoElement {
+pub struct ToolbarParts<'a> {
+    pub app: &'a Entity<AppState>,
+    pub chat: &'a Entity<ChatState>,
+    pub terminal: Option<bool>,
+}
+
+pub fn render(parts: ToolbarParts, cx: &mut App) -> impl IntoElement {
+    let ToolbarParts { app, chat, terminal } = parts;
     let palette = *theme::get_palette(cx);
     let state = app.read(cx);
     let streaming = chat.read(cx).is_streaming();
@@ -55,6 +57,9 @@ pub fn render(
                     .gap_1()
                     .child(providers)
                     .when(!is_remote, |group| group.child(history).child(new_session))
+                    .when_some(terminal.filter(|_| mode == ViewMode::Chat), |group, is_open| {
+                        group.child(render_terminal_toggle(is_open))
+                    })
                     .when(mode == ViewMode::Chat, |group| group.child(files_toggle)),
             ),
     )
@@ -173,6 +178,16 @@ fn render_new_session_button(chat: &Entity<ChatState>, is_streaming: bool) -> im
         .tooltip("New session")
         .disabled(is_streaming)
         .on_click(move |_, _, cx| chat.update(cx, |chat, cx| chat.start_new_session(cx)))
+}
+
+fn render_terminal_toggle(is_open: bool) -> impl IntoElement {
+    Button::new("toggle-terminal")
+        .ghost()
+        .small()
+        .icon(IconName::Terminal)
+        .tooltip("Toggle terminal (⌘`)")
+        .selected(is_open)
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleTerminal), cx))
 }
 
 fn render_files_toggle(app: &Entity<AppState>, is_visible: bool) -> impl IntoElement {

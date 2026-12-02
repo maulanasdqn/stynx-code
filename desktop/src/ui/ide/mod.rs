@@ -17,7 +17,7 @@ mod rail;
 
 use gpui_kit::{AppContext as _, Context, Entity, FocusHandle, Focusable, Subscription, Window};
 
-use crate::state::app_state::{AppEvent, AppState};
+use crate::state::app_state::AppState;
 use crate::state::chat::ChatState;
 use crate::state::ide::{IdeEvent, IdeState};
 use crate::ui::chat::ChatView;
@@ -31,7 +31,8 @@ use lsp::LspBridge;
 use problems::ProblemsPanel;
 use quick_open::QuickOpenPalette;
 use search_panel::SearchPanel;
-use terminal::{TerminalPanel, TerminalPanelEvent};
+use crate::ui::machine_terminal::MachineTerminal;
+use terminal::TerminalPanelEvent;
 
 pub struct IdeWorkspace {
     ide: Entity<IdeState>,
@@ -42,7 +43,7 @@ pub struct IdeWorkspace {
     interns: Entity<InternsPanel>,
     extensions: Entity<ExtensionsPanel>,
     editor: Entity<EditorArea>,
-    terminal: Entity<TerminalPanel>,
+    terminal: Entity<MachineTerminal>,
     agent: Entity<AgentPanel>,
     quick_open: Entity<QuickOpenPalette>,
     _lsp: Entity<LspBridge>,
@@ -50,14 +51,16 @@ pub struct IdeWorkspace {
     _subscriptions: Vec<Subscription>,
 }
 
+pub struct IdeParts {
+    pub app: Entity<AppState>,
+    pub chat: Entity<ChatState>,
+    pub chat_view: Entity<ChatView>,
+    pub terminal: Entity<MachineTerminal>,
+}
+
 impl IdeWorkspace {
-    pub fn new(
-        app: Entity<AppState>,
-        chat: Entity<ChatState>,
-        chat_view: Entity<ChatView>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(parts: IdeParts, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let IdeParts { app, chat, chat_view, terminal } = parts;
         let ide = cx.new(|cx| IdeState::new(app.clone(), chat.clone(), window, cx));
         let root = ide.read(cx).root_path();
         let explorer = cx.new(|cx| Explorer::new(ide.clone(), cx));
@@ -65,14 +68,13 @@ impl IdeWorkspace {
         let git = cx.new(|cx| GitPanel::new(ide.clone(), window, cx));
         let problems = cx.new(|cx| ProblemsPanel::new(ide.clone(), cx));
         let interns = cx.new(|cx| InternsPanel::new(app.clone(), window, cx));
-        let extensions = cx.new(|cx| ExtensionsPanel::new(root.clone(), window, cx));
+        let extensions = cx.new(|cx| ExtensionsPanel::new(root, window, cx));
         let editor = cx.new(|cx| EditorArea::new(ide.clone(), window, cx));
-        let terminal = cx.new(|cx| TerminalPanel::new(root, window, cx));
         let agent = cx.new(|cx| AgentPanel::new(app.clone(), chat.clone(), ide.clone(), chat_view, window, cx));
         let quick_open = cx.new(|cx| QuickOpenPalette::new(ide.clone(), window, cx));
         let lsp = cx.new(|cx| LspBridge::new(ide.clone(), cx));
 
-        let mut subscriptions = Self::subscribe_state(&app, &ide, cx);
+        let mut subscriptions = Self::subscribe_state(&ide, cx);
         subscriptions.push(Self::subscribe_terminal(&terminal, window, cx));
         subscriptions.push(Self::subscribe_extensions(&extensions, cx));
 
@@ -94,26 +96,19 @@ impl IdeWorkspace {
         }
     }
 
-    fn subscribe_state(app: &Entity<AppState>, ide: &Entity<IdeState>, cx: &mut Context<Self>) -> Vec<Subscription> {
+    fn subscribe_state(ide: &Entity<IdeState>, cx: &mut Context<Self>) -> Vec<Subscription> {
         vec![
             cx.observe(ide, |_, _, cx| cx.notify()),
-            cx.subscribe(app, |this, _, event, cx| match event {
-                AppEvent::SessionStarted { workspace_changed: true } => {
-                    this.terminal.update(cx, |terminal, cx| terminal.close_all(cx));
-                }
-                AppEvent::SessionStarted { .. } => {}
-            }),
             cx.subscribe(ide, |this, ide, event, cx| {
                 if let IdeEvent::RootChanged = event {
                     let root = ide.read(cx).root_path();
-                    this.terminal.update(cx, |terminal, cx| terminal.set_cwd(root.clone(), cx));
                     this.extensions.update(cx, |extensions, cx| extensions.set_workspace(root, cx));
                 }
             }),
         ]
     }
 
-    fn subscribe_terminal(terminal: &Entity<TerminalPanel>, window: &mut Window, cx: &mut Context<Self>) -> Subscription {
+    fn subscribe_terminal(terminal: &Entity<MachineTerminal>, window: &mut Window, cx: &mut Context<Self>) -> Subscription {
         cx.subscribe_in(terminal, window, |this, _, event, window, cx| match event {
             TerminalPanelEvent::Hide => {
                 this.ide.update(cx, |ide, cx| ide.set_terminal_visible(false, cx));

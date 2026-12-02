@@ -10,6 +10,15 @@ pub enum MachineChoice {
     Remote(String),
 }
 
+impl MachineChoice {
+    pub fn remote_name(&self) -> Option<&str> {
+        match self {
+            Self::Local => None,
+            Self::Remote(machine) => Some(machine),
+        }
+    }
+}
+
 impl RemoteState {
     pub fn selected(&self) -> &MachineChoice {
         &self.selected

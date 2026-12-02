@@ -1,17 +1,19 @@
 mod open;
 mod selection;
+mod terminals;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, Subscription, Task};
 use stynx_agent::host::AgentEvent;
-use stynx_remote::{AgentSummary, MachineEvent, MachineEvents, MachineLink, MachineTarget};
+use stynx_remote::{AgentSummary, MachineEvent, MachineEvents, MachineLink, MachineTarget, TerminalSummary};
 
 use crate::runtime;
 use crate::state::chat::{ChatEvent, ChatState};
 
 pub use selection::MachineChoice;
+pub use terminals::TerminalTarget;
 
 pub enum LinkState {
     Connecting,
@@ -23,12 +25,13 @@ struct MachineEntry {
     state: LinkState,
     agents: Vec<AgentSummary>,
     workspaces: Vec<String>,
+    terminals: Vec<TerminalSummary>,
     _pump: Option<Task<()>>,
 }
 
 impl MachineEntry {
     fn build(state: LinkState) -> Self {
-        Self { state, agents: Vec::new(), workspaces: Vec::new(), _pump: None }
+        Self { state, agents: Vec::new(), workspaces: Vec::new(), terminals: Vec::new(), _pump: None }
     }
 }
 
@@ -51,6 +54,7 @@ struct Connected {
     events: MachineEvents,
     agents: Vec<AgentSummary>,
     workspaces: Vec<String>,
+    terminals: Vec<TerminalSummary>,
 }
 
 pub struct RemoteState {
@@ -115,7 +119,8 @@ impl RemoteState {
                     stynx_remote::connect_machine(&target).await.map_err(|err| err.to_string())?;
                 let agents = link.list_agents().await.map_err(|err| err.to_string())?;
                 let workspaces = link.list_workspaces().await.map_err(|err| err.to_string())?;
-                Ok(Connected { link: Arc::new(link), events, agents, workspaces })
+                let terminals = link.list_terminals().await.map_err(|err| err.to_string())?;
+                Ok(Connected { link: Arc::new(link), events, agents, workspaces, terminals })
             })
             .await;
             this.update(cx, |remote, cx| remote.finish_connect(machine, result, cx)).ok();
@@ -135,6 +140,7 @@ impl RemoteState {
                 state: LinkState::Connected(connected.link),
                 agents: connected.agents,
                 workspaces: connected.workspaces,
+                terminals: connected.terminals,
             },
             Err(message) => MachineEntry::build(LinkState::Failed(message)),
         };
@@ -149,7 +155,7 @@ impl RemoteState {
         let Some(entry) = self.machines.get_mut(machine) else { return };
         match event {
             MachineEvent::AgentsChanged { agents } => entry.agents = agents,
-            MachineEvent::TerminalsChanged { .. } => return,
+            MachineEvent::TerminalsChanged { terminals } => entry.terminals = terminals,
             MachineEvent::WorkspacesChanged { workspaces } => {
                 entry.workspaces = workspaces;
                 self.open_first_workspace(machine, cx);

@@ -17,9 +17,11 @@ use gpui_kit::{
 };
 
 use stynx_remote::terminal::{TerminalRegistry, detect_shell};
-use pty::Pty;
-use view::{GridSize, TerminalEvent, TerminalView};
+pub(crate) use pty::Pty;
+pub(crate) use tab_bar::{TabLook, render_terminal_tab};
+pub(crate) use view::{GridSize, TerminalEvent, TerminalView};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TerminalPanelEvent {
     Hide,
     Empty,
@@ -67,8 +69,24 @@ impl TerminalPanel {
         self.cwd = cwd;
     }
 
-    pub fn has_terminals(&self) -> bool {
-        !self.tabs.is_empty()
+    pub fn show(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tabs.is_empty() {
+            self.open_new(window, cx);
+            return;
+        }
+        self.focus_active(window, cx);
+    }
+
+    #[cfg(feature = "dev-screenshot")]
+    pub fn find_active_view(&self) -> Option<Entity<TerminalView>> {
+        self.tabs.get(self.active).map(|tab| tab.view.clone())
+    }
+
+    #[cfg(feature = "dev-screenshot")]
+    pub fn send_text(&self, text: &str) {
+        if let Some(tab) = self.tabs.get(self.active) {
+            let _ = self.registry.borrow().write(tab.id, text.as_bytes());
+        }
     }
 
     pub fn open_new(&mut self, window: &mut Window, cx: &mut Context<Self>) {

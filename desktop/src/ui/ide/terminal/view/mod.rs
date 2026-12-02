@@ -127,6 +127,16 @@ impl TerminalView {
         &self.term
     }
 
+    #[cfg(feature = "dev-screenshot")]
+    pub fn read_screen_text(&self) -> String {
+        use alacritty_terminal::index::{Column, Line};
+        let last_line = i32::try_from(self.term.screen_lines()).unwrap_or(1) - 1;
+        let last_column = self.term.columns().saturating_sub(1);
+        let start = GridPoint::new(Line(0), Column(0));
+        let end = GridPoint::new(Line(last_line), Column(last_column));
+        self.term.bounds_to_string(start, end)
+    }
+
     pub fn set_geometry(&mut self, size: GridSize, cell: Size<Pixels>) {
         self.cell = cell;
         if size != self.size {

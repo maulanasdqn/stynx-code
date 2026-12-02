@@ -7,6 +7,8 @@ pub mod dialogs;
 pub mod files_panel;
 pub mod ide;
 pub mod providers;
+pub mod remote_terminal;
+pub mod machine_terminal;
 pub mod machine_view;
 pub mod root;
 pub mod sidebar;

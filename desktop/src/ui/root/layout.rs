@@ -1,3 +1,4 @@
+use gpui_kit::component::resizable::{resizable_panel, v_resizable};
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, App, Context, IntoElement, ParentElement as _, Styled as _, div,
@@ -26,11 +27,20 @@ impl StynxWindow {
             let placeholder = machine_view::render_placeholder(machine, remote.find_link_state(machine), palette);
             return v_flex().flex_1().min_w(px(400.)).min_h_0().child(placeholder).into_any_element();
         }
-        v_flex()
-            .flex_1()
-            .min_w(px(400.))
-            .min_h_0()
-            .child(div().flex_1().min_h_0().flex().child(self.chat_view.clone()))
+        let chat = div().flex_1().min_h_0().flex().child(self.chat_view.clone());
+        let terminal = self.terminal.read(cx);
+        let is_terminal_visible = terminal.can_open(cx) && terminal.is_chat_visible();
+        let column = v_flex().flex_1().min_w(px(400.)).min_h_0();
+        if !is_terminal_visible {
+            return column.child(chat).into_any_element();
+        }
+        let panel = div().size_full().px_2().pb_2().child(render_terminal_card(palette).child(self.terminal.clone()));
+        column
+            .child(
+                v_resizable("remote-chat")
+                    .child(resizable_panel().child(chat))
+                    .child(resizable_panel().size(px(TERMINAL_HEIGHT)).size_range(px(TERMINAL_MIN)..px(TERMINAL_MAX)).child(panel)),
+            )
             .into_any_element()
     }
 
@@ -91,6 +101,20 @@ impl StynxWindow {
                     .child(body),
             )
     }
+}
+
+const TERMINAL_HEIGHT: f32 = 260.;
+const TERMINAL_MIN: f32 = 120.;
+const TERMINAL_MAX: f32 = 640.;
+
+fn render_terminal_card(palette: Palette) -> gpui_kit::Div {
+    v_flex()
+        .size_full()
+        .rounded(px(14.))
+        .bg(palette.panel)
+        .border_1()
+        .border_color(palette.panel_edge)
+        .overflow_hidden()
 }
 
 fn render_boot_error(error: String, app: gpui_kit::Entity<AppState>, palette: Palette, cx: &App) -> impl IntoElement {
