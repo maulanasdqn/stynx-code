@@ -63,6 +63,9 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | `agent request` | A permission prompt or a question that an agent sends, with the id of the agent and the id of the request. |
 | `draft` | A conversation on another machine that has no agent yet. The first message starts the agent. |
 | `workspace list` | The folders that the daemon of a machine keeps in `~/.stynx/workspaces.json`. |
+| `workspace summary` | The path of a workspace with its git branch. The daemon sends the workspace list as workspace summaries. |
+| `branch` | The current git branch of a workspace, from its `HEAD` file. A detached `HEAD` gives the short commit. |
+| `retry` | A timer that connects a stopped link again. The delay increases from 5 to 60 seconds. |
 | `stash` | The local conversation that the app keeps while it shows an agent of another machine. |
 | `backlog` | The local events that arrive while the app shows an agent of another machine. The app applies them when you go back. |
 

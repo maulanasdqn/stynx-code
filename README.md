@@ -51,8 +51,9 @@ The **AI providers** window lists each provider. Open it with the plug button in
 **Test connection** loads the model list of the provider. **Use as main agent** starts a new session with that provider.
 
 The **Machines** section of the sidebar lists the hosts in `~/.ssh/config`. A green dot shows a machine with the current stynx. Click **Install** or **Update** to install stynx on a machine.
+A gray dot and **Unreachable** show a machine that does not answer. The app connects to the machine again when it answers.
 
-Click a machine to select it. The sidebar then shows the workspaces of that machine. **This computer** shows your local workspaces and sessions.
+Click a machine to select it. The sidebar then shows the workspaces of that machine. **This computer** shows your local workspaces and sessions. Each workspace shows its git branch.
 
 On another machine, **Add workspace** adds a folder of that machine. The **Agents** section lists the agents in the selected folder and shows if each agent works, waits for you, or is idle.
 Click **New agent** and send a message to start an agent on that machine. You can send messages, answer permission prompts, and stop the turn. The row of each machine shows how many agents work or wait for you.
@@ -513,7 +514,9 @@ The desktop app connects with `ssh <host> stynx serve --stdio`. This command sta
 The daemon keeps the workspace list of its machine in `~/.stynx/workspaces.json`. The first list comes from the recent workspaces of the desktop app on that machine.
 
 Each agent is a separate process in its own folder. It uses the providers and the API keys of that machine. Log in on the machine, or set the keys there, before you start an agent.
-If the stynx version of a daemon is old, the app stops the daemon and starts the new one. This stops the agents and the terminals of that daemon.
+If the version or the protocol number of a daemon is different, the app stops the daemon and starts the installed binary. This stops the agents and the terminals of that daemon. If the installed binary is also different, the row of the machine shows **Update**.
+
+The workspace list of the daemon has the git branch of each workspace. The daemon watches the `HEAD` file of each workspace, and it sends the list again when a branch changes.
 
 The daemon also keeps the terminals of its machine. A terminal continues to run when you close the app. When you open the terminal again, it shows the last 1 MiB of its output, then the new output.
 

@@ -19,7 +19,7 @@ It depends on `stynx-core` and `stynx-agent`. The CLI and the desktop app depend
 | `serve` | `run_daemon` keeps the agents, the terminals, and the workspace list of a machine, and listens on `~/.stynx/serve.sock`. `run_stdio_proxy` connects stdin and stdout to the socket, and starts the daemon if it does not run. |
 | `terminal` | `TerminalRegistry` runs shells in PTYs. The daemon and the local terminal panel of the desktop app both use it. |
 | `workspace` | `WorkspaceRoot` keeps each path inside its workspace. `files`, `index`, and `search` list, read, save, and search files. `WorkspaceWatcher` reports the changed files. The daemon and the local IDE of the desktop app both use them. |
-| `git` | Git status, diffs, stage, unstage, discard, and commit, through the `git` command. |
+| `git` | Git status, diffs, stage, unstage, discard, and commit, through the `git` command. `load_branch` reads the branch from the `HEAD` file. `HeadWatcher` reports each change of `HEAD`. |
 | `agent_host` | `run_agent_host` runs one agent in one folder. The daemon starts it as a child process, `stynx serve --agent`. |
 | `client` | `connect_machine` opens a `MachineLink` to a daemon over SSH. The link starts agents, sends prompts, answers permission prompts, and opens terminals. `RemoteWorkspace` sends the file and git requests of one workspace. |
 
@@ -27,11 +27,13 @@ It depends on `stynx-core` and `stynx-agent`. The CLI and the desktop app depend
 
 1. The client runs `ssh <host> stynx serve --stdio`.
 2. The proxy connects to the daemon. If the daemon does not run, the proxy starts it in the background. On Linux, the proxy uses `systemd-run --user --scope` when the proxy runs in a login session. So logind does not stop the daemon when the SSH session stops.
-3. The client sends `hello`. If the daemon has a different version or protocol number, the client stops it and connects again.
+3. The client sends `hello`. If the daemon has a different version or protocol number, the client stops it and connects again. If the new daemon is also different, the client returns `OutdatedStynx` with both versions and both protocol numbers.
 4. The daemon starts each agent as a child process with the folder as its working directory. So the tools of each agent use the correct folder.
 5. Each agent event gets a sequence number. `watch_agent` returns the history and the last sequence number. The daemon then sends only the newer events.
 
-The daemon sends `agents_changed` to each client when the state of an agent changes. It sends `workspaces_changed` when the workspace list changes.
+The daemon sends `agents_changed` to each client when the state of an agent changes. It sends `workspaces_changed` when the workspace list or the branch of a workspace changes.
+
+Each workspace in the list has its path and its git branch. The daemon watches the `HEAD` file in the git folder of each workspace. A detached `HEAD` gives the short commit.
 The workspace list is in `~/.stynx/workspaces.json`. When an agent starts in a folder, the daemon adds the folder to the list. An agent waits for you when it asks for permission or asks a question.
 
 ## Terminals on a machine

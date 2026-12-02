@@ -28,10 +28,15 @@ A terminal panel under the chat opens shells on the selected machine, in the sel
 ## Machines
 
 The **Machines** section of the sidebar lists this computer and each host in `~/.ssh/config`. The app connects to each host over SSH when it starts.
-Each row shows the platform and the stynx version of the machine. A green dot shows the current stynx. A gray dot shows a machine that did not answer.
+Each row shows the platform and the stynx version of the machine. A green dot shows a machine with a live link. A gray dot shows a machine that does not answer. An orange dot shows a machine that needs a new stynx.
 
-Click **Install** or **Update** to upload stynx to `~/.stynx/bin/stynx` on the machine. Hold the pointer on a row to see the address or the error.
+Click **Install** or **Update** to upload stynx to `~/.stynx/bin/stynx` on the machine. **Update** also shows when the machine has the same version with a different protocol number. Hold the pointer on a row to see the address or the error.
 The refresh button connects to each machine again.
+
+When a link stops, the row shows **Unreachable**. The app connects again after 5 seconds. If that fails, the delay increases to 15, 30, and 60 seconds. After the app connects again, it opens the agent and the terminals again.
+The app also checks each unreachable machine again each minute.
+
+Each workspace row shows its git branch, for This computer and for each machine. The app reads the branch from the `HEAD` file of the repository and watches that file. So the label changes when you change the branch in a terminal. A detached `HEAD` shows the short commit.
 
 ## AI providers
 
