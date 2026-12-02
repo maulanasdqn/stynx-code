@@ -1,6 +1,8 @@
 mod add_workspace;
 mod agent_settings;
 mod branch_label;
+#[cfg(feature = "dev-screenshot")]
+mod dev_status;
 mod machines;
 mod reference_section;
 mod remote_agent_row;

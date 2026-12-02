@@ -1,14 +1,21 @@
+#[cfg(feature = "dev-screenshot")]
+mod dev_lines;
 mod row;
+
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
-use gpui_kit::{Context, Entity, FontWeight, IntoElement, ParentElement as _, Render, Styled as _, Window, div};
+use gpui_kit::{Context, Entity, FontWeight, IntoElement, ParentElement as _, Render, Styled as _, Task, Window, div};
 use stynx_remote::{InstallReport, MachineStatus, SshHost};
 
 use crate::application::machines::{fetch_status, install};
 use crate::state::remote::{LinkState, MachineChoice, RemoteState};
 use crate::ui::theme::{self, Palette};
+use row::RowLink;
+
+const REFRESH_INTERVAL: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone)]
 enum MachineState {
@@ -32,6 +39,7 @@ struct MachineRow {
 pub struct MachinesView {
     remote: Entity<RemoteState>,
     rows: Vec<MachineRow>,
+    _refresh_timer: Task<()>,
 }
 
 impl MachinesView {
@@ -41,9 +49,17 @@ impl MachinesView {
             .into_iter()
             .map(|host| MachineRow { host, state: MachineState::Waiting })
             .collect();
-        let mut view = Self { remote, rows };
+        let mut view = Self { remote, rows, _refresh_timer: start_refresh_timer(cx) };
         view.refresh(cx);
         view
+    }
+
+    fn refresh_unreachable(&mut self, cx: &mut Context<Self>) {
+        for row in &self.rows {
+            if matches!(row.state, MachineState::Unreachable(_)) {
+                start_status_fetch(row.host.alias.clone(), cx);
+            }
+        }
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {
@@ -70,15 +86,18 @@ impl MachinesView {
         cx.notify();
     }
 
-    fn build_flags(&self, alias: &str, palette: Palette, cx: &Context<Self>) -> row::RowFlags {
+    fn build_flags(&self, alias: &str, palette: Palette, cx: &gpui_kit::App) -> row::RowFlags {
         let remote = self.remote.read(cx);
-        let link_error = match remote.find_link_state(alias) {
-            Some(LinkState::Failed(error)) => Some(error.clone()),
-            _ => None,
+        let link = match remote.find_link_state(alias) {
+            None => RowLink::Absent,
+            Some(LinkState::Connecting) => RowLink::Connecting,
+            Some(LinkState::Connected(_)) => RowLink::Ready,
+            Some(LinkState::Failed(error)) => RowLink::Failed { error: error.clone() },
+            Some(LinkState::Outdated(error)) => RowLink::Outdated { error: error.clone() },
         };
         let is_selected = *remote.selected() == MachineChoice::Remote(alias.to_string());
         let activity = row::format_activity(remote.list_agents(alias));
-        row::RowFlags { palette, is_selected, activity, link_error }
+        row::RowFlags { palette, is_selected, activity, link }
     }
 
     fn select(&mut self, choice: MachineChoice, cx: &mut Context<Self>) {
@@ -117,6 +136,17 @@ impl MachinesView {
                     .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
             )
     }
+}
+
+fn start_refresh_timer(cx: &mut Context<MachinesView>) -> Task<()> {
+    cx.spawn(async move |this, cx| {
+        loop {
+            cx.background_executor().timer(REFRESH_INTERVAL).await;
+            if this.update(cx, |view, cx| view.refresh_unreachable(cx)).is_err() {
+                break;
+            }
+        }
+    })
 }
 
 fn start_status_fetch(alias: String, cx: &mut Context<MachinesView>) {

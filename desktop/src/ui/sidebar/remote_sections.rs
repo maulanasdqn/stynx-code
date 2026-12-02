@@ -20,7 +20,10 @@ impl SidebarView {
         let remote = self.remote.read(cx);
         let note = match remote.find_link_state(machine) {
             Some(LinkState::Connected(_)) => None,
-            Some(LinkState::Failed(error)) => Some(format!("Could not connect. {error}")),
+            Some(LinkState::Failed(error)) => {
+                Some(format!("Could not connect. {}. Stynx connects again soon.", error.trim_end_matches('.')))
+            }
+            Some(LinkState::Outdated(error)) => Some(format!("Could not connect. {error}")),
             _ => Some("Connecting…".to_string()),
         };
         let selected = remote.find_selected_workspace(machine).map(str::to_string);

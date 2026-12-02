@@ -16,16 +16,27 @@ use crate::ui::theme::Palette;
 const DOT_SIZE: f32 = 7.;
 const LOCAL_NAME: &str = "This computer";
 
+const CONNECTING: &str = "Connecting…";
+const UNREACHABLE: &str = "Unreachable";
+
+pub(super) enum RowLink {
+    Absent,
+    Connecting,
+    Ready,
+    Failed { error: String },
+    Outdated { error: String },
+}
+
 pub(super) struct RowFlags {
     pub palette: Palette,
     pub is_selected: bool,
     pub activity: Option<String>,
-    pub link_error: Option<String>,
+    pub link: RowLink,
 }
 
-struct RowLook {
-    subtitle: String,
-    tooltip: String,
+pub(super) struct RowLook {
+    pub subtitle: String,
+    pub tooltip: String,
     dot: Hsla,
 }
 
@@ -46,33 +57,48 @@ pub(super) fn render_local_machine(look: (Palette, bool), cx: &mut Context<Machi
 }
 
 pub(super) fn render_machine(row: &MachineRow, flags: RowFlags, cx: &mut Context<MachinesView>) -> AnyElement {
-    let RowFlags { palette, is_selected, activity, link_error } = flags;
+    let RowFlags { palette, is_selected, activity, link } = flags;
     let alias = row.host.alias.clone();
     let mut look = build_look(row, palette);
-    if let Some(activity) = activity {
-        look.subtitle = activity;
-    }
-    if let Some(error) = link_error {
-        look.subtitle.push_str(" · agents offline");
-        look.tooltip = format!("{}\n{error}", look.tooltip);
-        look.dot = palette.orange;
-    }
+    let is_outdated = matches!(link, RowLink::Outdated { .. });
+    apply_link(&mut look, (link, activity), palette);
     let choice = MachineChoice::Remote(alias.clone());
     render_shell(SharedString::from(format!("machine-{alias}")), IconName::Server, palette)
         .when(is_selected, |row| row.bg(palette.hover))
         .on_click(cx.listener(move |this, _, _, cx| this.select(choice.clone(), cx)))
         .with_tooltip(look.tooltip.clone())
         .child(render_titles(&alias, &look.subtitle, palette))
-        .child(render_action(row, alias.clone(), cx).unwrap_or_else(|| render_dot(look.dot).into_any_element()))
+        .child(render_action((row, is_outdated), alias.clone(), cx).unwrap_or_else(|| render_dot(look.dot).into_any_element()))
         .into_any_element()
 }
 
-fn build_look(row: &MachineRow, palette: Palette) -> RowLook {
+pub(super) fn apply_link(look: &mut RowLook, link: (RowLink, Option<String>), palette: Palette) {
+    match link {
+        (RowLink::Absent, _) => {}
+        (RowLink::Ready, activity) => look.subtitle = activity.unwrap_or_else(|| look.subtitle.clone()),
+        (RowLink::Connecting, _) => {
+            look.subtitle = CONNECTING.to_string();
+            look.dot = palette.quaternary;
+        }
+        (RowLink::Failed { error }, _) => {
+            look.subtitle = UNREACHABLE.to_string();
+            look.tooltip = format!("{}\n{error}\nStynx connects again soon.", look.tooltip);
+            look.dot = palette.quaternary;
+        }
+        (RowLink::Outdated { error }, _) => {
+            look.subtitle.push_str(", update ready");
+            look.tooltip = format!("{}\n{error}", look.tooltip);
+            look.dot = palette.orange;
+        }
+    }
+}
+
+pub(super) fn build_look(row: &MachineRow, palette: Palette) -> RowLook {
     let address = row.host.address();
     let (subtitle, dot) = match &row.state {
-        MachineState::Waiting => ("Connecting…".to_string(), palette.quaternary),
+        MachineState::Waiting => (CONNECTING.to_string(), palette.quaternary),
         MachineState::Installing => ("Installing stynx…".to_string(), palette.accent),
-        MachineState::Unreachable(_) => ("Unreachable".to_string(), palette.quaternary),
+        MachineState::Unreachable(_) => (UNREACHABLE.to_string(), palette.quaternary),
         MachineState::InstallFailed(_) => ("The install failed".to_string(), palette.red),
         MachineState::Online(status) => format_online(status, palette),
     };
@@ -92,11 +118,12 @@ fn format_online(status: &MachineStatus, palette: Palette) -> (String, Hsla) {
     }
 }
 
-fn render_action(row: &MachineRow, alias: String, cx: &mut Context<MachinesView>) -> Option<AnyElement> {
+fn render_action(target: (&MachineRow, bool), alias: String, cx: &mut Context<MachinesView>) -> Option<AnyElement> {
+    let (row, is_outdated) = target;
     let label = match &row.state {
         MachineState::Installing => return Some(Spinner::new().xsmall().into_any_element()),
         MachineState::Online(status) if status.version.is_none() => "Install",
-        MachineState::Online(status) if !status.is_current() => "Update",
+        MachineState::Online(status) if !status.is_current() || is_outdated => "Update",
         MachineState::InstallFailed(_) => "Retry",
         _ => return None,
     };

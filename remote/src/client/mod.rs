@@ -8,7 +8,7 @@ use std::time::Duration;
 use stynx_agent::host::AgentEvent;
 use tokio::sync::mpsc;
 
-use crate::error::RemoteError;
+use crate::error::{RemoteError, StynxBuild};
 use crate::protocol::{
     AgentRequest, AgentSummary, MachineHello, PROTOCOL_VERSION, PermissionAnswer, Reply, Request, TerminalSummary,
     WorkspaceSummary,
@@ -62,7 +62,9 @@ pub async fn connect_machine(target: &MachineTarget) -> Result<(MachineLink, Mac
     tokio::time::sleep(RESTART_DELAY).await;
     let (link, events) = open_link(target).await?;
     if !link.is_current() {
-        return Err(RemoteError::OutdatedStynx { host: target.name(), version: link.hello.version, expected: STYNX_VERSION });
+        let found = StynxBuild { version: link.hello.version, protocol: link.hello.protocol };
+        let expected = StynxBuild { version: STYNX_VERSION.to_string(), protocol: PROTOCOL_VERSION };
+        return Err(RemoteError::OutdatedStynx { host: target.name(), found, expected });
     }
     Ok((link, events))
 }

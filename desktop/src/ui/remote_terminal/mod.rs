@@ -1,11 +1,12 @@
 mod render;
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, Focusable as _, Subscription, Window};
-use stynx_remote::TerminalSummary;
+use stynx_remote::{MachineLink, TerminalSummary};
 
 use crate::runtime;
 use crate::state::remote::{RemoteState, TerminalTarget};
@@ -19,6 +20,7 @@ struct TerminalKey {
 
 struct RemoteTab {
     view: Entity<TerminalView>,
+    link: Arc<MachineLink>,
     _subscription: Subscription,
 }
 
@@ -72,7 +74,11 @@ impl RemoteTerminalPanel {
 
     fn apply_remote_change(&mut self, cx: &mut Context<Self>) {
         let remote = self.remote.read(cx);
-        self.tabs.retain(|key, _| remote.has_terminal(&key.machine, key.id));
+        let is_live = |key: &TerminalKey, tab: &RemoteTab| {
+            let is_same_link = remote.find_machine_link(&key.machine).is_some_and(|link| Arc::ptr_eq(&link, &tab.link));
+            is_same_link && remote.has_terminal(&key.machine, key.id)
+        };
+        self.tabs.retain(|key, tab| is_live(key, tab));
         let Some((target, terminals)) = self.find_terminals(cx) else { return };
         let was_shown = self.shown.as_ref().is_some_and(|(shown, count)| *shown == target && *count > 0);
         if terminals.is_empty() && was_shown {
@@ -89,6 +95,7 @@ impl RemoteTerminalPanel {
         let id = key.id;
         let link = self.remote.read(cx).find_machine_link(&key.machine)?;
         let watch = Pty::build_remote(link.clone(), id);
+        let tab_link = link.clone();
         let view = cx.new(|cx| TerminalView::new(watch.pty, watch.output, window, cx));
         let subscription = cx.subscribe(&view, |_, _, event: &TerminalEvent, cx| match event {
             TerminalEvent::TitleChanged | TerminalEvent::Exited => cx.notify(),
@@ -101,7 +108,7 @@ impl RemoteTerminalPanel {
             }
         })
         .detach();
-        self.tabs.insert(key, RemoteTab { view: view.clone(), _subscription: subscription });
+        self.tabs.insert(key, RemoteTab { view: view.clone(), link: tab_link, _subscription: subscription });
         Some(view)
     }
 

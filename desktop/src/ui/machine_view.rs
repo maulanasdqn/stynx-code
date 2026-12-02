@@ -11,7 +11,7 @@ pub fn render_placeholder(machine: &str, link: Option<&LinkState>, palette: Pale
             format!("No workspace on {machine}"),
             "Add a workspace in the sidebar. Then send a message to start an agent there.".to_string(),
         ),
-        Some(LinkState::Failed(error)) => (format!("Could not connect to {machine}"), error.clone()),
+        Some(LinkState::Failed(error) | LinkState::Outdated(error)) => (format!("Could not connect to {machine}"), error.clone()),
         _ => (format!("Connecting to {machine}…"), "stynx opens an SSH connection to the machine.".to_string()),
     };
     v_flex()

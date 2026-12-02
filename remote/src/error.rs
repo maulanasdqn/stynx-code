@@ -1,3 +1,9 @@
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StynxBuild {
+    pub version: String,
+    pub protocol: u32,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum RemoteError {
     #[error("cannot find the home folder. Set HOME, then try again")]
@@ -22,8 +28,8 @@ pub enum RemoteError {
     Disconnected { host: String, reason: String },
     #[error("{host}: {message}")]
     Daemon { host: String, message: String },
-    #[error("{host} runs stynx {version}, and this app needs {expected}. Update stynx on {host}, then try again")]
-    OutdatedStynx { host: String, version: String, expected: &'static str },
+    #[error("{host} runs stynx {} with protocol {}, and this app needs stynx {} with protocol {}. Update stynx on {host}, then try again", found.version, found.protocol, expected.version, expected.protocol)]
+    OutdatedStynx { host: String, found: StynxBuild, expected: StynxBuild },
     #[error("{host} sent a reply that this app does not know. Update stynx on both machines")]
     UnexpectedReply { host: String },
 }

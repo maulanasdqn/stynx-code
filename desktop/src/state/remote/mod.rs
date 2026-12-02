@@ -1,3 +1,4 @@
+mod link;
 mod open;
 mod selection;
 mod terminals;
@@ -13,6 +14,7 @@ use stynx_remote::{
 
 use crate::runtime;
 use crate::state::chat::{ChatEvent, ChatState};
+use link::{LinkFailure, Retry, open_link};
 
 pub use selection::MachineChoice;
 pub use terminals::TerminalTarget;
@@ -25,6 +27,7 @@ pub enum LinkState {
     Connecting,
     Connected(Arc<MachineLink>),
     Failed(String),
+    Outdated(String),
 }
 
 struct MachineEntry {
@@ -69,6 +72,7 @@ pub struct RemoteState {
     open: Option<OpenAgent>,
     selected: MachineChoice,
     selected_workspaces: HashMap<String, String>,
+    retries: HashMap<String, Retry>,
     _subscription: Subscription,
 }
 
@@ -87,6 +91,7 @@ impl RemoteState {
             open: None,
             selected: MachineChoice::Local,
             selected_workspaces: HashMap::new(),
+            retries: HashMap::new(),
             _subscription: subscription,
         }
     }
@@ -122,15 +127,8 @@ impl RemoteState {
         cx.notify();
         cx.spawn(async move |this, cx| {
             let target = MachineTarget::Ssh { host: machine.clone() };
-            let result = runtime::run(async move {
-                let (link, events) =
-                    stynx_remote::connect_machine(&target).await.map_err(|err| err.to_string())?;
-                let agents = link.list_agents().await.map_err(|err| err.to_string())?;
-                let workspaces = link.list_workspaces().await.map_err(|err| err.to_string())?;
-                let terminals = link.list_terminals().await.map_err(|err| err.to_string())?;
-                Ok(Connected { link: Arc::new(link), events, agents, workspaces, terminals })
-            })
-            .await;
+            let result = runtime::run(async move { Ok(open_link(target).await) }).await;
+            let result = result.map_err(LinkFailure::from_message).and_then(|result| result);
             this.update(cx, |remote, cx| remote.finish_connect(machine, result, cx)).ok();
         })
         .detach();
@@ -139,9 +137,10 @@ impl RemoteState {
     fn finish_connect(
         &mut self,
         machine: String,
-        result: Result<Connected, String>,
+        result: Result<Connected, LinkFailure>,
         cx: &mut Context<Self>,
     ) {
+        let can_retry = result.as_ref().err().is_some_and(|failure| failure.can_retry);
         let entry = match result {
             Ok(connected) => MachineEntry {
                 _pump: Some(start_event_pump(machine.clone(), connected.events, cx)),
@@ -150,11 +149,15 @@ impl RemoteState {
                 workspaces: connected.workspaces,
                 terminals: connected.terminals,
             },
-            Err(message) => MachineEntry::build(LinkState::Failed(message)),
+            Err(failure) => MachineEntry::build(failure.into_link_state()),
         };
+        let is_connected = matches!(entry.state, LinkState::Connected(_));
         self.machines.insert(machine.clone(), entry);
-        if self.selected == MachineChoice::Remote(machine.clone()) {
-            self.open_selected_workspace(&machine, cx);
+        if is_connected {
+            self.retries.remove(&machine);
+            self.restore_selection(&machine, cx);
+        } else if can_retry {
+            self.schedule_retry(&machine, cx);
         }
         cx.notify();
     }
@@ -181,6 +184,7 @@ impl RemoteState {
                 let message =
                     if reason.is_empty() { "The connection closed.".to_string() } else { reason };
                 *entry = MachineEntry::build(LinkState::Failed(message));
+                self.schedule_retry(machine, cx);
             }
         }
         cx.notify();

@@ -48,12 +48,19 @@ impl StynxWindow {
             self.toggle_terminal(window, cx);
         } else if let Some(name) = step.strip_prefix("dump:") {
             self.save_terminal_dump(name, cx);
+        } else if let Some(name) = step.strip_prefix("status:") {
+            self.save_status_dump(name, cx);
         } else if let Some(text) = step.strip_prefix("term:") {
             self.terminal.read(cx).send_text(&format!("{text}\n"), cx);
         } else {
             return false;
         }
         true
+    }
+
+    fn save_status_dump(&self, name: &str, cx: &App) {
+        let Ok(dir) = std::env::var("STYNX_SCREENSHOT_DIR") else { return };
+        let _ = std::fs::write(format!("{dir}/{name}.txt"), self.sidebar.read(cx).build_dev_status(cx));
     }
 
     fn save_terminal_dump(&self, name: &str, cx: &App) {
