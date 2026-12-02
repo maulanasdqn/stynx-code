@@ -5,6 +5,7 @@ pub mod dev_screenshot;
 pub mod dialogs;
 pub mod files_panel;
 pub mod ide;
+pub mod providers;
 pub mod root;
 pub mod sidebar;
 pub mod theme;

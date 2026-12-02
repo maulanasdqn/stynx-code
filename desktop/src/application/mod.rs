@@ -5,6 +5,7 @@ pub mod git;
 pub mod interns;
 pub mod lsp;
 pub mod mcp;
+pub mod providers;
 pub mod replay;
 pub mod session;
 pub mod terminal;

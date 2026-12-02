@@ -95,6 +95,24 @@ impl AppState {
         .detach();
     }
 
+    pub fn refresh_main_providers(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let Ok(providers) = runtime::run_blocking(|| Ok(stynx_agent::list_main_providers())).await else {
+                return;
+            };
+            this.update(cx, |app, cx| app.apply_main_providers(providers, cx)).ok();
+        })
+        .detach();
+    }
+
+    fn apply_main_providers(&mut self, providers: Vec<String>, cx: &mut Context<Self>) {
+        if let Some(settings) = &mut self.session_settings {
+            settings.main_providers = providers;
+        }
+        self.interns = list_interns();
+        cx.notify();
+    }
+
     pub fn refresh_interns(&mut self, cx: &mut Context<Self>) {
         self.interns = list_interns();
         cx.notify();

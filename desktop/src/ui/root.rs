@@ -16,6 +16,8 @@ use crate::ui::files_panel::FilesPanel;
 use crate::ui::ide::IdeWorkspace;
 use crate::ui::sidebar::SidebarView;
 use crate::ui::{theme, toolbar};
+#[cfg(feature = "dev-screenshot")]
+use crate::ui::providers::OpenRequest;
 
 pub struct StynxWindow {
     app: Entity<AppState>,
@@ -83,6 +85,11 @@ impl StynxWindow {
         }
         if step == "light" || step == "dark" {
             theme::set_appearance(step == "dark", window, cx);
+            return;
+        }
+        if let Some(selected) = step.strip_prefix("providers") {
+            let selected = selected.strip_prefix(':').map(str::to_string);
+            crate::ui::providers::open(OpenRequest { app: self.app.clone(), selected }, window, cx);
             return;
         }
         if step == "sidebar" {

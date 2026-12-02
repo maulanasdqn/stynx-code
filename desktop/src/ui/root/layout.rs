@@ -4,8 +4,13 @@ use gpui_kit::{
     prelude::FluentBuilder as _, px,
 };
 
-use crate::state::app_state::ViewMode;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::Button;
+
+use crate::state::app_state::{AppState, ViewMode};
 use crate::ui::theme::{self, Palette};
+use crate::ui::providers::OpenRequest;
 
 use super::StynxWindow;
 
@@ -61,14 +66,17 @@ impl StynxWindow {
                     .flex_1()
                     .min_w_0()
                     .min_h_0()
-                    .when_some(boot_error, |column, error| column.child(render_boot_error(error, palette, cx)))
+                    .when_some(boot_error, |column, error| {
+                        column.child(render_boot_error(error, self.app.clone(), palette, cx))
+                    })
                     .child(body),
             )
     }
 }
 
-fn render_boot_error(error: String, palette: Palette, cx: &App) -> impl IntoElement {
-    div()
+fn render_boot_error(error: String, app: gpui_kit::Entity<AppState>, palette: Palette, cx: &App) -> impl IntoElement {
+    h_flex()
+        .gap_3()
         .mx_4()
         .mb_2()
         .px_3()
@@ -79,5 +87,12 @@ fn render_boot_error(error: String, palette: Palette, cx: &App) -> impl IntoElem
         .border_color(palette.red.opacity(0.4))
         .text_color(palette.red)
         .text_sm()
-        .child(format!("Could not start the engine: {error}"))
+        .child(div().flex_1().min_w_0().child(format!("Could not start the engine: {error}")))
+        .child(
+            Button::new("boot-providers")
+                .small()
+                .icon(IconName::Plug)
+                .label("Connect a provider")
+                .on_click(move |_, window, cx| crate::ui::providers::open(OpenRequest { app: app.clone(), selected: None }, window, cx)),
+        )
 }

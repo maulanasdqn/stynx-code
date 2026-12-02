@@ -12,6 +12,7 @@ use crate::domain::models::SessionSummary;
 use crate::state::app_state::{AppState, ViewMode};
 use crate::state::chat::ChatState;
 use crate::ui::theme::{self, Palette};
+use crate::ui::providers::OpenRequest;
 
 pub const TOOLBAR_HEIGHT: f32 = 52.;
 
@@ -30,6 +31,7 @@ pub fn render(
     let sidebar_toggle = render_sidebar_toggle(app, state.show_sidebar());
     let mode_switch = render_mode_switch(app, mode);
     let status_pill = render_status_pill(state.status().clone(), streaming, palette);
+    let providers = render_providers_button(app);
     let history = render_history_button(app, chat, streaming);
     let new_session = render_new_session_button(chat, streaming);
     let files_toggle = render_files_toggle(app, state.show_files());
@@ -48,6 +50,7 @@ pub fn render(
             .child(
                 h_flex()
                     .gap_1()
+                    .child(providers)
                     .child(history)
                     .child(new_session)
                     .when(mode == ViewMode::Chat, |group| group.child(files_toggle)),
@@ -133,6 +136,16 @@ fn render_status_pill(status: SharedString, is_streaming: bool, palette: Palette
             }
         })
         .child(div().text_xs().text_color(palette.secondary).child(status))
+}
+
+fn render_providers_button(app: &Entity<AppState>) -> impl IntoElement {
+    let app = app.clone();
+    Button::new("providers")
+        .ghost()
+        .small()
+        .icon(IconName::Plug)
+        .tooltip("AI providers")
+        .on_click(move |_, window, cx| crate::ui::providers::open(OpenRequest { app: app.clone(), selected: None }, window, cx))
 }
 
 fn render_history_button(app: &Entity<AppState>, chat: &Entity<ChatState>, is_streaming: bool) -> impl IntoElement {

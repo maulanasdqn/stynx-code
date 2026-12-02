@@ -44,16 +44,7 @@ pub fn build_session_settings(session: &Session) -> SessionSettings {
         current_provider: session.provider_label.clone(),
         main_providers: stynx_agent::list_main_providers(),
         claude_available: session.anthropic.is_some(),
-        claude_models: vec![
-            "claude-opus-5-5".to_string(),
-            "claude-fable-5-1".to_string(),
-            "claude-sonnet-5-5".to_string(),
-            "claude-haiku-5-5".to_string(),
-            "claude-opus-4-8".to_string(),
-            "claude-opus-4-6[1m]".to_string(),
-            "claude-sonnet-4-6".to_string(),
-        ],
-        deepseek_models: vec!["deepseek-v4-pro".to_string(), "deepseek-v4-flash".to_string()],
+        model_presets: stynx_agent::find_model_presets(&session.provider_label),
         interns: list_interns(),
         thinking_enabled: session
             .anthropic

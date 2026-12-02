@@ -12,6 +12,7 @@ use gpui_kit::{
 use crate::domain::models::InternSummary;
 use crate::ui::dialogs::TextPrompt;
 use crate::ui::theme::Palette;
+use crate::ui::providers::OpenRequest;
 
 use super::{Choices, SidebarView, render_empty_note, render_field, render_section, render_stat_row};
 
@@ -25,7 +26,12 @@ impl SidebarView {
         let app = self.app.read(cx);
         let mode_label: SharedString = app.mode().label().into();
         let Some(info) = app.session_settings().cloned() else { return };
-        let key = (info.current_provider.clone(), info.model_id.clone(), info.workspace_path.clone());
+        let key = (
+            info.current_provider.clone(),
+            info.model_id.clone(),
+            info.workspace_path.clone(),
+            info.main_providers.clone(),
+        );
         self.mode.update(cx, |select, cx| select.set_selected_value(&mode_label, window, cx));
         if self.synced_info.as_ref() == Some(&key) {
             return;
@@ -39,7 +45,7 @@ impl SidebarView {
             select.set_selected_value(&current, window, cx);
         });
 
-        let presets = build_model_presets(&info.current_provider, &info.claude_models, &info.deepseek_models, &info.model_id);
+        let presets = build_model_presets(&info.model_presets, &info.model_id);
         let model_id: SharedString = info.model_id.clone().into();
         self.model.update(cx, |select, cx| {
             select.set_items(presets, window, cx);
@@ -52,9 +58,8 @@ impl SidebarView {
         let app = self.app.read(cx);
         let streaming = self.chat.read(cx).is_streaming();
         let (input_tokens, output_tokens) = self.chat.read(cx).tokens();
-        let has_presets = app
-            .session_settings()
-            .is_some_and(|info| matches!(info.current_provider.as_str(), "claude" | "deepseek"));
+        let has_presets = app.session_settings().is_some_and(|settings| !settings.model_presets.is_empty());
+        let app_handle = self.app.clone();
         render_section("Model", palette)
             .when(app.session_settings().is_some(), |section| {
                 section
@@ -75,6 +80,19 @@ impl SidebarView {
             })
             .child(render_stat_row("Status", app.status().to_string(), palette))
             .child(render_stat_row("Tokens", format!("in {input_tokens} · out {output_tokens}"), palette))
+            .child(
+                div().px_2().pt_1().child(
+                    Button::new("manage-providers")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Plug)
+                        .label("Manage providers")
+                        .on_click(move |_, window, cx| {
+                            let request = OpenRequest { app: app_handle.clone(), selected: None };
+                            crate::ui::providers::open(request, window, cx)
+                        }),
+                ),
+            )
     }
 
     pub(super) fn render_permission_section(&self, palette: Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -173,12 +191,7 @@ fn render_intern_head(intern: &InternSummary, key_button: Option<Button>, style:
         .children(key_button)
 }
 
-fn build_model_presets(provider: &str, claude: &[String], deepseek: &[String], current: &str) -> Choices {
-    let base = match provider {
-        "claude" => claude,
-        "deepseek" => deepseek,
-        _ => &[],
-    };
+fn build_model_presets(base: &[String], current: &str) -> Choices {
     let mut presets: Choices = base.iter().map(|id| id.clone().into()).collect();
     if !current.is_empty() && !base.iter().any(|id| id == current) {
         presets.insert(0, current.to_string().into());

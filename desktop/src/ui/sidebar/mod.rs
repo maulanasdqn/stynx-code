@@ -16,6 +16,7 @@ use crate::state::chat::ChatState;
 use crate::ui::theme::{self, Palette};
 
 type Choices = Vec<SharedString>;
+type SyncedInfo = (String, String, String, Vec<String>);
 
 pub struct SidebarView {
     app: Entity<AppState>,
@@ -24,7 +25,7 @@ pub struct SidebarView {
     model: Entity<SelectState<Choices>>,
     mode: Entity<SelectState<Choices>>,
     model_input: Entity<InputState>,
-    synced_info: Option<(String, String, String)>,
+    synced_info: Option<SyncedInfo>,
     _subscriptions: Vec<Subscription>,
 }
 
