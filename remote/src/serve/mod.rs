@@ -1,14 +1,13 @@
 mod agent_process;
 mod connection;
+mod daemon_process;
 mod folders;
 mod history;
 mod registry;
 mod workspaces;
 
 use std::os::unix::fs::PermissionsExt as _;
-use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,15 +15,15 @@ use tokio::io::AsyncWriteExt as _;
 use tokio::net::{UnixListener, UnixStream};
 
 use crate::error::RemoteError;
+use daemon_process::start_daemon_process;
 use registry::AgentRegistry;
 
 const SOCKET_NAME: &str = "serve.sock";
-const LOG_NAME: &str = "serve.log";
 const SOCKET_MODE: u32 = 0o600;
 const START_ATTEMPTS: u32 = 50;
 const START_INTERVAL: Duration = Duration::from_millis(100);
 
-fn resolve_stynx_path(name: &str) -> Result<PathBuf, RemoteError> {
+pub(super) fn resolve_stynx_path(name: &str) -> Result<PathBuf, RemoteError> {
     let home = stynx_core::config::resolve_home_dir().ok_or(RemoteError::MissingHome)?;
     Ok(home.join(".stynx").join(name))
 }
@@ -102,23 +101,4 @@ async fn connect_or_start(path: &Path) -> Result<UnixStream, RemoteError> {
         }
     }
     Err(RemoteError::DaemonUnavailable { path: path.display().to_string() })
-}
-
-fn start_daemon_process() -> Result<(), RemoteError> {
-    let binary = std::env::current_exe().map_err(|source| RemoteError::from_io(Path::new("stynx"), source))?;
-    let log_path = resolve_stynx_path(LOG_NAME)?;
-    let log = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&log_path)
-        .map_err(|source| RemoteError::from_io(&log_path, source))?;
-    std::process::Command::new(&binary)
-        .arg("serve")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(log)
-        .process_group(0)
-        .spawn()
-        .map_err(|source| RemoteError::from_io(&binary, source))?;
-    Ok(())
 }
