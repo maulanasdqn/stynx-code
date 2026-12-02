@@ -38,6 +38,12 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | `server` | A language server that the IDE starts for a file type. |
 | `terminal` | A shell in a PTY that the IDE shows in a panel. |
 | `panel` | One area of the desktop window, such as the sidebar or the agent panel. |
+| `catalog` | The fixed list of known providers, with the base URL, the key variable, and the models of each one. |
+| `dialect` | The request details that differ between OpenAI-compatible providers, such as the auth header and the token limit field. |
+| `endpoint` | The base URL, the API key, and the model that stynx uses for one provider. |
+| `key source` | The place that an API key comes from: `keys.json`, the environment, or a Claude login. |
+| `monogram` | The colored tile with 1 or 2 letters that the desktop app shows for a provider. |
+| `chip` | A small rounded button that the desktop app shows for one choice, such as a model. |
 
 ## Technical verbs
 
@@ -114,6 +120,7 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | `uri` | Uniform resource identifier. |
 | `env` | Environment, as in an environment variable. |
 | `npm` | The Node package manager. |
+| `spec` | Specification: the catalog entry of one provider. |
 
 ## Words to avoid
 

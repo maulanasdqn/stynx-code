@@ -15,13 +15,28 @@ The UI applies them to GPUI entities on the main thread.
 | `src/domain/` | Plain data types: UI events, session, git, LSP, and MCP models. |
 | `src/application/` | Services with no UI: the engine session and its event loop, the permission and question bridges, the workspace files, git, language servers, terminals, the MCP registry and config, and interns. |
 | `src/state/` | GPUI models: `AppState` (workspace, session, settings), `ChatState` (transcript, queue, attachments, references, file changes), and `IdeState` (file tree, documents, git status, diagnostics). Also pure functions for tool titles, diffs, Q&A forms, mentions, and fuzzy search. |
-| `src/ui/` | The views: toolbar, sidebar, chat, the panel of changed files, and `ui/ide/` for Code mode. |
+| `src/ui/` | The views: toolbar, sidebar, chat, the panel of changed files, the AI providers window in `ui/providers/`, and `ui/ide/` for Code mode. |
 | `src/runtime.rs`, `src/prefs.rs` | The tokio runtime, and the app preferences in `~/.stynx/desktop.json`. |
 
 ## Chat mode
 
 Chat mode shows the agent conversation. It has workspaces, saved sessions, model and permission controls, reference documents, and interns.
 A diff panel shows each file that the agent changes. You can select diff lines and quote them in the composer.
+
+## AI providers
+
+The plug button in the toolbar opens the AI providers window. The sidebar and the startup error also have a button for it.
+The window lists 24 providers in 4 groups: connected, model labs, inference hosts, and local servers. A search field filters the list.
+For each provider, you can do these tasks:
+
+- Paste an API key. The app saves it in `~/.stynx/keys.json`.
+- Change the base URL, or turn on a local server that needs no key.
+- Select the default model from the suggestions, or type a model id.
+- Click **Test connection** to load the model list of the provider.
+- Click **Use as main agent** to start a new session with the provider.
+- Click **Disconnect** to remove the saved key.
+
+The app saves the other settings in the `providers` object of `~/.stynx/settings.json`.
 
 ## Code mode
 

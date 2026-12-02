@@ -23,7 +23,8 @@ The product is `stynx-code`. The command that you type is `stynx`.
 ## What it is
 
 stynx-code runs an AI agent that reads your request, calls tools, and writes the reply.
-It uses the Claude API natively. It also uses each OpenAI-compatible API, such as DeepSeek, OpenAI, OpenRouter, Together, or a local Ollama server.
+It uses the Claude API natively. It also uses 23 other providers through their OpenAI-compatible APIs, such as OpenAI, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter, or a local Ollama server.
+Any other server with an OpenAI-compatible API also works as a `custom` provider.
 The agent runs tools that are safe together in parallel, and the other tools one after the other.
 A permission system asks you before a tool runs, but only in the modes where you want it to ask.
 
@@ -45,6 +46,9 @@ It links `stynx-agent` directly. So the desktop app runs the same engine as the 
 It has 2 modes. Use the toolbar or `⌘⇧E` to switch between them.
 
 **Chat mode** shows the agent conversation. It has workspaces, sessions, model and permission controls, interns, and a diff panel for each file that the agent changes.
+
+The **AI providers** window lists each provider. Open it with the plug button in the toolbar. In this window, you can paste an API key, change the base URL, and select the default model.
+**Test connection** loads the model list of the provider. **Use as main agent** starts a new session with that provider.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-chat-dark.png">
@@ -104,7 +108,7 @@ stynx --provider deepseek
 |---|---|
 | `-p, --prompt <text>` | Send one prompt and print the reply. |
 | `-m, --model <name>` | Use this model. |
-| `--provider <name>` | Use this main provider: `claude`, `deepseek`, `qwen`, `mimo`, `openrouter`, `openai`, or an intern name. |
+| `--provider <name>` | Use this main provider: an id from the [provider table](#providers), such as `claude`, `openai`, `gemini`, or `ollama`, or an intern name. |
 | `--json` | Print JSON in place of text. |
 | `--max-turns <n>` | Set the maximum number of agent turns. |
 | `--effort <level>` | Set the effort: `low`, `medium`, `high`, or `max`. This also turns on thinking. |
@@ -123,6 +127,58 @@ stynx uses the first credential that it finds, in this order:
 3. `~/.stynx/.credentials.json`, then `~/.claude/.credentials.json`.
 4. `env.ANTHROPIC_AUTH_TOKEN` in `~/.stynx/settings.json`.
 5. The `OPENROUTER_API_KEY` environment variable.
+
+### Providers
+
+A provider is connected when stynx finds its API key. A local provider, such as Ollama, needs no key. Turn it on with `"enabled": true` in the settings, or in the desktop app.
+Each connected provider is a choice for the main agent. stynx reads the key from the environment, from `.env`, or from `~/.stynx/keys.json`. The desktop app writes to `keys.json`.
+
+| Id | Provider | API key variable |
+|---|---|---|
+| `claude` | Anthropic (native API) | `ANTHROPIC_API_KEY`, or a Claude login |
+| `openai` | OpenAI | `OPENAI_API_KEY` |
+| `gemini` | Google Gemini | `GEMINI_API_KEY` |
+| `xai` | xAI | `XAI_API_KEY` |
+| `mistral` | Mistral AI | `MISTRAL_API_KEY` |
+| `deepseek` | DeepSeek | `DEEPSEEK_API_KEY` |
+| `qwen` | Qwen (Alibaba Cloud Model Studio) | `QWEN_API_KEY` |
+| `moonshot` | Moonshot AI (Kimi) | `MOONSHOT_API_KEY` |
+| `zai` | Z.ai (GLM) | `ZAI_API_KEY` |
+| `minimax` | MiniMax | `MINIMAX_API_KEY` |
+| `mimo` | Xiaomi MiMo | `MIMO_API_KEY` |
+| `openrouter` | OpenRouter | `OPENROUTER_API_KEY` |
+| `vercel` | Vercel AI Gateway | `AI_GATEWAY_API_KEY` |
+| `groq` | Groq | `GROQ_API_KEY` |
+| `cerebras` | Cerebras | `CEREBRAS_API_KEY` |
+| `together` | Together AI | `TOGETHER_API_KEY` |
+| `fireworks` | Fireworks AI | `FIREWORKS_API_KEY` |
+| `deepinfra` | DeepInfra | `DEEPINFRA_API_KEY` |
+| `huggingface` | Hugging Face Inference Providers | `HF_TOKEN` |
+| `nvidia` | NVIDIA NIM | `NVIDIA_API_KEY` |
+| `azure` | Azure OpenAI (needs `base_url`) | `AZURE_OPENAI_API_KEY` |
+| `ollama` | Ollama (local) | none |
+| `lmstudio` | LM Studio (local) | none |
+| `custom` | Any OpenAI-compatible server (needs `base_url`) | `CUSTOM_API_KEY`, optional |
+
+The `providers` object of `settings.json` changes the defaults of a provider:
+
+```json
+{
+  "providers": {
+    "openai": { "model": "gpt-5" },
+    "ollama": { "enabled": true, "model": "qwen3-coder" },
+    "azure": { "base_url": "https://my-resource.openai.azure.com/openai/v1", "model": "my-gpt-5-deployment" },
+    "custom": { "enabled": true, "base_url": "http://localhost:8000/v1", "model": "my-model" }
+  }
+}
+```
+
+- `model` sets the default model. For Azure OpenAI, the model is the name of your deployment.
+- `base_url` replaces the base URL of the catalog. The `<ID>_BASE_URL` variable, such as `GROQ_BASE_URL`, also does this.
+- `api_key_env` reads the key from a different variable.
+- `enabled` turns on a provider that needs no key.
+
+The `<ID>_MODEL` variable, such as `GEMINI_MODEL`, sets the default model when the settings do not.
 
 ### Interns (OpenAI-compatible providers)
 
@@ -210,21 +266,13 @@ MIMO_MODEL=mimo-v2.5-pro
 }
 ```
 
-The `provider` value of an intern in `settings.json` gives these defaults:
-
-| provider     | base_url                                                 | default API key env     |
-| ------------ | -------------------------------------------------------- | ----------------------- |
-| `deepseek`   | `https://api.deepseek.com/v1`                            | `DEEPSEEK_API_KEY`      |
-| `openrouter` | `https://openrouter.ai/api/v1`                           | `OPENROUTER_API_KEY`    |
-| `openai`     | `https://api.openai.com/v1`                              | `OPENAI_API_KEY`        |
-| `qwen`       | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `QWEN_API_KEY`          |
-| `custom`     | the `base_url` field                                     | the `api_key_env` field |
-
-The `settings.json` array does not accept `mimo`. For MiMo, use the `MIMO_API_KEY` shorthand in `.env`, or a `custom` intern.
+The `provider` value of an intern in `settings.json` can be each id of the [provider table](#providers), except `claude`.
+The intern gets the base URL and the key variable of that provider. The `base_url` and `api_key_env` fields of the intern replace them.
+A `custom` intern needs `base_url`. A local intern, such as `ollama`, needs no key.
 
 Copy `.env.example` to `.env`, and then add your API keys. `stynx` loads `.env` when it starts. Add `.env` to your `.gitignore`.
 
-The `<PROVIDER>_BASE_URL` variables, such as `DEEPSEEK_BASE_URL`, `QWEN_BASE_URL`, and `MIMO_BASE_URL`, change the base URL of the `.env` interns only.
+The `<PROVIDER>_BASE_URL` variables, such as `DEEPSEEK_BASE_URL`, `QWEN_BASE_URL`, and `MIMO_BASE_URL`, change the base URL of the `.env` interns. They also change the base URL of the main provider with that id, and of a `settings.json` intern with no `base_url`.
 
 At launch, stynx shows this line for each intern that it resolved:
 
@@ -264,6 +312,7 @@ stynx merges `~/.stynx/settings.json` (global) and `.stynx/settings.json` (proje
 - A permission rule is a tool name, such as `read`, or a tool name with a pattern, such as `bash(cargo *)`.
 - `commit_attribution: false` is the default. It tells the assistant to write commits with no AI attribution: no `Co-Authored-By:` trailer and no `🤖 Generated with …` line. Set it to `true` to keep the attribution.
 - `main_provider` selects the provider of the senior agent. If you have more than 1 provider and this field is empty, stynx asks you at startup and saves your choice. The `--provider` flag overrides it.
+- `providers` changes the base URL, the model, or the key variable of a provider. See [Providers](#providers).
 - `max_turns` sets the turn limit of the terminal app. The desktop app always uses 200.
 
 Run `/config` in a session to see the merged settings.
