@@ -50,6 +50,8 @@ It has 2 modes. Use the toolbar or `⌘⇧E` to switch between them.
 The **AI providers** window lists each provider. Open it with the plug button in the toolbar. In this window, you can paste an API key, change the base URL, and select the default model.
 **Test connection** loads the model list of the provider. **Use as main agent** starts a new session with that provider.
 
+The **Machines** section of the sidebar lists the hosts in `~/.ssh/config`. A green dot shows a machine with the current stynx. Click **Install** or **Update** to install stynx on a machine.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/desktop-chat-dark.png">
   <img alt="Stynx desktop app in Chat mode" src="assets/screenshots/desktop-chat-light.png">
@@ -327,6 +329,7 @@ Run `/config` in a session to see the merged settings.
 | `STYNX_TRUST_HOOKS` | Set it to `1` to run hooks in each folder. |
 | `STYNX_SUBAGENT_TIMEOUT_SECS`, `INTERN_TIMEOUT_SECS` | The time limit of a sub-agent or intern task. The default is 600 seconds. |
 | `TRUNCUS_URL`, `TRUNCUS_TOKEN` | The address and token of the truncus memory service. |
+| `STYNX_REMOTE_BINARY_DIR` | A folder with your own builds for `stynx remote install`, as `<target>/stynx`. |
 
 ## Keys
 
@@ -476,6 +479,19 @@ Leaderboard (avg score, then speed):
 The full report goes to `.stynx/intern-bench.md`, with the note of the judge for each task.
 The benchmark blocks the UI, so a permission prompt would stop it. So the benchmark uses Auto-accept mode, and then sets your old permission mode again.
 
+## Remote machines
+
+stynx can install itself on your other machines over SSH. It uses the hosts in `~/.ssh/config`, your SSH keys, and your SSH agent. It opens no port.
+
+```bash
+stynx remote list                   # each SSH host, its platform, and its stynx version
+stynx remote install raspi legion   # install or update stynx on these hosts
+```
+
+The install puts the binary in `~/.stynx/bin/stynx` on each machine. It needs no root access and no Rust toolchain on the machine.
+There are builds for Linux (x64 and ARM64) and macOS (Apple silicon and Intel). The Linux builds have static links, so they also run on NixOS.
+The install downloads the build of your stynx version from the GitHub release. To use your own builds, see [`remote/README.md`](remote/README.md).
+
 ## Terminal sessions
 
 `bash` is a **persistent shell**. The first call starts a `bash --norc --noprofile` process, and all the next calls use the same shell.
@@ -566,7 +582,7 @@ The wait starts at 1 second and doubles each time, up to 60 seconds, with jitter
 
 ## Architecture
 
-The project is a Rust workspace with 6 crates. Each crate is a folder at the repository root, and each folder has its own README.
+The project is a Rust workspace with 7 crates. Each crate is a folder at the repository root, and each folder has its own README.
 Most modules use `domain/`, `application/`, and `infrastructure/` layers, where the layers help.
 
 | Folder | Crate | Contents |
@@ -575,10 +591,11 @@ Most modules use `domain/`, `application/`, and `infrastructure/` layers, where 
 | [`providers/`](providers/README.md) | `stynx-providers` | The Anthropic provider with SSE streams, the OpenAI-compatible provider, and the credentials (`auth`). |
 | [`tools/`](tools/README.md) | `stynx-tools` | 39 tools, such as file I/O, shell, web, tasks, schedules, and LSP, and the MCP tool wrapper. |
 | [`agent/`](agent/README.md) | `stynx-agent` | The app assembly, the engine with hooks and the undo stack (`engine`), compaction (`compact`), permissions (`permission`), session files (`sessions`), slash commands (`commands`), and truncus (`truncus`). |
+| [`remote/`](remote/README.md) | `stynx-remote` | The SSH hosts, the status of each machine, and the install of stynx over SSH. |
 | [`cli/`](cli/README.md) | `stynx-code` | The `stynx` binary: flags, the main loop, skills, and the ratatui terminal UI (`tui`). |
 | [`desktop/`](desktop/README.md) | `stynx-desktop` | The GPUI desktop app: Chat mode and Code mode, files, terminals, git, language servers, and MCP. |
 
-The dependency order is `core` → `providers`, `tools` → `agent` → `cli`, `desktop`.
+The dependency order is `core` → `providers`, `tools` → `agent` → `cli`, `desktop`. The `remote` crate uses `core` only, and `cli` and `desktop` use `remote`.
 
 ## License
 

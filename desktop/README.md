@@ -23,6 +23,14 @@ The UI applies them to GPUI entities on the main thread.
 Chat mode shows the agent conversation. It has workspaces, saved sessions, model and permission controls, reference documents, and interns.
 A diff panel shows each file that the agent changes. You can select diff lines and quote them in the composer.
 
+## Machines
+
+The **Machines** section of the sidebar lists this computer and each host in `~/.ssh/config`. The app connects to each host over SSH when it starts.
+Each row shows the platform and the stynx version of the machine. A green dot shows the current stynx. A gray dot shows a machine that did not answer.
+
+Click **Install** or **Update** to upload stynx to `~/.stynx/bin/stynx` on the machine. Hold the pointer on a row to see the address or the error.
+The refresh button connects to each machine again.
+
 ## AI providers
 
 The plug button in the toolbar opens the AI providers window. The sidebar and the startup error also have a button for it.
