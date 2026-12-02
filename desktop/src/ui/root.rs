@@ -120,6 +120,7 @@ impl StynxWindow {
             chat: self.chat.clone(),
             chat_view: self.chat_view.clone(),
             terminal: self.terminal.clone(),
+            remote: self.remote.clone(),
         };
         let ide = cx.new(|cx| IdeWorkspace::new(parts, window, cx));
         self.ide = Some(ide);

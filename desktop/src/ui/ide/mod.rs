@@ -19,7 +19,8 @@ use gpui_kit::{AppContext as _, Context, Entity, FocusHandle, Focusable, Subscri
 
 use crate::state::app_state::AppState;
 use crate::state::chat::ChatState;
-use crate::state::ide::{IdeEvent, IdeState};
+use crate::state::ide::{IdeEvent, IdeSources, IdeState};
+use crate::state::remote::RemoteState;
 use crate::ui::chat::ChatView;
 use agent_panel::AgentPanel;
 use editor_area::EditorArea;
@@ -56,12 +57,14 @@ pub struct IdeParts {
     pub chat: Entity<ChatState>,
     pub chat_view: Entity<ChatView>,
     pub terminal: Entity<MachineTerminal>,
+    pub remote: Entity<RemoteState>,
 }
 
 impl IdeWorkspace {
     pub fn new(parts: IdeParts, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let IdeParts { app, chat, chat_view, terminal } = parts;
-        let ide = cx.new(|cx| IdeState::new(app.clone(), chat.clone(), window, cx));
+        let IdeParts { app, chat, chat_view, terminal, remote } = parts;
+        let sources = IdeSources { app: app.clone(), chat: chat.clone(), remote };
+        let ide = cx.new(|cx| IdeState::new(sources, window, cx));
         let root = ide.read(cx).root_path();
         let explorer = cx.new(|cx| Explorer::new(ide.clone(), cx));
         let search = cx.new(|cx| SearchPanel::new(ide.clone(), window, cx));

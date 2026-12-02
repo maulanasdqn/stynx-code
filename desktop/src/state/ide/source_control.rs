@@ -3,8 +3,7 @@ use std::time::Duration;
 use gpui_kit::component::diff::{DiffFile, DiffState};
 use gpui_kit::{AppContext as _, Context};
 
-use stynx_remote::git::{self, GitDiff, GitStatus};
-use crate::runtime;
+use stynx_remote::git::{GitAction, GitDiff, GitStatus};
 
 use super::{IdeState, Tab, TabContent, detect_language, extract_name};
 
@@ -22,10 +21,10 @@ impl IdeState {
     }
 
     pub fn refresh_git(&mut self, cx: &mut Context<Self>) {
-        let Some(root) = self.root_path() else { return };
+        let Some(workspace) = self.files.clone() else { return };
         self._git_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(250)).await;
-            let status = runtime::run_blocking(move || git::status::load_status(&root)).await;
+            let status = workspace.load_git_status().await;
             this.update(cx, |ide, cx| {
                 match status {
                     Ok(status) => ide.git = status,
@@ -37,16 +36,12 @@ impl IdeState {
         }));
     }
 
-    pub fn run_git_action(
-        &mut self,
-        action: impl FnOnce(&std::path::Path) -> Result<(), String> + Send + 'static,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(root) = self.root_path() else { return };
+    pub fn run_git_action(&mut self, action: GitAction, cx: &mut Context<Self>) {
+        let Some(workspace) = self.files.clone() else { return };
         self.git_busy = true;
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let result = runtime::run_blocking(move || action(&root)).await;
+            let result = workspace.apply_git_action(action).await;
             this.update(cx, |ide, cx| {
                 ide.git_busy = false;
                 if let Err(error) = result {
@@ -64,16 +59,13 @@ impl IdeState {
     }
 
     pub fn open_diff(&mut self, path: String, staged: bool, cx: &mut Context<Self>) {
-        let Some(root) = self.root_path() else { return };
+        let Some(workspace) = self.files.clone() else { return };
         let key = format!("diff:{staged}:{path}");
         if self.tabs.iter().any(|tab| tab.key == key) {
             self.tabs.retain(|tab| tab.key != key);
         }
         cx.spawn(async move |this, cx| {
-            let diff = {
-                let path = path.clone();
-                runtime::run_blocking(move || git::diff::load_diff(&root, &path, staged)).await
-            };
+            let diff = workspace.load_git_diff(path.clone(), staged).await;
             this.update(cx, |ide, cx| {
                 let diff = match diff {
                     Ok(diff) => diff,

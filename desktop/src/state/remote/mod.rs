@@ -5,7 +5,7 @@ mod terminals;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use gpui_kit::{Context, Entity, Subscription, Task};
+use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 use stynx_agent::host::AgentEvent;
 use stynx_remote::{AgentSummary, MachineEvent, MachineEvents, MachineLink, MachineTarget, TerminalSummary};
 
@@ -14,6 +14,10 @@ use crate::state::chat::{ChatEvent, ChatState};
 
 pub use selection::MachineChoice;
 pub use terminals::TerminalTarget;
+
+pub enum RemoteEvent {
+    FilesChanged { machine: String, workspace: String, paths: Vec<String> },
+}
 
 pub enum LinkState {
     Connecting,
@@ -65,6 +69,8 @@ pub struct RemoteState {
     selected_workspaces: HashMap<String, String>,
     _subscription: Subscription,
 }
+
+impl EventEmitter<RemoteEvent> for RemoteState {}
 
 impl RemoteState {
     pub fn new(chat: Entity<ChatState>, cx: &mut Context<Self>) -> Self {
@@ -156,10 +162,13 @@ impl RemoteState {
         match event {
             MachineEvent::AgentsChanged { agents } => entry.agents = agents,
             MachineEvent::TerminalsChanged { terminals } => entry.terminals = terminals,
-            MachineEvent::FilesChanged { .. } => return,
             MachineEvent::WorkspacesChanged { workspaces } => {
                 entry.workspaces = workspaces;
                 self.open_first_workspace(machine, cx);
+            }
+            MachineEvent::FilesChanged { workspace, paths } => {
+                cx.emit(RemoteEvent::FilesChanged { machine: machine.to_string(), workspace, paths });
+                return;
             }
             MachineEvent::Agent { agent_id, sequence, event } => {
                 let frame = AgentFrame { machine, agent_id: &agent_id, sequence, event };

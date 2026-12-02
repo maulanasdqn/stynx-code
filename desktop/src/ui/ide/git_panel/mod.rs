@@ -5,7 +5,8 @@ mod view;
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Window};
 
-use stynx_remote::git::ops;
+use stynx_remote::git::GitAction;
+
 use crate::state::ide::{IdeState, extract_name};
 use crate::ui::dialogs::confirm_destructive;
 
@@ -45,17 +46,17 @@ impl GitPanel {
         }
         self.message.update(cx, |message, cx| message.set_value("", window, cx));
         self.ide.update(cx, |ide, cx| {
-            ide.run_git_action(move |root| ops::commit(root, &text), cx);
+            ide.run_git_action(GitAction::Commit { message: text }, cx);
             ide.set_message("Committed", cx);
         });
     }
 
     fn stage(ide: &Entity<IdeState>, paths: Vec<String>, cx: &mut App) {
-        ide.update(cx, |ide, cx| ide.run_git_action(move |root| ops::stage(root, &paths), cx));
+        ide.update(cx, |ide, cx| ide.run_git_action(GitAction::Stage { paths }, cx));
     }
 
     fn unstage(ide: &Entity<IdeState>, paths: Vec<String>, cx: &mut App) {
-        ide.update(cx, |ide, cx| ide.run_git_action(move |root| ops::unstage(root, &paths), cx));
+        ide.update(cx, |ide, cx| ide.run_git_action(GitAction::Unstage { paths }, cx));
     }
 
     fn discard(ide: Entity<IdeState>, paths: Vec<String>, window: &mut Window, cx: &mut App) {
@@ -69,7 +70,7 @@ impl GitPanel {
             &format!("Discard changes in {label}?"),
             "Your uncommitted changes will be lost. Untracked files are deleted.",
             "Discard",
-            move |cx| ide.update(cx, |ide, cx| ide.run_git_action(move |root| ops::discard(root, &paths), cx)),
+            move |cx| ide.update(cx, |ide, cx| ide.run_git_action(GitAction::Discard { paths }, cx)),
         );
     }
 

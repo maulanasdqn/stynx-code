@@ -3,6 +3,8 @@ use gpui_kit::{Context, Window};
 use super::IdeWorkspace;
 #[cfg(feature = "dev-screenshot")]
 use crate::state::ide::SidePanel;
+#[cfg(feature = "dev-screenshot")]
+use stynx_remote::git::GitAction;
 use crate::ui::dialogs::confirm_destructive;
 
 impl IdeWorkspace {
@@ -26,7 +28,25 @@ impl IdeWorkspace {
                 let path = step.trim_start_matches("diff:").replace('|', "/");
                 self.ide.update(cx, |ide, cx| ide.open_diff(path, false, cx));
             }
-            _ => {}
+            "save" => self.ide.update(cx, |ide, cx| ide.save_active(cx)),
+            step => self.run_dev_edit_step(step, window, cx),
+        }
+    }
+
+    #[cfg(feature = "dev-screenshot")]
+    fn run_dev_edit_step(&mut self, step: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(text) = step.strip_prefix("type:") {
+            self.ide.update(cx, |ide, cx| ide.insert_dev_text(&text.replace('|', "\n"), window, cx));
+        } else if let Some(path) = step.strip_prefix("stage:") {
+            let paths = vec![path.replace('|', "/")];
+            self.ide.update(cx, |ide, cx| ide.run_git_action(GitAction::Stage { paths }, cx));
+        } else if let Some(message) = step.strip_prefix("commit:") {
+            let action = GitAction::Commit { message: message.to_string() };
+            self.ide.update(cx, |ide, cx| ide.run_git_action(action, cx));
+        } else if let Some(name) = step.strip_prefix("ide-dump:")
+            && let Ok(dir) = std::env::var("STYNX_SCREENSHOT_DIR")
+        {
+            let _ = std::fs::write(format!("{dir}/{name}.txt"), self.ide.read(cx).build_dev_summary(cx));
         }
     }
 

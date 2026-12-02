@@ -1,7 +1,6 @@
 use gpui_kit::{Context, Window};
 
-use stynx_remote::workspace::{FileContent, FileUpdate, files};
-use crate::runtime;
+use stynx_remote::workspace::{FileContent, FileUpdate};
 
 use super::{IdeEvent, IdeState, TabContent, extract_name};
 
@@ -13,15 +12,12 @@ impl IdeState {
     }
 
     pub fn save(&mut self, path: String, cx: &mut Context<Self>) {
-        let Some(root) = self.root.clone() else { return };
+        let Some(workspace) = self.files.clone() else { return };
         let Some(document) = self.find_document(&path) else { return };
         let content = document.editor.read(cx).value().to_string();
         let expected = document.fingerprint.clone();
         cx.spawn(async move |this, cx| {
-            let saved = {
-                let path = path.clone();
-                runtime::run_blocking(move || files::save(&root, &FileUpdate { path, content, expected })).await
-            };
+            let saved = workspace.save_file(FileUpdate { path: path.clone(), content, expected }).await;
             this.update(cx, |ide, cx| match saved {
                 Ok(result) if result.conflict => {
                     if let Some(tab) = ide.tabs.iter_mut().find(|tab| tab.key == path) {
@@ -58,15 +54,12 @@ impl IdeState {
 
     pub fn refresh_from_disk(&mut self, path: &str, cx: &mut Context<Self>) {
         let Some(document) = self.find_document(path) else { return };
-        let Some(root) = self.root.clone() else { return };
+        let Some(workspace) = self.files.clone() else { return };
         let known = document.fingerprint.clone();
         let path = path.to_string();
         let window = self.window;
         cx.spawn(async move |this, cx| {
-            let read = {
-                let path = path.clone();
-                runtime::run_blocking(move || files::read(&root, &path)).await
-            };
+            let read = workspace.load_file(path.clone()).await;
             let _ = window.update(cx, |_, window, cx| {
                 this.update(cx, |ide, cx| ide.apply_disk_read(&path, read, &known, window, cx))
             });

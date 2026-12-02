@@ -7,3 +7,4 @@ pub mod mcp;
 pub mod providers;
 pub mod replay;
 pub mod session;
+pub mod workspace_files;

@@ -1,64 +1,37 @@
 mod agent_context;
+#[cfg(feature = "dev-screenshot")]
+mod dev_summary;
 mod diagnostics;
 mod disk_sync;
+mod document;
 mod file_paths;
 mod file_tree;
 mod panel_visibility;
+mod parked;
 mod source_control;
 mod tabs;
 mod workspace_root;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use gpui_kit::component::diff::DiffState;
-use gpui_kit::component::input::EditorState;
-use gpui_kit::{
-    AnyWindowHandle, Context, Entity, EventEmitter, SharedString, Subscription, Task, Window,
-};
-
+use gpui_kit::{AnyWindowHandle, Context, Entity, EventEmitter, SharedString, Subscription, Task, Window};
 use stynx_remote::git::GitStatus;
-use stynx_remote::workspace::{FileNode, WorkspaceRoot, WorkspaceWatcher};
+use stynx_remote::workspace::FileNode;
+
+use crate::application::workspace_files::WorkspaceFiles;
 use crate::state::app_state::{AppEvent, AppState};
 use crate::state::chat::{ChatEvent, ChatState};
+use crate::state::remote::RemoteState;
+use parked::ParkedWorkspace;
+use workspace_root::{FilesKey, FilesWatch};
 
 pub use agent_context::{EditorContext, build_context};
 pub use diagnostics::{Diagnostic, LspStatus};
+pub use document::{Document, Tab, TabContent};
 pub use file_paths::{detect_language, extract_name, extract_parent};
 pub use panel_visibility::SidePanel;
-
-pub struct Document {
-    pub editor: Entity<EditorState>,
-    pub fingerprint: String,
-    pub disk_fingerprint: Option<String>,
-    pub version: i64,
-    _subscription: Subscription,
-}
-
-pub enum TabContent {
-    Text(Document),
-    Diff(Entity<DiffState>),
-    Binary,
-    Large,
-}
-
-pub struct Tab {
-    pub key: String,
-    pub path: String,
-    pub name: String,
-    pub content: TabContent,
-    pub dirty: bool,
-    pub conflict: bool,
-}
-
-impl Tab {
-    pub fn document(&self) -> Option<&Document> {
-        match &self.content {
-            TabContent::Text(document) => Some(document),
-            _ => None,
-        }
-    }
-}
 
 pub enum IdeEvent {
     RootChanged,
@@ -69,11 +42,20 @@ pub enum IdeEvent {
     Reveal { path: String, line: u32, column: u32 },
 }
 
+pub struct IdeSources {
+    pub app: Entity<AppState>,
+    pub chat: Entity<ChatState>,
+    pub remote: Entity<RemoteState>,
+}
+
 pub struct IdeState {
     app: Entity<AppState>,
+    remote: Entity<RemoteState>,
     window: AnyWindowHandle,
-    root: Option<WorkspaceRoot>,
-    _watcher: Option<WorkspaceWatcher>,
+    files_key: Option<FilesKey>,
+    files: Option<WorkspaceFiles>,
+    parked: HashMap<FilesKey, ParkedWorkspace>,
+    _watch: Option<FilesWatch>,
     tree: HashMap<String, Vec<FileNode>>,
     expanded: HashSet<String>,
     tabs: Vec<Tab>,
@@ -97,18 +79,17 @@ pub struct IdeState {
 impl EventEmitter<IdeEvent> for IdeState {}
 
 impl IdeState {
-    pub fn new(
-        app: Entity<AppState>,
-        chat: Entity<ChatState>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let subscriptions = Self::subscribe_sources(&app, &chat, cx);
+    pub fn new(sources: IdeSources, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let subscriptions = Self::subscribe_sources(&sources, cx);
+        let IdeSources { app, remote, .. } = sources;
         let mut this = Self {
             app,
+            remote,
             window: window.window_handle(),
-            root: None,
-            _watcher: None,
+            files_key: None,
+            files: None,
+            parked: HashMap::new(),
+            _watch: None,
             tree: HashMap::new(),
             expanded: HashSet::from([String::new()]),
             tabs: Vec::new(),
@@ -135,12 +116,11 @@ impl IdeState {
         this
     }
 
-    fn subscribe_sources(
-        app: &Entity<AppState>,
-        chat: &Entity<ChatState>,
-        cx: &mut Context<Self>,
-    ) -> Vec<Subscription> {
+    fn subscribe_sources(sources: &IdeSources, cx: &mut Context<Self>) -> Vec<Subscription> {
+        let IdeSources { app, chat, remote } = sources;
         vec![
+            cx.observe(remote, |ide, _, cx| ide.attach_current(cx)),
+            cx.subscribe(remote, |ide, _, event, cx| ide.apply_remote_event(event, cx)),
             cx.subscribe(app, |ide, _, event, cx| match event {
                 AppEvent::SessionStarted { .. } => ide.attach_current(cx),
             }),
@@ -157,12 +137,12 @@ impl IdeState {
         ]
     }
 
-    pub fn root(&self) -> Option<&WorkspaceRoot> {
-        self.root.as_ref()
+    pub fn files(&self) -> Option<&WorkspaceFiles> {
+        self.files.as_ref()
     }
 
-    pub fn root_path(&self) -> Option<std::path::PathBuf> {
-        self.root.as_ref().map(|root| root.path().to_path_buf())
+    pub fn root_path(&self) -> Option<PathBuf> {
+        self.files.as_ref().and_then(WorkspaceFiles::local_path).map(Path::to_path_buf)
     }
 
     pub fn tabs(&self) -> &[Tab] {

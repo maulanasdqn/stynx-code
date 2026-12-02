@@ -12,6 +12,7 @@ use gpui_kit::{
 
 use super::Explorer;
 use super::badges::compute_git_badges;
+use crate::application::workspace_files::WorkspaceFiles;
 use crate::state::ide::TabContent;
 use crate::ui::TooltipText as _;
 use crate::ui::theme::{self, Palette};
@@ -21,11 +22,8 @@ impl Render for Explorer {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *theme::get_palette(cx);
         let ide_state = self.ide.read(cx);
-        let root_name = ide_state
-            .root_path()
-            .and_then(|path| path.file_name().map(|name| name.to_string_lossy().to_string()))
-            .unwrap_or_else(|| "Workspace".into());
-        let has_root = ide_state.root().is_some();
+        let root_name = ide_state.files().map_or_else(|| "Workspace".into(), WorkspaceFiles::name);
+        let has_root = ide_state.files().is_some();
         let message = ide_state.message().clone();
         let active = ide_state
             .active_tab()

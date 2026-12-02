@@ -3,8 +3,7 @@ use std::sync::Arc;
 
 use gpui_kit::{Context, Window};
 
-use stynx_remote::workspace::{FileNode, files, index};
-use crate::runtime;
+use stynx_remote::workspace::FileNode;
 
 use super::workspace_root::open_in_window;
 use super::{IdeState, extract_parent};
@@ -19,12 +18,9 @@ impl IdeState {
     }
 
     pub fn load_dir(&mut self, dir: String, cx: &mut Context<Self>) {
-        let Some(root) = self.root.clone() else { return };
+        let Some(workspace) = self.files.clone() else { return };
         cx.spawn(async move |this, cx| {
-            let listing = {
-                let dir = dir.clone();
-                runtime::run_blocking(move || files::list_dir(&root, &dir)).await
-            };
+            let listing = workspace.list_folder(dir.clone()).await;
             this.update(cx, |ide, cx| match listing {
                 Ok(nodes) => {
                     ide.tree.insert(dir, nodes);
@@ -66,9 +62,9 @@ impl IdeState {
         if !self.file_index.is_empty() {
             return;
         }
-        let Some(root) = self.root.clone() else { return };
+        let Some(workspace) = self.files.clone() else { return };
         cx.spawn(async move |this, cx| {
-            let files = runtime::run_blocking(move || Ok(index::list_files(&root))).await.unwrap_or_default();
+            let files = workspace.list_files().await.unwrap_or_default();
             this.update(cx, |ide, cx| {
                 ide.file_index = Arc::new(files);
                 cx.notify();
@@ -79,14 +75,11 @@ impl IdeState {
     }
 
     pub fn create_entry(&mut self, path: String, is_dir: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(root) = self.root.clone() else { return };
+        let Some(workspace) = self.files.clone() else { return };
         let dir = extract_parent(&path).to_string();
         let window_handle = window.window_handle();
         cx.spawn(async move |this, cx| {
-            let created = {
-                let path = path.clone();
-                runtime::run_blocking(move || files::create(&root, &path, is_dir)).await
-            };
+            let created = workspace.create_entry(path.clone(), is_dir).await;
             let ok = this
                 .update(cx, |ide, cx| match created {
                     Ok(()) => {
@@ -110,12 +103,9 @@ impl IdeState {
     }
 
     pub fn rename_entry(&mut self, from: String, to: String, cx: &mut Context<Self>) {
-        let Some(root) = self.root.clone() else { return };
+        let Some(workspace) = self.files.clone() else { return };
         cx.spawn(async move |this, cx| {
-            let renamed = {
-                let (from, to) = (from.clone(), to.clone());
-                runtime::run_blocking(move || files::rename(&root, &from, &to)).await
-            };
+            let renamed = workspace.rename_entry(from.clone(), to.clone()).await;
             this.update(cx, |ide, cx| match renamed {
                 Ok(()) => {
                     ide.refresh_dirs(&[from.clone(), to.clone()], cx);
@@ -129,12 +119,9 @@ impl IdeState {
     }
 
     pub fn delete_entry(&mut self, path: String, cx: &mut Context<Self>) {
-        let Some(root) = self.root.clone() else { return };
+        let Some(workspace) = self.files.clone() else { return };
         cx.spawn(async move |this, cx| {
-            let deleted = {
-                let path = path.clone();
-                runtime::run_blocking(move || files::delete(&root, &path)).await
-            };
+            let deleted = workspace.delete_entry(path.clone()).await;
             this.update(cx, |ide, cx| match deleted {
                 Ok(()) => {
                     ide.refresh_dirs(std::slice::from_ref(&path), cx);

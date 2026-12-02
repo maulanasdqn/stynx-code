@@ -13,8 +13,8 @@ use gpui_kit::{
     ParentElement as _, Render, Styled as _, Subscription, Task, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use stynx_remote::workspace::search::{self, SearchFile, SearchQuery, SearchResult};
-use crate::runtime;
+use stynx_remote::workspace::{SearchFile, SearchQuery, SearchResult};
+
 use crate::state::ide::IdeState;
 use crate::ui::theme::{self, Palette};
 
@@ -59,7 +59,7 @@ impl SearchPanel {
 
     fn run(&mut self, cx: &mut Context<Self>) {
         let query = self.input.read(cx).value().to_string();
-        let Some(root) = self.ide.read(cx).root().cloned() else { return };
+        let Some(workspace) = self.ide.read(cx).files().cloned() else { return };
         if query.is_empty() {
             self._search = None;
             self.result = None;
@@ -68,12 +68,12 @@ impl SearchPanel {
             cx.notify();
             return;
         }
-        let (case_sensitive, regex) = (self.case_sensitive, self.regex);
+        let query = SearchQuery { text: query, is_case_sensitive: self.case_sensitive, is_regex: self.regex };
         self.busy = true;
         cx.notify();
         self._search = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(DEBOUNCE).await;
-            let found = runtime::run_blocking(move || search::search(&root, &SearchQuery { text: query, is_case_sensitive: case_sensitive, is_regex: regex })).await;
+            let found = workspace.search_files(query).await;
             this.update(cx, |panel, cx| {
                 panel.busy = false;
                 match found {

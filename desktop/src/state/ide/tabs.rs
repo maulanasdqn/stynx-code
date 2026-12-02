@@ -1,8 +1,7 @@
 use gpui_kit::component::input::{EditorState, InputEvent};
 use gpui_kit::{AppContext as _, Context, Entity, Subscription, Window};
 
-use stynx_remote::workspace::{FileContent, files};
-use crate::runtime;
+use stynx_remote::workspace::FileContent;
 
 use super::{Document, IdeEvent, IdeState, Tab, TabContent, detect_language, extract_name};
 
@@ -50,13 +49,10 @@ impl IdeState {
             cx.notify();
             return;
         }
-        let Some(root) = self.root.clone() else { return };
+        let Some(workspace) = self.files.clone() else { return };
         let window_handle = window.window_handle();
         cx.spawn(async move |this, cx| {
-            let read = {
-                let path = path.clone();
-                runtime::run_blocking(move || files::read(&root, &path)).await
-            };
+            let read = workspace.load_file(path.clone()).await;
             let _ = window_handle.update(cx, |_, window, cx| {
                 this.update(cx, |ide, cx| match read {
                     Ok(file) => {
