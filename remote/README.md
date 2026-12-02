@@ -1,6 +1,7 @@
 # stynx-remote
 
-`stynx-remote` installs stynx on other machines over SSH. It also reads the status of each machine and runs agents and terminals on it.
+`stynx-remote` installs stynx on other machines over SSH. It also reads the status of each machine. It runs agents and terminals on it, and it reads and changes the files and the git state of its workspaces.
+
 It uses the system `ssh` command. So it uses the hosts in `~/.ssh/config`, your SSH keys, and your SSH agent.
 It depends on `stynx-core` and `stynx-agent`. The CLI and the desktop app depend on it.
 
@@ -17,8 +18,10 @@ It depends on `stynx-core` and `stynx-agent`. The CLI and the desktop app depend
 | `protocol` | The frames between a client and the daemon, as JSON lines. A client sends a `RequestFrame`. The daemon sends a `ServerFrame`. |
 | `serve` | `run_daemon` keeps the agents, the terminals, and the workspace list of a machine, and listens on `~/.stynx/serve.sock`. `run_stdio_proxy` connects stdin and stdout to the socket, and starts the daemon if it does not run. |
 | `terminal` | `TerminalRegistry` runs shells in PTYs. The daemon and the local terminal panel of the desktop app both use it. |
+| `workspace` | `WorkspaceRoot` keeps each path inside its workspace. `files`, `index`, and `search` list, read, save, and search files. `WorkspaceWatcher` reports the changed files. The daemon and the local IDE of the desktop app both use them. |
+| `git` | Git status, diffs, stage, unstage, discard, and commit, through the `git` command. |
 | `agent_host` | `run_agent_host` runs one agent in one folder. The daemon starts it as a child process, `stynx serve --agent`. |
-| `client` | `connect_machine` opens a `MachineLink` to a daemon over SSH. The link starts agents, sends prompts, answers permission prompts, and opens terminals. |
+| `client` | `connect_machine` opens a `MachineLink` to a daemon over SSH. The link starts agents, sends prompts, answers permission prompts, and opens terminals. `RemoteWorkspace` sends the file and git requests of one workspace. |
 
 ## Agents on a machine
 
@@ -40,6 +43,13 @@ The workspace list is in `~/.stynx/workspaces.json`. When an agent starts in a f
 5. `write_terminal`, `resize_terminal`, and `unwatch_terminal` are notices. The daemon sends no reply, so input does not wait for a round trip.
 
 The daemon sends `terminals_changed` when a terminal opens or closes, and `terminal_exited` to each client that watches a terminal that stopped.
+
+## Files and git on a machine
+
+1. A `workspace` request names a workspace folder and one operation, such as `list_folder`, `load_file`, `save_file`, `search_files`, or `apply_git_action`.
+2. The daemon runs each workspace request on a blocking thread. So a long search does not stop the other requests of the connection.
+3. A save sends the fingerprint of the file that the client loaded. If the file changed on the machine, the save does not write. The reply has `conflict` set.
+4. `watch_files` starts a file watch for the connection. The daemon sends `files_changed` frames with the paths that changed. `unwatch_files` is a notice. The daemon stops each watch of a connection when the client disconnects.
 
 ## Builds
 

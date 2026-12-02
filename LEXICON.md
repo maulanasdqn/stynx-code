@@ -38,6 +38,9 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | `server` | A language server that the IDE starts for a file type. |
 | `terminal` | A shell in a PTY. The IDE shows local terminals in a panel. The daemon of a machine keeps its remote terminals. |
 | `terminal output` | The last 1 MiB of output of a remote terminal. The daemon sends it again to each client that watches the terminal. |
+| `workspace files` | The files and git state of the workspace that Code mode shows. They are on This computer or on another machine. |
+| `remote workspace` | A workspace folder on another machine, with the link to the daemon of that machine. |
+| `file update` | The new text of a file, with the fingerprint of the version that the client loaded. |
 | `machine terminal` | The terminal panel of the selected machine. It shows local shells for This computer and remote shells for another machine. |
 | `sink` | The two callbacks that get the output and the exit of a remote terminal in a client. |
 | `notice` | A request that gets no reply, such as terminal input or a resize. |
@@ -68,7 +71,7 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | Word | Meaning |
 |---|---|
 | `answer` | Send the choice of the user for a permission request or a question of an agent. |
-| `watch` | Get the history of an agent or the output of a remote terminal. Then get each new event or new output. |
+| `watch` | Get the history of an agent or the output of a remote terminal, then each new event or new output. For workspace files, get the path of each changed file. |
 | `forward` | Send a frame from one channel to the next, with no change. |
 | `bind` | Attach a listener to a socket path. |
 | `record` | Add an event to the history of an agent. |
@@ -99,7 +102,8 @@ A word in the "Technical nouns" table or the "Technical verbs" table overrides t
 | `select` | Make one option the current choice. |
 | `scroll` | Move the visible part of a view. |
 | `attach` | Add a file or an image to a message. |
-| `unwatch` | Stop the stream of a terminal to one client. The terminal continues to run. |
+| `unwatch` | Stop the stream of a terminal or of file changes to one client. The terminal continues to run. |
+| `park` | Keep the open tabs of a workspace in memory while the IDE shows another workspace. The tabs come back when the workspace shows again. |
 | `pick` | Let the user choose files or a folder in a dialog. |
 | `confirm` | Ask the user to approve an action before it runs. |
 | `paste` | Put the clipboard contents into an input. |

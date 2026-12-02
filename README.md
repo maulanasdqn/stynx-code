@@ -517,6 +517,8 @@ If the stynx version of a daemon is old, the app stops the daemon and starts the
 
 The daemon also keeps the terminals of its machine. A terminal continues to run when you close the app. When you open the terminal again, it shows the last 1 MiB of its output, then the new output.
 
+In Code mode, the explorer, the editor, search, quick open, and source control use the selected workspace of the selected machine. The daemon reads and saves the files and runs git on that machine. It also sends the paths of changed files, so open files reload when an agent or a terminal changes them. Language servers run only on This computer.
+
 On Linux, the proxy starts the daemon in a systemd user scope when it can. So the daemon continues to run after the SSH session stops, also on systems that stop user processes at logout, such as SteamOS. These systems also need lingering for your user. To turn it on, run `loginctl enable-linger` on the machine.
 
 ## Terminal sessions
@@ -618,7 +620,7 @@ Most modules use `domain/`, `application/`, and `infrastructure/` layers, where 
 | [`providers/`](providers/README.md) | `stynx-providers` | The Anthropic provider with SSE streams, the OpenAI-compatible provider, and the credentials (`auth`). |
 | [`tools/`](tools/README.md) | `stynx-tools` | 39 tools, such as file I/O, shell, web, tasks, schedules, and LSP, and the MCP tool wrapper. |
 | [`agent/`](agent/README.md) | `stynx-agent` | The app assembly, the engine with hooks and the undo stack (`engine`), compaction (`compact`), permissions (`permission`), session files (`sessions`), slash commands (`commands`), and truncus (`truncus`). |
-| [`remote/`](remote/README.md) | `stynx-remote` | The SSH hosts, the status of each machine, the install of stynx over SSH, and the `stynx serve` daemon for agents on other machines. |
+| [`remote/`](remote/README.md) | `stynx-remote` | The SSH hosts, the status of each machine, the install of stynx over SSH, and the `stynx serve` daemon for agents, terminals, files, and git on other machines. |
 | [`cli/`](cli/README.md) | `stynx-code` | The `stynx` binary: flags, the main loop, skills, and the ratatui terminal UI (`tui`). |
 | [`desktop/`](desktop/README.md) | `stynx-desktop` | The GPUI desktop app: Chat mode and Code mode, files, terminals, git, language servers, and MCP. |
 

@@ -13,7 +13,7 @@ The UI applies them to GPUI entities on the main thread.
 | Folder | Contents |
 |---|---|
 | `src/domain/` | Plain data types: UI events, session, git, LSP, and MCP models. |
-| `src/application/` | Services with no UI: the engine session and its event loop, the permission and question bridges, the workspace files, git, language servers, the MCP registry and config, and interns. The PTY code is in `stynx-remote`, so the daemon of a machine uses the same code. |
+| `src/application/` | Services with no UI: the engine session and its event loop, the permission and question bridges, `WorkspaceFiles` for the files and git of a local or remote workspace, language servers, the MCP registry and config, and interns. The PTY, file, and git code is in `stynx-remote`, so the daemon of a machine uses the same code. |
 | `src/state/` | GPUI models: `AppState` (workspace, session, settings), `ChatState` (transcript, queue, attachments, references, file changes), and `IdeState` (file tree, documents, git status, diagnostics). Also pure functions for tool titles, diffs, Q&A forms, mentions, and fuzzy search. |
 | `src/ui/` | The views: toolbar, sidebar, chat, the panel of changed files, the AI providers window in `ui/providers/`, the terminal of the selected machine in `ui/machine_terminal.rs` and `ui/remote_terminal/`, and `ui/ide/` for Code mode. |
 | `src/runtime.rs`, `src/prefs.rs` | The tokio runtime, and the app preferences in `~/.stynx/desktop.json`. |
@@ -62,6 +62,9 @@ Parts of Code mode come from [Koma](https://github.com/aula-id/koma). See `THIRD
 - MCP marketplace: Extensions → MCP searches the official registry. It adds a server to `.mcp.json` or `~/.claude/mcp.json`.
 - Interns: add, edit, and remove intern models and their API keys.
 - Stynx Agent panel: the same conversation, with the open file or the selected code as context.
+
+When you select another machine, Code mode shows the selected workspace of that machine. The explorer, the editor, search, and source control use the files and git of that machine. Language servers run only on This computer.
+The IDE keeps the open tabs of each workspace. When you select a workspace again, its tabs come back, also the tabs with changes that you did not save.
 
 ## Shortcuts
 
