@@ -1,10 +1,11 @@
+use base64::Engine as _;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use stynx_agent::host::AgentEvent;
 use stynx_agent::permission::PromptChoice;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _, AsyncWrite, AsyncWriteExt as _};
 
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -54,6 +55,13 @@ pub struct AgentSummary {
     pub error: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TerminalSummary {
+    pub id: u32,
+    pub workspace: String,
+    pub shell: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentRequest {
     pub agent_id: String,
@@ -84,6 +92,13 @@ pub enum Request {
     AnswerQuestion { agent_id: String, request_id: u64, answer: Option<String> },
     StopTurn { agent_id: String },
     CloseAgent { agent_id: String },
+    ListTerminals,
+    OpenTerminal { workspace: String, columns: u16, lines: u16 },
+    WatchTerminal { terminal_id: u32 },
+    UnwatchTerminal { terminal_id: u32 },
+    WriteTerminal { terminal_id: u32, bytes: String },
+    ResizeTerminal { terminal_id: u32, columns: u16, lines: u16 },
+    CloseTerminal { terminal_id: u32 },
     Shutdown,
 }
 
@@ -101,6 +116,8 @@ pub enum Reply {
     Workspaces { workspaces: Vec<String> },
     Started { agent: AgentSummary },
     History { events: Vec<AgentEvent>, sequence: u64 },
+    Terminals { terminals: Vec<TerminalSummary> },
+    TerminalOpened { terminal: TerminalSummary },
     Done,
     Failed { message: String },
 }
@@ -112,6 +129,9 @@ pub enum ServerFrame {
     AgentsChanged { agents: Vec<AgentSummary> },
     WorkspacesChanged { workspaces: Vec<String> },
     AgentEvent { agent_id: String, sequence: u64, event: AgentEvent },
+    TerminalsChanged { terminals: Vec<TerminalSummary> },
+    TerminalOutput { terminal_id: u32, bytes: String },
+    TerminalExited { terminal_id: u32 },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -129,6 +149,14 @@ pub enum HostOutput {
     Ready { provider: String, model: String },
     Event { event: AgentEvent },
     Failed { message: String },
+}
+
+pub fn encode_bytes(bytes: &[u8]) -> String {
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+pub fn decode_bytes(text: &str) -> Result<Vec<u8>, base64::DecodeError> {
+    base64::engine::general_purpose::STANDARD.decode(text)
 }
 
 pub async fn write_frame<T: Serialize>(writer: &mut (impl AsyncWrite + Unpin), frame: &T) -> std::io::Result<()> {

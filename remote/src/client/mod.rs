@@ -1,3 +1,4 @@
+mod terminals;
 mod transport;
 
 use std::path::PathBuf;
@@ -7,8 +8,11 @@ use stynx_agent::host::AgentEvent;
 use tokio::sync::mpsc;
 
 use crate::error::RemoteError;
-use crate::protocol::{AgentRequest, AgentSummary, MachineHello, PROTOCOL_VERSION, PermissionAnswer, Reply, Request};
+use crate::protocol::{
+    AgentRequest, AgentSummary, MachineHello, PROTOCOL_VERSION, PermissionAnswer, Reply, Request, TerminalSummary,
+};
 use crate::status::STYNX_VERSION;
+pub use terminals::TerminalSink;
 use transport::{Transport, open_transport};
 
 const RESTART_DELAY: Duration = Duration::from_millis(600);
@@ -32,6 +36,7 @@ impl MachineTarget {
 pub enum MachineEvent {
     AgentsChanged { agents: Vec<AgentSummary> },
     WorkspacesChanged { workspaces: Vec<String> },
+    TerminalsChanged { terminals: Vec<TerminalSummary> },
     Agent { agent_id: String, sequence: u64, event: AgentEvent },
     Disconnected { reason: String },
 }

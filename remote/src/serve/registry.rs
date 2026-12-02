@@ -9,6 +9,7 @@ use super::agent_process::spawn_agent_process;
 use super::folders::{read_branch, resolve_workspace};
 use super::workspaces::WorkspaceList;
 use super::history::{append_history, find_next_state, remove_request};
+use super::terminals::TerminalHost;
 use crate::protocol::{AgentCommand, AgentRequest, AgentState, AgentSummary, HostOutput, ServerFrame};
 
 const FRAME_CAPACITY: usize = 4096;
@@ -26,6 +27,7 @@ pub(super) struct AgentRegistry {
     frames: broadcast::Sender<ServerFrame>,
     next_id: AtomicU64,
     workspaces: WorkspaceList,
+    pub terminals: Arc<TerminalHost>,
     pub shutdown: Notify,
 }
 
@@ -34,7 +36,8 @@ impl AgentRegistry {
         let (frames, _) = broadcast::channel(FRAME_CAPACITY);
         let workspaces = WorkspaceList::load(stynx_dir);
         let next_id = AtomicU64::new(1);
-        Self { agents: Mutex::default(), frames, next_id, workspaces, shutdown: Notify::new() }
+        let terminals = Arc::new(TerminalHost::new(frames.clone()));
+        Self { agents: Mutex::default(), frames, next_id, workspaces, terminals, shutdown: Notify::new() }
     }
 
     pub fn list_workspaces(&self) -> Vec<String> {

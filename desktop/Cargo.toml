@@ -48,7 +48,6 @@ base64 = { workspace = true }
 futures = { workspace = true }
 ignore = "0.4"
 notify = "8"
-portable-pty = "0.9"
 regex = { workspace = true }
 lsp-types = { version = "0.97", features = ["proposed"] }
 reqwest = { workspace = true }

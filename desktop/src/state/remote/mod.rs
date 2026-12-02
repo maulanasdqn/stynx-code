@@ -149,6 +149,7 @@ impl RemoteState {
         let Some(entry) = self.machines.get_mut(machine) else { return };
         match event {
             MachineEvent::AgentsChanged { agents } => entry.agents = agents,
+            MachineEvent::TerminalsChanged { .. } => return,
             MachineEvent::WorkspacesChanged { workspaces } => {
                 entry.workspaces = workspaces;
                 self.open_first_workspace(machine, cx);

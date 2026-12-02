@@ -7666,7 +7666,6 @@ dependencies = [
  "ignore",
  "lsp-types",
  "notify 8.2.0",
- "portable-pty",
  "regex",
  "reqwest",
  "serde",
@@ -7704,12 +7703,15 @@ dependencies = [
 name = "stynx-remote"
 version = "0.34.0"
 dependencies = [
+ "base64 0.22.1",
  "glob",
+ "portable-pty",
  "reqwest",
  "serde",
  "serde_json",
  "stynx-agent",
  "stynx-core",
+ "tempfile",
  "thiserror 2.0.18",
  "tokio",
  "tracing",

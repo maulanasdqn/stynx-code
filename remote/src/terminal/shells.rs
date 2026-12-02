@@ -59,16 +59,16 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn test_zsh_wrapper_loads_user_env_and_rc() {
-        let home = tempfile::tempdir().unwrap();
-        std::fs::write(home.path().join(".zshenv"), "export ZSH=/tmp/ohmy\n").unwrap();
-        std::fs::write(home.path().join(".zshrc"), "echo \"rc:$ZSH\"\n").unwrap();
-        let dir = create_zsh_keys_dir("/bin/zsh", 9001).unwrap();
+        let home = tempfile::tempdir().expect("the test folder exists");
+        std::fs::write(home.path().join(".zshenv"), "export ZSH=/tmp/ohmy\n").expect("the test writes .zshenv");
+        std::fs::write(home.path().join(".zshrc"), "echo \"rc:$ZSH\"\n").expect("the test writes .zshrc");
+        let dir = create_zsh_keys_dir("/bin/zsh", 9001).expect("the zsh folder exists");
         let out = std::process::Command::new("/bin/zsh")
             .args(["-l", "-i", "-c", "true"])
             .env("HOME", home.path())
             .env("ZDOTDIR", &dir)
             .output()
-            .unwrap();
+            .expect("zsh did not start. Check that /bin/zsh exists");
         let _ = std::fs::remove_dir_all(dir);
         assert!(String::from_utf8_lossy(&out.stdout).contains("rc:/tmp/ohmy"), "{:?}", out);
     }
@@ -79,12 +79,12 @@ mod real_home {
     #[test]
     #[ignore = "uses the developer's real zsh config"]
     fn test_real_zsh_config_loads_cleanly() {
-        let dir = super::create_zsh_keys_dir("/bin/zsh", 9002).unwrap();
+        let dir = super::create_zsh_keys_dir("/bin/zsh", 9002).expect("the zsh folder exists");
         let out = std::process::Command::new("/bin/zsh")
             .args(["-l", "-i", "-c", "echo ZSH=$ZSH"])
             .env("ZDOTDIR", &dir)
             .output()
-            .unwrap();
+            .expect("zsh did not start. Check that /bin/zsh exists");
         let _ = std::fs::remove_dir_all(dir);
         let stderr = String::from_utf8_lossy(&out.stderr);
         println!("stdout: {}\nstderr: {stderr}", String::from_utf8_lossy(&out.stdout));

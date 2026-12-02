@@ -16,8 +16,7 @@ use gpui_kit::{
     AppContext as _, Context, Entity, EventEmitter, Focusable as _, SharedString, Subscription, Window,
 };
 
-use crate::application::terminal::manager::TerminalRegistry;
-use crate::application::terminal::shells::detect_shell;
+use stynx_remote::terminal::{TerminalRegistry, detect_shell};
 use pty::Pty;
 use view::{GridSize, TerminalEvent, TerminalView};
 

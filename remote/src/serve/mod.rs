@@ -4,6 +4,8 @@ mod daemon_process;
 mod folders;
 mod history;
 mod registry;
+mod terminal_output;
+mod terminals;
 mod workspaces;
 
 use std::os::unix::fs::PermissionsExt as _;
@@ -42,6 +44,7 @@ pub async fn run_daemon() -> Result<(), RemoteError> {
     registry.shutdown.notified().await;
     acceptor.abort();
     registry.close_all();
+    registry.terminals.close_all();
     let _ = std::fs::remove_file(&path);
     log_daemon_event("Stopped the stynx daemon", &path);
     Ok(())

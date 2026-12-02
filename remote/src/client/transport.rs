@@ -8,6 +8,7 @@ use tokio::io::{AsyncBufReadExt as _, BufReader};
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
 use tokio::sync::{mpsc, oneshot};
 
+use super::terminals::{Sinks, send_output, finish_all_terminals, finish_terminal};
 use super::{MachineEvent, MachineTarget};
 use crate::error::RemoteError;
 use crate::protocol::{Reply, Request, RequestFrame, ServerFrame, read_frame, write_frame};
@@ -24,6 +25,7 @@ pub(super) struct Transport {
     pending: Pending,
     next_id: AtomicU64,
     stderr_tail: Arc<Mutex<String>>,
+    pub(super) sinks: Sinks,
     _child: Mutex<Child>,
 }
 
@@ -31,9 +33,10 @@ struct ReaderParts {
     pending: Pending,
     events: mpsc::UnboundedSender<MachineEvent>,
     stderr_tail: Arc<Mutex<String>>,
+    sinks: Sinks,
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -44,13 +47,14 @@ pub(super) fn open_transport(target: &MachineTarget) -> Result<(Transport, mpsc:
     };
     let (frames, frame_receiver) = mpsc::unbounded_channel();
     let (events, event_receiver) = mpsc::unbounded_channel();
-    let parts = ReaderParts { pending: Pending::default(), events, stderr_tail: Arc::default() };
+    let parts = ReaderParts { pending: Pending::default(), events, stderr_tail: Arc::default(), sinks: Sinks::default() };
     let transport = Transport {
         name: target.name(),
         frames,
         pending: parts.pending.clone(),
         next_id: AtomicU64::new(1),
         stderr_tail: parts.stderr_tail.clone(),
+        sinks: parts.sinks.clone(),
         _child: Mutex::new(child),
     };
     tokio::spawn(write_requests(stdin, frame_receiver));
@@ -90,26 +94,45 @@ async fn read_stderr(stderr: ChildStderr, tail: Arc<Mutex<String>>) {
 async fn read_frames(stdout: ChildStdout, parts: ReaderParts) {
     let mut reader = BufReader::new(stdout);
     while let Ok(Some(frame)) = read_frame::<ServerFrame>(&mut reader).await {
-        let event = match frame {
-            ServerFrame::Reply { id, reply } => {
-                if let Some(sender) = lock(&parts.pending).remove(&id) {
-                    let _ = sender.send(reply);
-                }
-                continue;
-            }
-            ServerFrame::AgentsChanged { agents } => MachineEvent::AgentsChanged { agents },
-            ServerFrame::WorkspacesChanged { workspaces } => MachineEvent::WorkspacesChanged { workspaces },
-            ServerFrame::AgentEvent { agent_id, sequence, event } => MachineEvent::Agent { agent_id, sequence, event },
-        };
-        let _ = parts.events.send(event);
+        if let Some(event) = apply_frame(frame, &parts) {
+            let _ = parts.events.send(event);
+        }
     }
     lock(&parts.pending).clear();
+    finish_all_terminals(&parts.sinks);
     tokio::time::sleep(Duration::from_millis(100)).await;
     let reason = lock(&parts.stderr_tail).clone();
     let _ = parts.events.send(MachineEvent::Disconnected { reason });
 }
 
+fn apply_frame(frame: ServerFrame, parts: &ReaderParts) -> Option<MachineEvent> {
+    match frame {
+        ServerFrame::Reply { id, reply } => {
+            if let Some(sender) = lock(&parts.pending).remove(&id) {
+                let _ = sender.send(reply);
+            }
+            None
+        }
+        ServerFrame::TerminalOutput { terminal_id, bytes } => {
+            send_output(&parts.sinks, terminal_id, &bytes);
+            None
+        }
+        ServerFrame::TerminalExited { terminal_id } => {
+            finish_terminal(&parts.sinks, terminal_id);
+            None
+        }
+        ServerFrame::AgentsChanged { agents } => Some(MachineEvent::AgentsChanged { agents }),
+        ServerFrame::WorkspacesChanged { workspaces } => Some(MachineEvent::WorkspacesChanged { workspaces }),
+        ServerFrame::TerminalsChanged { terminals } => Some(MachineEvent::TerminalsChanged { terminals }),
+        ServerFrame::AgentEvent { agent_id, sequence, event } => Some(MachineEvent::Agent { agent_id, sequence, event }),
+    }
+}
+
 impl Transport {
+    pub(super) fn send_notice(&self, request: Request) {
+        let _ = self.frames.send(RequestFrame { id: 0, request });
+    }
+
     pub(super) async fn send_request(&self, request: Request) -> Result<Reply, RemoteError> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (sender, receiver) = oneshot::channel();

@@ -10,14 +10,15 @@ mod serve;
 mod ssh;
 mod ssh_config;
 mod status;
+pub mod terminal;
 
 pub use agent_host::{HostOptions, run_agent_host};
 pub use binary::{BINARY_DIR_ENV, fetch_stynx_binary};
-pub use client::{MachineEvent, MachineEvents, MachineLink, MachineTarget, connect_machine};
+pub use client::{MachineEvent, MachineEvents, MachineLink, MachineTarget, TerminalSink, connect_machine};
 pub use error::RemoteError;
 pub use install::{InstallReport, install_stynx};
 pub use platform::{Architecture, OperatingSystem, Platform};
-pub use protocol::{AgentRequest, AgentState, AgentSummary, MachineHello, PermissionAnswer};
+pub use protocol::{AgentRequest, AgentState, AgentSummary, MachineHello, PermissionAnswer, TerminalSummary};
 #[cfg(unix)]
 pub use serve::{run_daemon, run_stdio_proxy};
 pub use ssh::{Upload, quote_shell, run_remote_script, upload_file};
