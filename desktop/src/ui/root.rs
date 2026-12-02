@@ -11,6 +11,7 @@ use gpui_kit::{
 };
 
 use crate::state::app_state::{AppState, ViewMode};
+use crate::state::branch_watch::LocalBranches;
 use crate::state::chat::ChatState;
 use crate::state::remote::RemoteState;
 use crate::ui::actions::*;
@@ -69,7 +70,8 @@ impl StynxWindow {
         let app = cx.new(|_| AppState::new(events_tx));
         let chat = cx.new(|cx| ChatState::new(app.clone(), events_rx, cx));
         let remote = cx.new(|cx| RemoteState::new(chat.clone(), cx));
-        let parts = SidebarParts { app: app.clone(), chat: chat.clone(), remote: remote.clone() };
+        let branches = cx.new(|cx| LocalBranches::new(app.clone(), cx));
+        let parts = SidebarParts { app: app.clone(), chat: chat.clone(), remote: remote.clone(), branches };
         let sidebar = cx.new(|cx| SidebarView::new(parts, window, cx));
         let chat_view = cx.new(|cx| ChatView::new(app.clone(), chat.clone(), window, cx));
         let files = cx.new(|cx| FilesPanel::new(app.clone(), chat.clone(), cx));

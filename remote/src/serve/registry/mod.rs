@@ -1,3 +1,5 @@
+mod branches;
+
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -6,10 +8,12 @@ use stynx_agent::host::AgentEvent;
 use tokio::sync::{Notify, broadcast, mpsc};
 
 use super::agent_process::spawn_agent_process;
-use super::folders::{read_branch, resolve_workspace};
-use super::workspaces::WorkspaceList;
+use super::folders::resolve_workspace;
 use super::history::{append_history, find_next_state, remove_request};
 use super::terminals::TerminalHost;
+use super::workspaces::WorkspaceList;
+use branches::WorkspaceStatus;
+use crate::git::load_branch;
 use crate::protocol::{AgentCommand, AgentRequest, AgentState, AgentSummary, HostOutput, ServerFrame};
 
 const FRAME_CAPACITY: usize = 4096;
@@ -27,6 +31,7 @@ pub(super) struct AgentRegistry {
     frames: broadcast::Sender<ServerFrame>,
     next_id: AtomicU64,
     workspaces: WorkspaceList,
+    status: WorkspaceStatus,
     pub terminals: Arc<TerminalHost>,
     pub shutdown: Notify,
 }
@@ -37,24 +42,8 @@ impl AgentRegistry {
         let workspaces = WorkspaceList::load(stynx_dir);
         let next_id = AtomicU64::new(1);
         let terminals = Arc::new(TerminalHost::new(frames.clone()));
-        Self { agents: Mutex::default(), frames, next_id, workspaces, terminals, shutdown: Notify::new() }
-    }
-
-    pub fn list_workspaces(&self) -> Vec<String> {
-        self.workspaces.list()
-    }
-
-    pub fn add_workspace(&self, path: &str) -> Result<Vec<String>, String> {
-        let path = resolve_workspace(path)?;
-        let workspaces = self.workspaces.add(&path);
-        let _ = self.frames.send(ServerFrame::WorkspacesChanged { workspaces: workspaces.clone() });
-        Ok(workspaces)
-    }
-
-    pub fn remove_workspace(&self, path: &str) -> Vec<String> {
-        let workspaces = self.workspaces.remove(path);
-        let _ = self.frames.send(ServerFrame::WorkspacesChanged { workspaces: workspaces.clone() });
-        workspaces
+        let status = WorkspaceStatus::new(frames.clone());
+        Self { agents: Mutex::default(), frames, next_id, workspaces, status, terminals, shutdown: Notify::new() }
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<ServerFrame> {
@@ -85,13 +74,12 @@ impl AgentRegistry {
             state: AgentState::Starting,
             provider: provider.unwrap_or_default(),
             model: String::new(),
-            branch: None,
+            branch: load_branch(&path),
             error: None,
         };
         let agent = HostedAgent { summary: summary.clone(), history: Vec::new(), sequence: 0, commands: process.commands };
         self.lock().insert(id.clone(), agent);
         self.announce();
-        self.refresh_branch(id.clone());
         let registry = Arc::clone(self);
         tokio::spawn(async move {
             let mut outputs = process.outputs;
@@ -143,7 +131,7 @@ impl AgentRegistry {
             self.announce();
         }
         if next_state == Some(AgentState::Idle) {
-            self.refresh_branch(id.to_string());
+            self.refresh_agent_branches();
         }
     }
 
@@ -188,18 +176,6 @@ impl AgentRegistry {
 
     pub fn close_all(&self) {
         self.lock().clear();
-    }
-
-    fn refresh_branch(self: &Arc<Self>, id: String) {
-        let Some(workspace) = self.lock().get(&id).map(|agent| agent.summary.workspace.clone()) else { return };
-        let registry = Arc::clone(self);
-        tokio::spawn(async move {
-            let branch = read_branch(&workspace).await;
-            let is_same = registry.lock().get(&id).is_none_or(|agent| agent.summary.branch == branch);
-            if !is_same {
-                registry.update_summary(&id, |summary| summary.branch = branch);
-            }
-        });
     }
 }
 

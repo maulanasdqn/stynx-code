@@ -14,6 +14,7 @@ use crate::ui::TooltipText as _;
 use crate::ui::dialogs::confirm_destructive;
 use crate::ui::theme::Palette;
 
+use super::branch_label::render_branch;
 use super::{SidebarView, render_empty_note, render_row, render_section};
 
 impl SidebarView {
@@ -21,8 +22,10 @@ impl SidebarView {
         let app = self.app.read(cx);
         let current = app.workspace_path().map(str::to_string);
         let recents = app.recent_workspaces().to_vec();
+        let branches = self.branches.read(cx);
         let rows = recents.into_iter().map(|path| {
             let is_current = current.as_deref() == Some(path.as_str());
+            let branch = branches.find_branch(&path).map(str::to_string);
             let open = {
                 let app = self.app.clone();
                 let path = path.clone();
@@ -45,6 +48,7 @@ impl SidebarView {
                         .when(is_current, |name| name.font_weight(gpui_kit::FontWeight::SEMIBOLD))
                         .child(extract_last_component(&path).to_string()),
                 )
+                .when_some(branch, |row, branch| row.child(render_branch(&branch, palette)))
                 .when(is_current, |row| row.child(div().size(px(6.)).rounded_full().bg(palette.green)))
                 .context_menu(build_workspace_menu(self.app.clone(), path.clone()))
                 .into_any_element()

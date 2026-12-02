@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 use crate::error::RemoteError;
 use crate::protocol::{
     AgentRequest, AgentSummary, MachineHello, PROTOCOL_VERSION, PermissionAnswer, Reply, Request, TerminalSummary,
+    WorkspaceSummary,
 };
 use crate::status::STYNX_VERSION;
 pub use remote_workspace::RemoteWorkspace;
@@ -37,7 +38,7 @@ impl MachineTarget {
 #[derive(Debug, Clone)]
 pub enum MachineEvent {
     AgentsChanged { agents: Vec<AgentSummary> },
-    WorkspacesChanged { workspaces: Vec<String> },
+    WorkspacesChanged { workspaces: Vec<WorkspaceSummary> },
     TerminalsChanged { terminals: Vec<TerminalSummary> },
     FilesChanged { workspace: String, paths: Vec<String> },
     Agent { agent_id: String, sequence: u64, event: AgentEvent },
@@ -83,19 +84,19 @@ impl MachineLink {
         self.hello.version == STYNX_VERSION && self.hello.protocol == PROTOCOL_VERSION
     }
 
-    pub async fn list_workspaces(&self) -> Result<Vec<String>, RemoteError> {
+    pub async fn list_workspaces(&self) -> Result<Vec<WorkspaceSummary>, RemoteError> {
         self.send_workspace_request(Request::ListWorkspaces).await
     }
 
-    pub async fn add_workspace(&self, path: String) -> Result<Vec<String>, RemoteError> {
+    pub async fn add_workspace(&self, path: String) -> Result<Vec<WorkspaceSummary>, RemoteError> {
         self.send_workspace_request(Request::AddWorkspace { path }).await
     }
 
-    pub async fn remove_workspace(&self, path: String) -> Result<Vec<String>, RemoteError> {
+    pub async fn remove_workspace(&self, path: String) -> Result<Vec<WorkspaceSummary>, RemoteError> {
         self.send_workspace_request(Request::RemoveWorkspace { path }).await
     }
 
-    async fn send_workspace_request(&self, request: Request) -> Result<Vec<String>, RemoteError> {
+    async fn send_workspace_request(&self, request: Request) -> Result<Vec<WorkspaceSummary>, RemoteError> {
         match self.transport.send_request(request).await? {
             Reply::Workspaces { workspaces } => Ok(workspaces),
             _ => Err(self.build_unexpected()),

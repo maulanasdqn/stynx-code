@@ -1,4 +1,5 @@
 pub mod app_state;
+pub mod branch_watch;
 pub mod chat;
 pub mod diff;
 pub mod fuzzy;

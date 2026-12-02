@@ -6,6 +6,9 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _,
 };
 
+use stynx_remote::WorkspaceSummary;
+
+use super::branch_label::render_branch;
 use super::{SidebarView, add_workspace, render_empty_note, render_row, render_section};
 use crate::state::app_state::extract_last_component;
 use crate::state::remote::LinkState;
@@ -24,7 +27,10 @@ impl SidebarView {
         let rows: Vec<_> = remote
             .list_workspaces(machine)
             .iter()
-            .map(|path| self.render_remote_workspace((machine, path), selected.as_deref() == Some(path), palette))
+            .map(|summary| {
+                let is_selected = selected.as_deref() == Some(summary.path.as_str());
+                self.render_remote_workspace((machine, summary), is_selected, palette)
+            })
             .collect();
         let section = render_section("Workspace", palette);
         if let Some(note) = note {
@@ -33,8 +39,9 @@ impl SidebarView {
         section.children(rows).child(self.render_remote_add(machine, palette)).into_any_element()
     }
 
-    fn render_remote_workspace(&self, target: (&str, &str), is_selected: bool, palette: Palette) -> AnyElement {
-        let (machine, path) = target;
+    fn render_remote_workspace(&self, target: (&str, &WorkspaceSummary), is_selected: bool, palette: Palette) -> AnyElement {
+        let (machine, summary) = target;
+        let path = summary.path.as_str();
         let remote = self.remote.clone();
         let (open_machine, open_path) = (machine.to_string(), path.to_string());
         let (menu_machine, menu_path) = (machine.to_string(), path.to_string());
@@ -58,6 +65,7 @@ impl SidebarView {
                     .when(is_selected, |name| name.font_weight(FontWeight::SEMIBOLD))
                     .child(extract_last_component(path).to_string()),
             )
+            .when_some(summary.branch.as_deref(), |row, branch| row.child(render_branch(branch, palette)))
             .context_menu(move |menu, _, _| {
                 let (remote, machine, path) = (menu_remote.clone(), menu_machine.clone(), menu_path.clone());
                 menu.item(PopupMenuItem::new("Remove from list").on_click(move |_, _, cx| {

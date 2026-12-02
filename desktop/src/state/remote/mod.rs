@@ -7,7 +7,9 @@ use std::sync::Arc;
 
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 use stynx_agent::host::AgentEvent;
-use stynx_remote::{AgentSummary, MachineEvent, MachineEvents, MachineLink, MachineTarget, TerminalSummary};
+use stynx_remote::{
+    AgentSummary, MachineEvent, MachineEvents, MachineLink, MachineTarget, TerminalSummary, WorkspaceSummary,
+};
 
 use crate::runtime;
 use crate::state::chat::{ChatEvent, ChatState};
@@ -28,7 +30,7 @@ pub enum LinkState {
 struct MachineEntry {
     state: LinkState,
     agents: Vec<AgentSummary>,
-    workspaces: Vec<String>,
+    workspaces: Vec<WorkspaceSummary>,
     terminals: Vec<TerminalSummary>,
     _pump: Option<Task<()>>,
 }
@@ -57,7 +59,7 @@ struct Connected {
     link: Arc<MachineLink>,
     events: MachineEvents,
     agents: Vec<AgentSummary>,
-    workspaces: Vec<String>,
+    workspaces: Vec<WorkspaceSummary>,
     terminals: Vec<TerminalSummary>,
 }
 
@@ -104,7 +106,7 @@ impl RemoteState {
         self.machines.get(machine).map_or(&[], |entry| entry.agents.as_slice())
     }
 
-    pub fn list_workspaces(&self, machine: &str) -> &[String] {
+    pub fn list_workspaces(&self, machine: &str) -> &[WorkspaceSummary] {
         self.machines.get(machine).map_or(&[], |entry| entry.workspaces.as_slice())
     }
 

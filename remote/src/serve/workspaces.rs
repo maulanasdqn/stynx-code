@@ -41,21 +41,19 @@ impl WorkspaceList {
         self.lock().clone()
     }
 
-    pub fn add(&self, path: &Path) -> Vec<String> {
+    pub fn add(&self, path: &Path) {
         let path = path.display().to_string();
         let mut paths = self.lock();
         if !paths.contains(&path) {
             paths.push(path);
             self.save(&paths);
         }
-        paths.clone()
     }
 
-    pub fn remove(&self, path: &str) -> Vec<String> {
+    pub fn remove(&self, path: &str) {
         let mut paths = self.lock();
         paths.retain(|known| known != path);
         self.save(&paths);
-        paths.clone()
     }
 
     fn save(&self, paths: &[String]) {
@@ -91,11 +89,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("stynx-workspaces-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("the test folder exists");
         let list = WorkspaceList::load(Some(dir.clone()));
-        assert_eq!(list.add(&dir), vec![dir.display().to_string()]);
-        assert_eq!(list.add(&dir).len(), 1);
+        list.add(&dir);
+        list.add(&dir);
+        assert_eq!(list.list(), vec![dir.display().to_string()]);
         let reloaded = WorkspaceList::load(Some(dir.clone()));
         assert_eq!(reloaded.list(), vec![dir.display().to_string()]);
-        assert!(reloaded.remove(&dir.display().to_string()).is_empty());
+        reloaded.remove(&dir.display().to_string());
+        assert!(reloaded.list().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

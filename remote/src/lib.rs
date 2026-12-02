@@ -22,7 +22,9 @@ pub use client::{
 pub use error::RemoteError;
 pub use install::{InstallReport, install_stynx};
 pub use platform::{Architecture, OperatingSystem, Platform};
-pub use protocol::{AgentRequest, AgentState, AgentSummary, MachineHello, PermissionAnswer, TerminalSummary};
+pub use protocol::{
+    AgentRequest, AgentState, AgentSummary, MachineHello, PermissionAnswer, TerminalSummary, WorkspaceSummary,
+};
 #[cfg(unix)]
 pub use serve::{run_daemon, run_stdio_proxy};
 pub use ssh::{Upload, quote_shell, run_remote_script, upload_file};

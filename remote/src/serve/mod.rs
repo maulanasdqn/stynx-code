@@ -39,6 +39,7 @@ pub async fn run_daemon() -> Result<(), RemoteError> {
     let listener = bind_socket(&path)?;
     let stynx_dir = path.parent().map(Path::to_path_buf);
     let registry = Arc::new(AgentRegistry::new(stynx_dir));
+    registry.start_branch_watch();
     log_daemon_event("Started the stynx daemon", &path);
     let acceptor = tokio::spawn(accept_connections(listener, Arc::clone(&registry)));
     registry.shutdown.notified().await;

@@ -1,5 +1,6 @@
 mod add_workspace;
 mod agent_settings;
+mod branch_label;
 mod machines;
 mod reference_section;
 mod remote_agent_row;
@@ -16,6 +17,7 @@ use gpui_kit::{
 };
 
 use crate::state::app_state::{AppState, ModeChoice};
+use crate::state::branch_watch::LocalBranches;
 use machines::MachinesView;
 use crate::state::remote::{MachineChoice, RemoteState};
 use crate::state::chat::ChatState;
@@ -28,6 +30,7 @@ pub struct SidebarParts {
     pub app: Entity<AppState>,
     pub chat: Entity<ChatState>,
     pub remote: Entity<RemoteState>,
+    pub branches: Entity<LocalBranches>,
 }
 
 pub struct SidebarView {
@@ -39,13 +42,14 @@ pub struct SidebarView {
     model_input: Entity<InputState>,
     machines: Entity<MachinesView>,
     remote: Entity<RemoteState>,
+    branches: Entity<LocalBranches>,
     synced_info: Option<SyncedInfo>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl SidebarView {
     pub fn new(parts: SidebarParts, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let SidebarParts { app, chat, remote } = parts;
+        let SidebarParts { app, chat, remote, branches } = parts;
         let provider = cx.new(|cx| SelectState::new(Choices::new(), None, window, cx));
         let model = cx.new(|cx| SelectState::new(Choices::new(), None, window, cx));
         let modes: Choices = ModeChoice::ALL.iter().map(|mode| mode.label().into()).collect();
@@ -56,6 +60,7 @@ impl SidebarView {
         let subscriptions = vec![
             cx.observe_in(&app, window, |this, _, window, cx| this.sync(window, cx)),
             cx.observe(&remote, |_, _, cx| cx.notify()),
+            cx.observe(&branches, |_, _, cx| cx.notify()),
             cx.subscribe_in(&provider, window, |this, _, event: &SelectEvent<Choices>, _, cx| {
                 this.apply_provider_choice(event, cx)
             }),
@@ -66,10 +71,7 @@ impl SidebarView {
                 this.apply_mode_choice(event, cx)
             }),
             cx.subscribe_in(&model_input, window, |this, input, event: &InputEvent, _, cx| {
-                if let InputEvent::PressEnter { .. } = event {
-                    let value = input.read(cx).value().to_string();
-                    this.app.update(cx, |app, cx| app.set_model(&value, cx));
-                }
+                this.apply_model_input(input, event, cx)
             }),
         ];
 
@@ -82,6 +84,7 @@ impl SidebarView {
             model_input,
             machines,
             remote,
+            branches,
             synced_info: None,
             _subscriptions: subscriptions,
         }
@@ -101,6 +104,12 @@ impl SidebarView {
             let choice = choice.to_string();
             self.app.update(cx, |app, cx| app.set_model(&choice, cx));
         }
+    }
+
+    fn apply_model_input(&self, input: &Entity<InputState>, event: &InputEvent, cx: &mut Context<Self>) {
+        let InputEvent::PressEnter { .. } = event else { return };
+        let value = input.read(cx).value().to_string();
+        self.app.update(cx, |app, cx| app.set_model(&value, cx));
     }
 
     fn apply_mode_choice(&self, event: &SelectEvent<Choices>, cx: &mut Context<Self>) {

@@ -1,5 +1,5 @@
 use gpui_kit::{Context, Task};
-use stynx_remote::AgentSummary;
+use stynx_remote::{AgentSummary, WorkspaceSummary};
 
 use super::RemoteState;
 use crate::runtime;
@@ -52,8 +52,9 @@ impl RemoteState {
 
     pub(super) fn open_selected_workspace(&mut self, machine: &str, cx: &mut Context<Self>) {
         let workspaces = self.list_workspaces(machine);
-        let remembered = self.find_selected_workspace(machine).filter(|path| workspaces.iter().any(|known| known == path));
-        let Some(workspace) = remembered.or_else(|| workspaces.first().map(String::as_str)) else { return };
+        let remembered =
+            self.find_selected_workspace(machine).filter(|path| workspaces.iter().any(|known| known.path == *path));
+        let Some(workspace) = remembered.or_else(|| workspaces.first().map(|first| first.path.as_str())) else { return };
         let workspace = workspace.to_string();
         self.select_workspace(machine, workspace, cx);
     }
@@ -88,7 +89,8 @@ impl RemoteState {
             let added = runtime::run(async move {
                 let before = link.list_workspaces().await.map_err(|err| err.to_string())?;
                 let after = link.add_workspace(path).await.map_err(|err| err.to_string())?;
-                Ok(after.into_iter().find(|path| !before.contains(path)))
+                let is_new = |summary: &WorkspaceSummary| !before.iter().any(|known| known.path == summary.path);
+                Ok(after.into_iter().find(is_new).map(|summary| summary.path))
             })
             .await?;
             if let Some(workspace) = added {
