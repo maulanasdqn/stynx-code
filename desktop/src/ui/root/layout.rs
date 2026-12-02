@@ -11,10 +11,29 @@ use gpui_kit::component::button::Button;
 use crate::state::app_state::{AppState, ViewMode};
 use crate::ui::theme::{self, Palette};
 use crate::ui::providers::OpenRequest;
+use crate::state::remote::MachineChoice;
+use crate::ui::machine_view;
 
 use super::StynxWindow;
 
 impl StynxWindow {
+    fn render_chat_column(&self, cx: &mut Context<Self>) -> AnyElement {
+        let palette = *theme::get_palette(cx);
+        let remote = self.remote.read(cx);
+        if let MachineChoice::Remote(machine) = remote.selected()
+            && self.chat.read(cx).remote().is_none()
+        {
+            let placeholder = machine_view::render_placeholder(machine, remote.find_link_state(machine), palette);
+            return v_flex().flex_1().min_w(px(400.)).min_h_0().child(placeholder).into_any_element();
+        }
+        v_flex()
+            .flex_1()
+            .min_w(px(400.))
+            .min_h_0()
+            .child(div().flex_1().min_h_0().flex().child(self.chat_view.clone()))
+            .into_any_element()
+    }
+
     pub(super) fn render_body(&self, cx: &mut Context<Self>) -> AnyElement {
         let app = self.app.read(cx);
         let mode = app.view_mode();
@@ -32,7 +51,7 @@ impl StynxWindow {
                 .flex_1()
                 .min_h_0()
                 .items_stretch()
-                .child(div().flex_1().min_w(px(400.)).flex().child(self.chat_view.clone()))
+                .child(self.render_chat_column(cx))
                 .when(show_files, |row| {
                     row.child(
                         div()

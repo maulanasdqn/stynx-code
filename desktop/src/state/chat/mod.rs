@@ -2,6 +2,7 @@ mod attachments;
 mod events;
 mod file_changes;
 mod reference_sources;
+mod remote;
 mod send_queue;
 mod session_replay;
 mod tool_cards;
@@ -12,7 +13,7 @@ use futures::StreamExt as _;
 use futures::channel::mpsc::UnboundedReceiver;
 use gpui_kit::{Context, Entity, EventEmitter, SharedString, Task};
 
-use crate::domain::ui_event::UiEvent;
+use stynx_agent::host::AgentEvent;
 use crate::state::app_state::{AppEvent, AppState};
 use crate::state::prompt_history::PromptHistory;
 use crate::state::references::Reference;
@@ -20,6 +21,7 @@ use crate::state::references::Reference;
 pub use attachments::Attachment;
 pub use events::{PermissionPrompt, QuestionPrompt};
 pub use file_changes::{ChangeKind, FileChange};
+pub use remote::RemoteAgent;
 pub use send_queue::{MessageContext, Queued};
 pub use tool_cards::ToolCard;
 
@@ -50,6 +52,7 @@ pub enum ChatEvent {
     FocusComposer,
     AgentEdited(String),
     ChangeRecorded,
+    RemoteAgentStarted { machine: String, agent: stynx_remote::AgentSummary },
 }
 
 pub struct ChatState {
@@ -70,6 +73,8 @@ pub struct ChatState {
     tool_inputs: HashMap<String, String>,
     next_id: u64,
     generation: u64,
+    remote: Option<RemoteAgent>,
+    stash: Option<remote::LocalStash>,
     _pump: Task<()>,
     _subscription: gpui_kit::Subscription,
 }
@@ -79,12 +84,12 @@ impl EventEmitter<ChatEvent> for ChatState {}
 impl ChatState {
     pub fn new(
         app: Entity<AppState>,
-        events: UnboundedReceiver<UiEvent>,
+        events: UnboundedReceiver<AgentEvent>,
         cx: &mut Context<Self>,
     ) -> Self {
         let pump = Self::spawn_event_pump(events, cx);
         let subscription = cx.subscribe(&app, |chat, _, event, cx| match event {
-            AppEvent::SessionStarted { workspace_changed: true } => chat.reset(cx),
+            AppEvent::SessionStarted { workspace_changed: true } => chat.discard_local(cx),
             AppEvent::SessionStarted { .. } => {}
         });
         Self {
@@ -105,12 +110,14 @@ impl ChatState {
             tool_inputs: HashMap::new(),
             next_id: 0,
             generation: 0,
+            remote: None,
+            stash: None,
             _pump: pump,
             _subscription: subscription,
         }
     }
 
-    fn spawn_event_pump(events: UnboundedReceiver<UiEvent>, cx: &mut Context<Self>) -> Task<()> {
+    fn spawn_event_pump(events: UnboundedReceiver<AgentEvent>, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             let mut events = events;
             while let Some(first) = events.next().await {
@@ -121,7 +128,7 @@ impl ChatState {
                 let alive = this
                     .update(cx, |chat, cx| {
                         for event in batch {
-                            chat.apply_event(event, cx);
+                            chat.apply_local_event(event, cx);
                         }
                         cx.notify();
                     })

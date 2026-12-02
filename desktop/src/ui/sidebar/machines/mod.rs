@@ -3,10 +3,11 @@ mod row;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
-use gpui_kit::{Context, FontWeight, IntoElement, ParentElement as _, Render, Styled as _, Window, div};
+use gpui_kit::{Context, Entity, FontWeight, IntoElement, ParentElement as _, Render, Styled as _, Window, div};
 use stynx_remote::{InstallReport, MachineStatus, SshHost};
 
 use crate::application::machines::{fetch_status, install};
+use crate::state::remote::{LinkState, MachineChoice, RemoteState};
 use crate::ui::theme::{self, Palette};
 
 #[derive(Debug, Clone)]
@@ -29,16 +30,18 @@ struct MachineRow {
 }
 
 pub struct MachinesView {
+    remote: Entity<RemoteState>,
     rows: Vec<MachineRow>,
 }
 
 impl MachinesView {
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub fn new(remote: Entity<RemoteState>, cx: &mut Context<Self>) -> Self {
+        cx.observe(&remote, |_, _, cx| cx.notify()).detach();
         let rows = stynx_remote::list_ssh_hosts()
             .into_iter()
             .map(|host| MachineRow { host, state: MachineState::Waiting })
             .collect();
-        let mut view = Self { rows };
+        let mut view = Self { remote, rows };
         view.refresh(cx);
         view
     }
@@ -58,9 +61,28 @@ impl MachinesView {
     }
 
     fn apply_update(&mut self, update: MachineUpdate, cx: &mut Context<Self>) {
+        let is_current = matches!(&update.state, MachineState::Online(status) if status.is_current());
         let Some(row) = self.find_row(&update.alias) else { return };
         row.state = update.state;
+        if is_current {
+            self.remote.update(cx, |remote, cx| remote.connect(update.alias, cx));
+        }
         cx.notify();
+    }
+
+    fn build_flags(&self, alias: &str, palette: Palette, cx: &Context<Self>) -> row::RowFlags {
+        let remote = self.remote.read(cx);
+        let link_error = match remote.find_link_state(alias) {
+            Some(LinkState::Failed(error)) => Some(error.clone()),
+            _ => None,
+        };
+        let is_selected = *remote.selected() == MachineChoice::Remote(alias.to_string());
+        let activity = row::format_activity(remote.list_agents(alias));
+        row::RowFlags { palette, is_selected, activity, link_error }
+    }
+
+    fn select(&mut self, choice: MachineChoice, cx: &mut Context<Self>) {
+        self.remote.update(cx, |remote, cx| remote.select_machine(choice, cx));
     }
 
     fn install_on(&mut self, alias: String, cx: &mut Context<Self>) {
@@ -118,11 +140,13 @@ fn build_install_state(result: Result<InstallReport, String>) -> MachineState {
 impl Render for MachinesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = *theme::get_palette(cx);
-        let rows: Vec<_> = self.rows.iter().map(|row| row::render_machine(row, palette, cx)).collect();
+        let flags: Vec<_> = self.rows.iter().map(|row| self.build_flags(&row.host.alias, palette, cx)).collect();
+        let rows: Vec<_> = self.rows.iter().zip(flags).map(|(row, flags)| row::render_machine(row, flags, cx)).collect();
+        let is_local = *self.remote.read(cx).selected() == MachineChoice::Local;
         v_flex()
             .gap_0p5()
             .child(self.render_header(palette, cx))
-            .child(row::render_local_machine(palette))
+            .child(row::render_local_machine((palette, is_local), cx))
             .children(rows)
     }
 }

@@ -7,4 +7,5 @@ pub mod mentions;
 pub mod prompt_history;
 pub mod qa;
 pub mod references;
+pub mod remote;
 pub mod tool_title;

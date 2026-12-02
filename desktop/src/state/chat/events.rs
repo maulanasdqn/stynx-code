@@ -1,7 +1,7 @@
 use gpui_kit::Context;
 use stynx_agent::permission::PromptChoice;
 
-use crate::domain::ui_event::UiEvent;
+use stynx_agent::host::AgentEvent;
 use crate::state::qa::{self, QaQuestion};
 
 use super::tool_cards::{TOOL_DETAIL_CHARS, truncate_front};
@@ -40,46 +40,47 @@ impl ChatState {
             )
     }
 
-    pub(super) fn apply_event(&mut self, event: UiEvent, cx: &mut Context<Self>) {
+    pub(super) fn apply_event(&mut self, event: AgentEvent, cx: &mut Context<Self>) {
         self.reset_overload_status(&event, cx);
         match event {
-            UiEvent::TextDelta { text } => self.append_delta(StreamKind::Assistant, &text),
-            UiEvent::ThinkingDelta { text } => self.append_delta(StreamKind::Thinking, &text),
-            UiEvent::ToolStart { name, id } => self.start_tool(name, id),
-            UiEvent::ToolInput { json_chunk } => self.append_tool_input(&json_chunk),
-            UiEvent::ToolOutput { name, chunk } => self.append_tool_output(&name, &chunk),
-            UiEvent::ToolResult { name, output, is_error } => {
+            AgentEvent::TextDelta { text } => self.append_delta(StreamKind::Assistant, &text),
+            AgentEvent::ThinkingDelta { text } => self.append_delta(StreamKind::Thinking, &text),
+            AgentEvent::ToolStart { name, id } => self.start_tool(name, id),
+            AgentEvent::ToolInput { json_chunk } => self.append_tool_input(&json_chunk),
+            AgentEvent::ToolOutput { name, chunk } => self.append_tool_output(&name, &chunk),
+            AgentEvent::ToolResult { name, output, is_error } => {
                 self.finish_tool(&name, &output, is_error, cx)
             }
-            UiEvent::Usage { input_tokens, output_tokens } => {
+            AgentEvent::Usage { input_tokens, output_tokens } => {
                 self.tokens = (input_tokens, output_tokens)
             }
-            UiEvent::PermissionRequest { id, tool_name, description } => {
+            AgentEvent::PermissionRequest { id, tool_name, description } => {
                 self.permission = Some(PermissionPrompt { id, tool_name, description })
             }
-            UiEvent::AskUserRequest { id, question } => {
+            AgentEvent::AskUserRequest { id, question } => {
                 let qa = qa::parse(&question);
                 self.question = Some(QuestionPrompt { id, question, qa });
             }
-            UiEvent::WorkspaceMessageRequest { id, .. } => self.respond_workspace_message(id, cx),
-            UiEvent::RetryNotice { attempt, max_attempts, delay_ms, .. } => {
+            AgentEvent::WorkspaceMessageRequest { id, .. } => self.respond_workspace_message(id, cx),
+            AgentEvent::RetryNotice { attempt, max_attempts, delay_ms, .. } => {
                 self.set_status(format_retry_status(attempt, max_attempts, delay_ms), cx)
             }
-            UiEvent::Error { message } => self.push_stream_error(message),
-            UiEvent::Compacted { original_turns } => self.push_compact(original_turns),
-            UiEvent::ModeChanged { mode } => {
+            AgentEvent::Error { message } => self.push_stream_error(message),
+            AgentEvent::Compacted { original_turns } => self.push_compact(original_turns),
+            AgentEvent::ModeChanged { mode } => {
                 self.app.update(cx, |app, cx| app.on_mode_changed(&mode, cx))
             }
-            UiEvent::Idle => self.on_idle(cx),
-            UiEvent::TurnComplete
-            | UiEvent::HookOutput { .. }
-            | UiEvent::SubAgentProgress { .. }
-            | UiEvent::SubAgentDone { .. } => {}
+            AgentEvent::Idle => self.on_idle(cx),
+            AgentEvent::TurnComplete
+            | AgentEvent::UserPrompt { .. }
+            | AgentEvent::HookOutput { .. }
+            | AgentEvent::SubAgentProgress { .. }
+            | AgentEvent::SubAgentDone { .. } => {}
         }
     }
 
-    fn reset_overload_status(&self, event: &UiEvent, cx: &mut Context<Self>) {
-        if !matches!(event, UiEvent::RetryNotice { .. })
+    fn reset_overload_status(&self, event: &AgentEvent, cx: &mut Context<Self>) {
+        if !matches!(event, AgentEvent::RetryNotice { .. })
             && self.app.read(cx).status().starts_with("Overloaded")
         {
             self.set_status("Thinking…", cx);
@@ -152,6 +153,10 @@ impl ChatState {
 
     pub fn respond_permission(&mut self, choice: PromptChoice, cx: &mut Context<Self>) {
         let Some(prompt) = self.permission.take() else { return };
+        if self.answer_remote_permission((prompt.id, choice), cx) {
+            cx.notify();
+            return;
+        }
         if let Some(session) = self.app.read(cx).session() {
             session.respond_permission(prompt.id, choice);
         }
@@ -160,6 +165,10 @@ impl ChatState {
 
     pub fn respond_question(&mut self, answer: Option<String>, cx: &mut Context<Self>) {
         let Some(prompt) = self.question.take() else { return };
+        if self.answer_remote_question((prompt.id, answer.clone()), cx) {
+            cx.notify();
+            return;
+        }
         if let Some(session) = self.app.read(cx).session() {
             session.respond_ask_user(prompt.id, answer);
         }

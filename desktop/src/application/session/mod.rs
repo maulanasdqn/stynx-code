@@ -1,21 +1,18 @@
 mod history;
 
-use std::collections::HashMap;
 use std::sync::atomic::AtomicU8;
 use std::sync::{Arc, Mutex as StdMutex};
 
 use stynx_agent::engine::QueryEngine;
+use stynx_agent::host::{EventSink, Responders, TurnContext, cancel_turn, install_bridges};
 use stynx_agent::sessions::SessionRepository;
 use stynx_agent::permission::PromptChoice;
 use stynx_providers::AnthropicProvider;
 use stynx_core::{Conversation, Provider};
-use tokio::sync::{Mutex, oneshot};
+use tokio::sync::Mutex;
 
 use crate::domain::models::{InternSummary, SessionSettings};
 
-pub type PromptResponders = Arc<StdMutex<HashMap<u64, oneshot::Sender<PromptChoice>>>>;
-pub type QuestionResponders = Arc<StdMutex<HashMap<u64, oneshot::Sender<Option<String>>>>>;
-pub type WorkspaceResponders = Arc<StdMutex<HashMap<u64, oneshot::Sender<String>>>>;
 
 pub struct Session {
     pub engine: Arc<QueryEngine>,
@@ -28,9 +25,7 @@ pub struct Session {
     pub anthropic: Option<Arc<AnthropicProvider>>,
     pub session_repo: Arc<dyn SessionRepository>,
     pub current_session_id: Arc<StdMutex<Option<String>>>,
-    pub prompt_responders: PromptResponders,
-    pub question_responders: QuestionResponders,
-    pub workspace_responders: WorkspaceResponders,
+    pub responders: Responders,
     pub current_task: Arc<StdMutex<Option<tokio::task::AbortHandle>>>,
 }
 
@@ -73,14 +68,14 @@ pub fn list_interns() -> Vec<InternSummary> {
 pub async fn start(
     workspace_path: Option<String>,
     provider: Option<String>,
-    sink: crate::application::bridges::EventSink,
+    sink: EventSink,
 ) -> Result<Arc<Session>, String> {
     let path = resolve_workspace_path(workspace_path)?;
 
     let mut options = stynx_agent::AppOptions::new(path.clone());
     options.provider_override = provider;
     let handles = stynx_agent::build_app(options).await?;
-    let responders = crate::application::bridges::install(&handles, sink);
+    let responders = install_bridges(&handles, sink);
 
     let system_prompt = handles.system_prompt;
     let anthropic = handles.anthropic.clone();
@@ -103,9 +98,7 @@ pub async fn start(
         anthropic,
         session_repo: handles.session_repo,
         current_session_id: Arc::new(StdMutex::new(None)),
-        prompt_responders: responders.prompt,
-        question_responders: responders.question,
-        workspace_responders: responders.workspace,
+        responders,
         current_task: Arc::new(StdMutex::new(None)),
     }))
 }
@@ -122,28 +115,31 @@ fn resolve_workspace_path(workspace_path: Option<String>) -> Result<String, Stri
 }
 
 impl Session {
-    pub fn cancel(&self) {
-        if let Some(handle) = self.current_task.lock().unwrap().take() {
-            handle.abort();
+    pub fn build_turn_context(&self) -> TurnContext {
+        TurnContext {
+            engine: self.engine.clone(),
+            conversation: self.conversation.clone(),
+            session_repo: self.session_repo.clone(),
+            current_session_id: self.current_session_id.clone(),
+            workspace_path: self.workspace_path.clone(),
+            current_task: self.current_task.clone(),
         }
+    }
+
+    pub fn cancel(&self) {
+        cancel_turn(&self.build_turn_context());
     }
 
     pub fn respond_permission(&self, id: u64, choice: PromptChoice) {
-        if let Some(responder) = self.prompt_responders.lock().unwrap().remove(&id) {
-            let _ = responder.send(choice);
-        }
+        self.responders.answer_permission(id, choice);
     }
 
     pub fn respond_ask_user(&self, id: u64, answer: Option<String>) {
-        if let Some(responder) = self.question_responders.lock().unwrap().remove(&id) {
-            let _ = responder.send(answer);
-        }
+        self.responders.answer_question(id, answer);
     }
 
     pub fn respond_workspace_message(&self, id: u64, reply: String) {
-        if let Some(responder) = self.workspace_responders.lock().unwrap().remove(&id) {
-            let _ = responder.send(reply);
-        }
+        self.responders.answer_workspace_message(id, reply);
     }
 
     pub fn set_model(&self, model: &str) -> String {

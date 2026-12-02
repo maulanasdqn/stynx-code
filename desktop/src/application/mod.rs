@@ -1,4 +1,3 @@
-pub mod bridges;
 pub mod dispatch;
 pub mod env_path;
 pub mod git;

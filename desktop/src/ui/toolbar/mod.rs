@@ -1,8 +1,10 @@
+mod titles;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonGroup, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::component::{Disableable as _, Selectable as _, Sizable as _, TitleBar, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Selectable as _, Sizable as _, TitleBar, h_flex};
 use gpui_kit::{
     App, Entity, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,
@@ -11,12 +13,11 @@ use gpui_kit::{
 use crate::domain::models::SessionSummary;
 use crate::state::app_state::{AppState, ViewMode};
 use crate::state::chat::ChatState;
-use crate::ui::brand::render_mark;
 use crate::ui::theme::{self, Palette};
 use crate::ui::providers::OpenRequest;
+use titles::TitleText;
 
 pub const TOOLBAR_HEIGHT: f32 = 52.;
-const TITLE_MARK_SIZE: f32 = 26.;
 
 pub fn render(
     app: &Entity<AppState>,
@@ -28,11 +29,11 @@ pub fn render(
     let state = app.read(cx);
     let streaming = chat.read(cx).is_streaming();
     let mode = state.view_mode();
-    let subtitle = get_subtitle(state);
+    let TitleText { subtitle, status, is_remote } = titles::build_title_text(state, chat.read(cx));
 
     let sidebar_toggle = render_sidebar_toggle(app, state.show_sidebar());
     let mode_switch = render_mode_switch(app, mode);
-    let status_pill = render_status_pill(state.status().clone(), streaming, palette);
+    let status_pill = render_status_pill(status, streaming, palette);
     let providers = render_providers_button(app);
     let history = render_history_button(app, chat, streaming);
     let new_session = render_new_session_button(chat, streaming);
@@ -45,7 +46,7 @@ pub fn render(
             .pr_3()
             .gap_3()
             .child(sidebar_toggle)
-            .child(render_titles(subtitle, palette))
+            .child(titles::render_titles(subtitle, palette))
             .child(mode_switch)
             .child(div().flex_1())
             .child(status_pill)
@@ -53,18 +54,10 @@ pub fn render(
                 h_flex()
                     .gap_1()
                     .child(providers)
-                    .child(history)
-                    .child(new_session)
+                    .when(!is_remote, |group| group.child(history).child(new_session))
                     .when(mode == ViewMode::Chat, |group| group.child(files_toggle)),
             ),
     )
-}
-
-fn get_subtitle(state: &AppState) -> String {
-    state
-        .session_settings()
-        .map(|info| if info.project_name.is_empty() { info.model_id.clone() } else { info.project_name.clone() })
-        .unwrap_or_default()
 }
 
 fn render_sidebar_toggle(app: &Entity<AppState>, is_visible: bool) -> impl IntoElement {
@@ -104,18 +97,6 @@ fn render_mode_switch(app: &Entity<AppState>, mode: ViewMode) -> impl IntoElemen
             let next = if selected.contains(&1) { ViewMode::Code } else { ViewMode::Chat };
             app.update(cx, |app, cx| app.set_view_mode(next, cx));
         })
-}
-
-fn render_titles(subtitle: String, palette: Palette) -> impl IntoElement {
-    let titles = v_flex()
-        .min_w_0()
-        .child(div().text_sm().font_weight(gpui_kit::FontWeight::BOLD).child("Stynx"))
-        .when(!subtitle.is_empty(), |titles| {
-            titles.child(
-                div().text_xs().text_color(palette.secondary).truncate().child(subtitle),
-            )
-        });
-    h_flex().min_w_0().gap_2().child(render_mark(TITLE_MARK_SIZE)).child(titles)
 }
 
 fn render_status_pill(status: SharedString, is_streaming: bool, palette: Palette) -> impl IntoElement {

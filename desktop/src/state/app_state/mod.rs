@@ -7,10 +7,10 @@ use futures::channel::mpsc::UnboundedSender;
 use gpui_kit::{Context, EventEmitter, SharedString, Task};
 use stynx_core::PermissionMode;
 
-use crate::application::bridges::EventSink;
+use stynx_agent::host::EventSink;
 use crate::application::session::Session;
 use crate::domain::models::{InternSummary, SessionSettings, SessionSummary};
-use crate::domain::ui_event::UiEvent;
+use stynx_agent::host::AgentEvent;
 use crate::prefs::Prefs;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,14 +70,14 @@ pub struct AppState {
     show_files: bool,
     file_index: Arc<Vec<String>>,
     pending_open: Option<String>,
-    events: UnboundedSender<UiEvent>,
+    events: UnboundedSender<AgentEvent>,
     _index_task: Option<Task<()>>,
 }
 
 impl EventEmitter<AppEvent> for AppState {}
 
 impl AppState {
-    pub fn new(events: UnboundedSender<UiEvent>) -> Self {
+    pub fn new(events: UnboundedSender<AgentEvent>) -> Self {
         let prefs = Prefs::load();
         let view_mode = if prefs.code_mode { ViewMode::Code } else { ViewMode::Chat };
         Self {

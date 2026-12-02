@@ -10,11 +10,12 @@ use gpui_kit::{
 
 use crate::state::app_state::{AppState, ViewMode};
 use crate::state::chat::ChatState;
+use crate::state::remote::RemoteState;
 use crate::ui::actions::*;
 use crate::ui::chat::ChatView;
 use crate::ui::files_panel::FilesPanel;
 use crate::ui::ide::IdeWorkspace;
-use crate::ui::sidebar::SidebarView;
+use crate::ui::sidebar::{SidebarParts, SidebarView};
 use crate::ui::{theme, toolbar};
 #[cfg(feature = "dev-screenshot")]
 use crate::ui::providers::OpenRequest;
@@ -24,9 +25,19 @@ pub struct StynxWindow {
     chat: Entity<ChatState>,
     sidebar: Entity<SidebarView>,
     chat_view: Entity<ChatView>,
+    remote: Entity<RemoteState>,
     files: Entity<FilesPanel>,
     ide: Option<Entity<IdeWorkspace>>,
     _subscriptions: Vec<Subscription>,
+}
+
+fn apply_launch(app: &Entity<AppState>, launch: crate::LaunchOptions, cx: &mut Context<StynxWindow>) {
+    app.update(cx, |app, cx| {
+        if launch.code_mode {
+            app.set_view_mode(ViewMode::Code, cx);
+        }
+        app.start(launch.workspace, cx);
+    });
 }
 
 impl StynxWindow {
@@ -35,7 +46,9 @@ impl StynxWindow {
         let (events_tx, events_rx) = mpsc::unbounded();
         let app = cx.new(|_| AppState::new(events_tx));
         let chat = cx.new(|cx| ChatState::new(app.clone(), events_rx, cx));
-        let sidebar = cx.new(|cx| SidebarView::new(app.clone(), chat.clone(), window, cx));
+        let remote = cx.new(|cx| RemoteState::new(chat.clone(), cx));
+        let parts = SidebarParts { app: app.clone(), chat: chat.clone(), remote: remote.clone() };
+        let sidebar = cx.new(|cx| SidebarView::new(parts, window, cx));
         let chat_view = cx.new(|cx| ChatView::new(app.clone(), chat.clone(), window, cx));
         let files = cx.new(|cx| FilesPanel::new(app.clone(), chat.clone(), cx));
 
@@ -47,20 +60,17 @@ impl StynxWindow {
                 cx.notify();
             }),
             cx.observe_window_appearance(window, |_, window, cx| theme::apply(window, cx)),
+            cx.observe(&remote, |_, _, cx| cx.notify()),
         ];
 
-        app.update(cx, |app, cx| {
-            if launch.code_mode {
-                app.set_view_mode(ViewMode::Code, cx);
-            }
-            app.start(launch.workspace, cx);
-        });
+        apply_launch(&app, launch, cx);
 
         let mut this = Self {
             app,
             chat,
             sidebar,
             chat_view,
+            remote,
             files,
             ide: None,
             _subscriptions: subscriptions,
@@ -79,8 +89,8 @@ impl StynxWindow {
             self.app.update(cx, |app, cx| app.set_view_mode(mode, cx));
             return;
         }
-        if step == "deny" {
-            self.chat.update(cx, |chat, cx| chat.respond_permission(stynx_agent::permission::PromptChoice::Deny, cx));
+        if let Some(choice) = crate::ui::dev_screenshot::parse_choice(step) {
+            self.chat.update(cx, |chat, cx| chat.respond_permission(choice, cx));
             return;
         }
         if step == "light" || step == "dark" {
@@ -90,6 +100,11 @@ impl StynxWindow {
         if let Some(selected) = step.strip_prefix("providers") {
             let selected = selected.strip_prefix(':').map(str::to_string);
             crate::ui::providers::open(OpenRequest { app: self.app.clone(), selected }, window, cx);
+            return;
+        }
+        if let Some(machine) = step.strip_prefix("machine:") {
+            let choice = crate::ui::dev_screenshot::parse_machine(machine);
+            self.remote.update(cx, |remote, cx| remote.select_machine(choice, cx));
             return;
         }
         if step == "sidebar" {

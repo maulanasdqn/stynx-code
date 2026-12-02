@@ -36,7 +36,10 @@ impl ChatState {
             return;
         };
         let path = path.to_string();
-        cx.emit(ChatEvent::AgentEdited(path.clone()));
+        let is_local = self.remote.is_none();
+        if is_local {
+            cx.emit(ChatEvent::AgentEdited(path.clone()));
+        }
 
         if tool == "file_edit"
             && let (Some(old), Some(new)) = (args["old_string"].as_str(), args["new_string"].as_str())
@@ -50,22 +53,28 @@ impl ChatState {
             return;
         }
 
-        if tool == "file_write" {
-            let read_path = path.clone();
-            cx.spawn(async move |this, cx| {
-                let content = runtime::run_blocking(move || read_capped(&read_path)).await;
-                this.update(cx, |chat, cx| {
-                    let lines: Vec<String> = match content {
-                        Ok(text) => text.split('\n').map(str::to_string).collect(),
-                        Err(_) => Vec::new(),
-                    };
-                    let adds = lines.len();
-                    chat.push_change(path, ChangeKind::Write, None, Some(lines), adds, 0, cx);
-                })
-                .ok();
-            })
-            .detach();
+        if tool == "file_write" && is_local {
+            self.record_local_write(path, cx);
+        } else if tool == "file_write" {
+            self.push_change(path, ChangeKind::Write, None, None, 0, 0, cx);
         }
+    }
+
+    fn record_local_write(&mut self, path: String, cx: &mut Context<Self>) {
+        let read_path = path.clone();
+        cx.spawn(async move |this, cx| {
+            let content = runtime::run_blocking(move || read_capped(&read_path)).await;
+            this.update(cx, |chat, cx| {
+                let lines: Vec<String> = match content {
+                    Ok(text) => text.split('\n').map(str::to_string).collect(),
+                    Err(_) => Vec::new(),
+                };
+                let adds = lines.len();
+                chat.push_change(path, ChangeKind::Write, None, Some(lines), adds, 0, cx);
+            })
+            .ok();
+        })
+        .detach();
     }
 
     #[allow(clippy::too_many_arguments)]

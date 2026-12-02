@@ -42,16 +42,19 @@ impl ChatState {
             cx.notify();
             return;
         }
-        self.dispatch(text, images, context, cx);
+        self.dispatch(Queued { text, images, context }, cx);
     }
 
-    fn dispatch(
-        &mut self,
-        text: String,
-        images: Vec<Attachment>,
-        context: Option<MessageContext>,
-        cx: &mut Context<Self>,
-    ) {
+    fn dispatch(&mut self, message: Queued, cx: &mut Context<Self>) {
+        if self.remote.is_some() {
+            self.send_remote(message.text, cx);
+            return;
+        }
+        self.dispatch_local(message, cx);
+    }
+
+    fn dispatch_local(&mut self, message: Queued, cx: &mut Context<Self>) {
+        let Queued { text, images, context } = message;
         let Some(session) = self.app.read(cx).session() else {
             self.push_error("No engine session — open a workspace first.".into(), cx);
             return;
@@ -94,6 +97,11 @@ impl ChatState {
         }
     }
 
+    pub fn show_error(&mut self, message: String, cx: &mut Context<Self>) {
+        self.on_idle(cx);
+        self.push_error(message, cx);
+    }
+
     fn push_error(&mut self, message: String, cx: &mut Context<Self>) {
         let id = self.next_id();
         self.feed.push(FeedItem { id, kind: FeedKind::Assistant { text: format!("⚠️ {message}") } });
@@ -101,6 +109,9 @@ impl ChatState {
     }
 
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
+        if self.stop_remote(cx) {
+            return;
+        }
         if let Some(session) = self.app.read(cx).session() {
             session.cancel();
         }
@@ -120,7 +131,7 @@ impl ChatState {
             return;
         }
         let next = self.queue.remove(0);
-        self.dispatch(next.text, next.images, next.context, cx);
+        self.dispatch(next, cx);
     }
 
     pub fn select_previous_prompt(&mut self, current: &str) -> Option<String> {

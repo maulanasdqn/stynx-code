@@ -1,6 +1,9 @@
+mod add_workspace;
 mod agent_settings;
 mod machines;
 mod reference_section;
+mod remote_agent_row;
+mod remote_sections;
 mod workspace_sessions;
 
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -14,11 +17,18 @@ use gpui_kit::{
 
 use crate::state::app_state::{AppState, ModeChoice};
 use machines::MachinesView;
+use crate::state::remote::{MachineChoice, RemoteState};
 use crate::state::chat::ChatState;
 use crate::ui::theme::{self, Palette};
 
 type Choices = Vec<SharedString>;
 type SyncedInfo = (String, String, String, Vec<String>);
+
+pub struct SidebarParts {
+    pub app: Entity<AppState>,
+    pub chat: Entity<ChatState>,
+    pub remote: Entity<RemoteState>,
+}
 
 pub struct SidebarView {
     app: Entity<AppState>,
@@ -28,26 +38,24 @@ pub struct SidebarView {
     mode: Entity<SelectState<Choices>>,
     model_input: Entity<InputState>,
     machines: Entity<MachinesView>,
+    remote: Entity<RemoteState>,
     synced_info: Option<SyncedInfo>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl SidebarView {
-    pub fn new(
-        app: Entity<AppState>,
-        chat: Entity<ChatState>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(parts: SidebarParts, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let SidebarParts { app, chat, remote } = parts;
         let provider = cx.new(|cx| SelectState::new(Choices::new(), None, window, cx));
         let model = cx.new(|cx| SelectState::new(Choices::new(), None, window, cx));
         let modes: Choices = ModeChoice::ALL.iter().map(|mode| mode.label().into()).collect();
         let mode = cx.new(|cx| SelectState::new(modes, Some(gpui_kit::component::IndexPath::new(0)), window, cx));
         let model_input = cx.new(|cx| InputState::new(window, cx).placeholder("model id"));
-        let machines = cx.new(MachinesView::new);
+        let machines = cx.new(|cx| MachinesView::new(remote.clone(), cx));
 
         let subscriptions = vec![
             cx.observe_in(&app, window, |this, _, window, cx| this.sync(window, cx)),
+            cx.observe(&remote, |_, _, cx| cx.notify()),
             cx.subscribe_in(&provider, window, |this, _, event: &SelectEvent<Choices>, _, cx| {
                 this.apply_provider_choice(event, cx)
             }),
@@ -73,6 +81,7 @@ impl SidebarView {
             mode,
             model_input,
             machines,
+            remote,
             synced_info: None,
             _subscriptions: subscriptions,
         }
@@ -123,14 +132,28 @@ impl Render for SidebarView {
                     .py_3()
                     .gap_4()
                     .text_sm()
-                    .child(self.render_workspaces(palette, cx))
                     .child(self.machines.clone())
-                    .child(self.render_sessions(palette, cx))
-                    .child(self.render_model_section(palette, cx))
-                    .child(self.render_permission_section(palette, cx))
-                    .child(self.render_references_section(palette, cx))
-                    .child(self.render_interns_section(palette, cx)),
+                    .children(self.render_machine_sections(palette, cx)),
             )
+    }
+}
+
+impl SidebarView {
+    fn render_machine_sections(&self, palette: Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if let MachineChoice::Remote(machine) = self.remote.read(cx).selected().clone() {
+            return vec![
+                self.render_remote_workspaces(&machine, palette, cx),
+                self.render_remote_agents(&machine, palette, cx),
+            ];
+        }
+        vec![
+            self.render_workspaces(palette, cx).into_any_element(),
+            self.render_sessions(palette, cx).into_any_element(),
+            self.render_model_section(palette, cx).into_any_element(),
+            self.render_permission_section(palette, cx).into_any_element(),
+            self.render_references_section(palette, cx).into_any_element(),
+            self.render_interns_section(palette, cx).into_any_element(),
+        ]
     }
 }
 

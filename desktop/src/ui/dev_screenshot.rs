@@ -31,6 +31,21 @@ pub fn start(this: WeakEntity<StynxWindow>, window: &mut gpui_kit::Window, cx: &
         .detach();
 }
 
+pub fn parse_machine(machine: &str) -> crate::state::remote::MachineChoice {
+    match machine {
+        "local" => crate::state::remote::MachineChoice::Local,
+        alias => crate::state::remote::MachineChoice::Remote(alias.to_string()),
+    }
+}
+
+pub fn parse_choice(step: &str) -> Option<stynx_agent::permission::PromptChoice> {
+    match step {
+        "allow" => Some(stynx_agent::permission::PromptChoice::AllowOnce),
+        "deny" => Some(stynx_agent::permission::PromptChoice::Deny),
+        _ => None,
+    }
+}
+
 pub fn parse_view_mode(step: &str) -> Option<ViewMode> {
     match step {
         "chat" => Some(ViewMode::Chat),

@@ -11,8 +11,8 @@ use gpui_kit::{
     ParentElement as _, Render, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _,
 };
 
-use crate::state::app_state::{AppState, ViewMode};
-use crate::state::chat::ChatState;
+use crate::state::app_state::{AppState, ViewMode, extract_last_component};
+use crate::state::chat::{ChatState, RemoteAgent};
 use crate::ui::theme;
 use composer::Composer;
 use feed::FeedUi;
@@ -115,7 +115,7 @@ impl Render for ChatView {
 
         let empty = is_empty.then(|| match self.agent_empty.as_ref().filter(|_| in_agent_panel) {
             Some(render) => render(window, cx),
-            None => render_default_empty(palette).into_any_element(),
+            None => render_default_empty(palette, format_empty_note(self.chat.read(cx).remote())).into_any_element(),
         });
 
         v_flex()
@@ -143,7 +143,18 @@ fn render_trailing_row(trailing: Option<&Trailing>, prompts: &Entity<PromptsView
     }
 }
 
-fn render_default_empty(palette: theme::Palette) -> impl IntoElement {
+fn format_empty_note(remote: Option<&RemoteAgent>) -> String {
+    match remote {
+        Some(agent) => format!(
+            "Ask the agent on {} to read, change, or explain code in {}.",
+            agent.machine,
+            extract_last_component(&agent.workspace)
+        ),
+        None => "Ask Stynx to read, change, or explain code in this workspace.".to_string(),
+    }
+}
+
+fn render_default_empty(palette: theme::Palette, note: String) -> impl IntoElement {
     v_flex()
         .flex_1()
         .items_center()
@@ -155,6 +166,6 @@ fn render_default_empty(palette: theme::Palette) -> impl IntoElement {
             div()
                 .text_sm()
                 .text_color(palette.secondary)
-                .child("Ask Stynx to read, change, or explain code in this workspace."),
+                .child(note),
         )
 }
