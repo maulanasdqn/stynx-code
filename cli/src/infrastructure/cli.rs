@@ -1,4 +1,4 @@
-use clap::Parser;
+use clap::{Parser, Subcommand};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -9,7 +9,9 @@ use clap::Parser;
         stynx                          Interactive TUI\n  \
         stynx -p 'explain this'        One-shot query\n  \
         cat file.rs | stynx            Pipe mode\n  \
-        stynx --json -p 'list files'   JSON output mode"
+        stynx --json -p 'list files'   JSON output mode\n  \
+        stynx remote list              Show the stynx version on each SSH host\n  \
+        stynx remote install raspi     Install stynx on the SSH host raspi"
 )]
 pub struct Cli {
     #[arg(short, long, help = "One-shot prompt to send")]
@@ -36,8 +38,31 @@ pub struct Cli {
     #[arg(long, help = "Effort level: max, high, medium, low (enables thinking + effort)")]
     pub effort: Option<String>,
 
-    #[arg(long, help = "Main agent provider: claude, deepseek, qwen, mimo, openrouter, openai, or a configured intern name")]
+    #[arg(long, help = "Main agent provider: a provider id such as claude, openai, gemini, or ollama, or an intern name")]
     pub provider: Option<String>,
+
+    #[command(subcommand)]
+    pub command: Option<Command>,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum Command {
+    #[command(about = "Install and update stynx on other machines over SSH")]
+    Remote {
+        #[command(subcommand)]
+        action: RemoteAction,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum RemoteAction {
+    #[command(about = "List the hosts in ~/.ssh/config and the stynx version on each")]
+    List,
+    #[command(about = "Install or update stynx in ~/.stynx/bin on each host")]
+    Install {
+        #[arg(required = true, help = "Host names from ~/.ssh/config")]
+        hosts: Vec<String>,
+    },
 }
 
 impl Cli {

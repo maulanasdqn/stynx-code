@@ -51,6 +51,14 @@ jobs:
       - name: Wait for crates.io index
         run: sleep 30
 
+      - name: Publish stynx-remote
+        run: cargo publish -p stynx-remote --no-verify || echo "Already published, skipping"
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+      - name: Wait for crates.io index
+        run: sleep 30
+
       # Tier 3: the CLI binary (depends on everything)
       - name: Publish stynx-code (binary)
         run: cargo publish -p stynx-code --no-verify || echo "Already published, skipping"

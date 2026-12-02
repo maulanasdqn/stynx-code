@@ -2,6 +2,7 @@ mod engine_setup;
 mod infrastructure;
 mod logging;
 mod provider_choice;
+mod remote_command;
 mod session_start;
 mod tui;
 
@@ -15,7 +16,7 @@ use stynx_core::PermissionMode;
 
 use engine_setup::{EngineParts, EngineSet, build_base_registry, build_engine_set, build_permission_checker};
 use infrastructure::app_loop::run_loop;
-use infrastructure::cli::Cli;
+use infrastructure::cli::{Cli, Command};
 use infrastructure::event_renderer::render_error_box;
 use infrastructure::oneshot::run_oneshot;
 use infrastructure::pipe::run_pipe;
@@ -33,6 +34,11 @@ async fn main() {
     let cli = Cli::parse();
 
     start_tracing(&cli);
+
+    if let Some(Command::Remote { action }) = &cli.command {
+        let is_done = remote_command::run_remote_command(action).await;
+        std::process::exit(if is_done { 0 } else { 1 });
+    }
 
     let session_id: String = build_session_id();
     let _entered = tracing::info_span!("stynx", session_id = %session_id).entered();

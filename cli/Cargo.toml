@@ -17,6 +17,7 @@ stynx-core = { workspace = true }
 stynx-providers = { workspace = true }
 stynx-tools = { workspace = true }
 stynx-agent = { workspace = true }
+stynx-remote = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
