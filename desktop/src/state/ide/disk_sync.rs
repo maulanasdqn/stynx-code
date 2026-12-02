@@ -98,6 +98,7 @@ impl IdeState {
         }
         let editor = document.editor.clone();
         document.fingerprint = file.fingerprint;
+        document.reloaded_text = Some(content.clone());
         editor.update(cx, |editor, cx| editor.replace_all(content, window, cx));
         if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.key == path) {
             tab.dirty = false;

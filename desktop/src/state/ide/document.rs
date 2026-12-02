@@ -6,6 +6,7 @@ pub struct Document {
     pub editor: Entity<EditorState>,
     pub fingerprint: String,
     pub disk_fingerprint: Option<String>,
+    pub reloaded_text: Option<String>,
     pub version: i64,
     pub(super) _subscription: Subscription,
 }

@@ -97,6 +97,7 @@ impl IdeState {
                 editor,
                 fingerprint: file.fingerprint,
                 disk_fingerprint: None,
+                reloaded_text: None,
                 version: 1,
                 _subscription: subscription,
             })
@@ -129,10 +130,14 @@ impl IdeState {
 
     fn on_document_changed(&mut self, path: &str, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.iter_mut().find(|tab| tab.key == path) else { return };
+        let mut is_reload = false;
         if let TabContent::Text(document) = &mut tab.content {
             document.version += 1;
+            if let Some(reloaded) = document.reloaded_text.take() {
+                is_reload = document.editor.read(cx).value().as_ref() == reloaded.as_str();
+            }
         }
-        if !tab.dirty {
+        if !is_reload && !tab.dirty {
             tab.dirty = true;
             cx.notify();
         }
