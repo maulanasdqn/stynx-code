@@ -1,6 +1,6 @@
 [package]
 name = "stynx-desktop"
-version = "0.34.0"
+version = "0.35.0"
 edition = "2024"
 description = "Cross-platform desktop app for stynx (GPUI)"
 license = "MIT"

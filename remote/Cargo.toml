@@ -1,10 +1,11 @@
 [package]
 name = "stynx-remote"
-version = "0.34.0"
+version = "0.35.0"
 edition = "2024"
 description = "Remote machines for stynx-code: SSH hosts, the stynx serve daemon, agents, terminals, files, and git"
 license = "MIT"
 repository = "https://github.com/maulanasdqn/stynx-code"
+readme = "README.md"
 
 [dependencies]
 stynx-core = { workspace = true }

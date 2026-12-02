@@ -7593,7 +7593,7 @@ dependencies = [
 
 [[package]]
 name = "stynx-agent"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7616,7 +7616,7 @@ dependencies = [
 
 [[package]]
 name = "stynx-code"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "arboard",
  "async-trait",
@@ -7641,7 +7641,7 @@ dependencies = [
 
 [[package]]
 name = "stynx-core"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -7656,7 +7656,7 @@ dependencies = [
 
 [[package]]
 name = "stynx-desktop"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
@@ -7681,7 +7681,7 @@ dependencies = [
 
 [[package]]
 name = "stynx-providers"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -7698,7 +7698,7 @@ dependencies = [
 
 [[package]]
 name = "stynx-remote"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "base64 0.22.1",
  "glob",
@@ -7720,7 +7720,7 @@ dependencies = [
 
 [[package]]
 name = "stynx-tools"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "async-trait",
  "crossterm",
