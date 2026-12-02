@@ -1,5 +1,6 @@
 mod replies;
 mod terminal_stream;
+mod workspace_replies;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -13,6 +14,7 @@ use tokio::task::JoinHandle;
 use super::registry::AgentRegistry;
 use crate::protocol::{Reply, Request, RequestFrame, ServerFrame, write_frame};
 use replies::build_reply;
+use workspace_replies::{FileWatches, WorkspaceCall};
 
 type Watches = Arc<Mutex<HashMap<String, u64>>>;
 type FrameSender = mpsc::UnboundedSender<Outgoing>;
@@ -26,6 +28,7 @@ struct Connection {
     registry: Arc<AgentRegistry>,
     watches: Watches,
     streams: Mutex<HashMap<u32, JoinHandle<()>>>,
+    file_watches: FileWatches,
     frames: FrameSender,
 }
 
@@ -41,7 +44,13 @@ pub(super) async fn run_connection(stream: UnixStream, registry: Arc<AgentRegist
     let (read_half, write_half) = stream.into_split();
     let (frames, frame_receiver) = mpsc::unbounded_channel();
     let writer = tokio::spawn(write_frames(write_half, frame_receiver));
-    let connection = Connection { registry, watches: Watches::default(), streams: Mutex::default(), frames };
+    let connection = Connection {
+        registry,
+        watches: Watches::default(),
+        streams: Mutex::default(),
+        file_watches: FileWatches::default(),
+        frames,
+    };
     let forwarder = tokio::spawn(forward_frames(
         connection.registry.subscribe(),
         connection.frames.clone(),
@@ -71,6 +80,9 @@ impl Connection {
             Request::ResizeTerminal { terminal_id, columns, lines } => {
                 self.resize_terminal(terminal_id, crate::terminal::TerminalSize { columns, lines });
             }
+            Request::Workspace { workspace, request } => self.answer_workspace_request(id, WorkspaceCall { workspace, request }),
+            Request::WatchFiles { workspace } => self.watch_files(id, workspace),
+            Request::UnwatchFiles { workspace } => self.unwatch_files(&workspace),
             request => self.send_reply(id, build_reply(&self.registry, request)),
         }
     }

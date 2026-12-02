@@ -156,6 +156,7 @@ impl RemoteState {
         match event {
             MachineEvent::AgentsChanged { agents } => entry.agents = agents,
             MachineEvent::TerminalsChanged { terminals } => entry.terminals = terminals,
+            MachineEvent::FilesChanged { .. } => return,
             MachineEvent::WorkspacesChanged { workspaces } => {
                 entry.workspaces = workspaces;
                 self.open_first_workspace(machine, cx);

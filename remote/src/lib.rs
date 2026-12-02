@@ -16,7 +16,9 @@ pub mod workspace;
 
 pub use agent_host::{HostOptions, run_agent_host};
 pub use binary::{BINARY_DIR_ENV, fetch_stynx_binary};
-pub use client::{MachineEvent, MachineEvents, MachineLink, MachineTarget, TerminalSink, connect_machine};
+pub use client::{
+    MachineEvent, MachineEvents, MachineLink, MachineTarget, RemoteWorkspace, TerminalSink, connect_machine,
+};
 pub use error::RemoteError;
 pub use install::{InstallReport, install_stynx};
 pub use platform::{Architecture, OperatingSystem, Platform};

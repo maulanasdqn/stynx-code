@@ -1,3 +1,5 @@
+mod workspace_requests;
+
 use base64::Engine as _;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -5,7 +7,11 @@ use stynx_agent::host::AgentEvent;
 use stynx_agent::permission::PromptChoice;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _, AsyncWrite, AsyncWriteExt as _};
 
-pub const PROTOCOL_VERSION: u32 = 3;
+use crate::git::{GitDiff, GitStatus};
+use crate::workspace::{FileContent, FileNode, SaveResult, SearchResult};
+pub use workspace_requests::WorkspaceRequest;
+
+pub const PROTOCOL_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -99,6 +105,9 @@ pub enum Request {
     WriteTerminal { terminal_id: u32, bytes: String },
     ResizeTerminal { terminal_id: u32, columns: u16, lines: u16 },
     CloseTerminal { terminal_id: u32 },
+    Workspace { workspace: String, request: WorkspaceRequest },
+    WatchFiles { workspace: String },
+    UnwatchFiles { workspace: String },
     Shutdown,
 }
 
@@ -118,6 +127,13 @@ pub enum Reply {
     History { events: Vec<AgentEvent>, sequence: u64 },
     Terminals { terminals: Vec<TerminalSummary> },
     TerminalOpened { terminal: TerminalSummary },
+    Entries { entries: Vec<FileNode> },
+    File { file: FileContent },
+    Saved { result: SaveResult },
+    Files { files: Vec<String> },
+    Found { result: SearchResult },
+    GitStatus { status: GitStatus },
+    GitDiff { diff: GitDiff },
     Done,
     Failed { message: String },
 }
@@ -132,6 +148,7 @@ pub enum ServerFrame {
     TerminalsChanged { terminals: Vec<TerminalSummary> },
     TerminalOutput { terminal_id: u32, bytes: String },
     TerminalExited { terminal_id: u32 },
+    FilesChanged { workspace: String, paths: Vec<String> },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

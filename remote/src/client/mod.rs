@@ -1,3 +1,4 @@
+mod remote_workspace;
 mod terminals;
 mod transport;
 
@@ -12,6 +13,7 @@ use crate::protocol::{
     AgentRequest, AgentSummary, MachineHello, PROTOCOL_VERSION, PermissionAnswer, Reply, Request, TerminalSummary,
 };
 use crate::status::STYNX_VERSION;
+pub use remote_workspace::RemoteWorkspace;
 pub use terminals::TerminalSink;
 use transport::{Transport, open_transport};
 
@@ -37,6 +39,7 @@ pub enum MachineEvent {
     AgentsChanged { agents: Vec<AgentSummary> },
     WorkspacesChanged { workspaces: Vec<String> },
     TerminalsChanged { terminals: Vec<TerminalSummary> },
+    FilesChanged { workspace: String, paths: Vec<String> },
     Agent { agent_id: String, sequence: u64, event: AgentEvent },
     Disconnected { reason: String },
 }

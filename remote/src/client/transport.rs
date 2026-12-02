@@ -124,6 +124,7 @@ fn apply_frame(frame: ServerFrame, parts: &ReaderParts) -> Option<MachineEvent> 
         ServerFrame::AgentsChanged { agents } => Some(MachineEvent::AgentsChanged { agents }),
         ServerFrame::WorkspacesChanged { workspaces } => Some(MachineEvent::WorkspacesChanged { workspaces }),
         ServerFrame::TerminalsChanged { terminals } => Some(MachineEvent::TerminalsChanged { terminals }),
+        ServerFrame::FilesChanged { workspace, paths } => Some(MachineEvent::FilesChanged { workspace, paths }),
         ServerFrame::AgentEvent { agent_id, sequence, event } => Some(MachineEvent::Agent { agent_id, sequence, event }),
     }
 }
