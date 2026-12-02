@@ -1,7 +1,8 @@
 use std::path::Path;
 
-use super::cli::{run_git, has_head, find_repo_root, run};
-use crate::application::workspace::root::WorkspaceRoot;
+use super::changes::GitAction;
+use super::cli::{find_repo_root, has_head, run, run_git};
+use crate::workspace::WorkspaceRoot;
 
 fn resolve_repo_root(workspace: &Path) -> Result<std::path::PathBuf, String> {
     find_repo_root(workspace).ok_or_else(|| "not a git repository".to_string())
@@ -12,6 +13,15 @@ fn with_paths<'a>(base: &[&'a str], paths: &'a [String]) -> Vec<&'a str> {
     args.push("--");
     args.extend(paths.iter().map(String::as_str));
     args
+}
+
+pub fn apply_action(workspace: &Path, action: &GitAction) -> Result<(), String> {
+    match action {
+        GitAction::Stage { paths } => stage(workspace, paths),
+        GitAction::Unstage { paths } => unstage(workspace, paths),
+        GitAction::Discard { paths } => discard(workspace, paths),
+        GitAction::Commit { message } => commit(workspace, message),
+    }
 }
 
 pub fn stage(workspace: &Path, paths: &[String]) -> Result<(), String> {
@@ -30,12 +40,12 @@ pub fn discard(workspace: &Path, paths: &[String]) -> Result<(), String> {
     let sandbox = WorkspaceRoot::new(&root.to_string_lossy())?;
     let mut tracked = Vec::new();
     for path in paths {
-        let known = run_git(&root, &["ls-files", "--error-unmatch", "--", path]).is_ok_and(|o| o.status.success());
+        let known = run_git(&root, &["ls-files", "--error-unmatch", "--", path]).is_ok_and(|output| output.status.success());
         if known {
             tracked.push(path.clone());
         } else {
             let absolute = sandbox.resolve(path)?;
-            std::fs::remove_file(absolute).map_err(|e| format!("{path}: {e}"))?;
+            std::fs::remove_file(absolute).map_err(|err| format!("{path}: {err}"))?;
         }
     }
     if !tracked.is_empty() {
@@ -55,7 +65,7 @@ pub fn commit(workspace: &Path, message: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::application::git::{diff::load_diff, status::load_status};
+    use crate::git::{diff::load_diff, status::load_status};
 
     fn create_repo() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();

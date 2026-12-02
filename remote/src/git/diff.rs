@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use super::cli::{run_git, find_repo_root};
-use crate::application::workspace::root::WorkspaceRoot;
-use crate::domain::ide_git::GitDiff;
+use super::changes::GitDiff;
+use crate::workspace::WorkspaceRoot;
 
 const DIFF_CAP: usize = 2 * 1024 * 1024;
 
@@ -14,7 +14,7 @@ pub fn load_diff(workspace: &Path, path: &str, staged: bool) -> Result<GitDiff, 
     let root = find_repo_root(workspace).ok_or("not a git repository")?;
     let absolute = WorkspaceRoot::new(&root.to_string_lossy())?.resolve(path)?;
     let show = |spec: String| -> Vec<u8> {
-        run_git(&root, &["show", &spec]).ok().filter(|o| o.status.success()).map(|o| o.stdout).unwrap_or_default()
+        run_git(&root, &["show", &spec]).ok().filter(|output| output.status.success()).map(|output| output.stdout).unwrap_or_default()
     };
     let (original, modified) = if staged {
         (show(format!("HEAD:{path}")), show(format!(":{path}")))

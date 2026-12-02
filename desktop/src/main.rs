@@ -39,6 +39,7 @@ impl LaunchOptions {
 
 fn main() {
     let _runtime = runtime::get_runtime().enter();
+    stynx_remote::git::set_path_finder(application::env_path::detect_login_path);
     let launch = LaunchOptions::parse(std::env::args().skip(1));
 
     gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(|cx: &mut App| {

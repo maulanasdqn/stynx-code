@@ -1,7 +1,7 @@
 use gpui_kit::component::input::{EditorState, InputEvent};
 use gpui_kit::{AppContext as _, Context, Entity, Subscription, Window};
 
-use crate::application::workspace::fs_ops;
+use stynx_remote::workspace::{FileContent, files};
 use crate::runtime;
 
 use super::{Document, IdeEvent, IdeState, Tab, TabContent, detect_language, extract_name};
@@ -55,7 +55,7 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let read = {
                 let path = path.clone();
-                runtime::run_blocking(move || fs_ops::read(&root, &path)).await
+                runtime::run_blocking(move || files::read(&root, &path)).await
             };
             let _ = window_handle.update(cx, |_, window, cx| {
                 this.update(cx, |ide, cx| match read {
@@ -75,7 +75,7 @@ impl IdeState {
     fn insert_tab(
         &mut self,
         path: String,
-        file: crate::domain::ide_fs::FileContent,
+        file: FileContent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

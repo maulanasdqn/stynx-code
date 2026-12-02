@@ -17,9 +17,8 @@ use gpui_kit::{
     AnyWindowHandle, Context, Entity, EventEmitter, SharedString, Subscription, Task, Window,
 };
 
-use crate::application::workspace::{root::WorkspaceRoot, watch::WorkspaceWatcher};
-use crate::domain::ide_fs::FileNode;
-use crate::domain::ide_git::GitStatus;
+use stynx_remote::git::GitStatus;
+use stynx_remote::workspace::{FileNode, WorkspaceRoot, WorkspaceWatcher};
 use crate::state::app_state::{AppEvent, AppState};
 use crate::state::chat::{ChatEvent, ChatState};
 

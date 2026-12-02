@@ -4,7 +4,7 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 use super::root::WorkspaceRoot;
-use crate::domain::ide_fs::{FileContent, FileNode, SaveResult};
+use super::entries::{FileContent, FileNode, FileUpdate, SaveResult};
 
 pub const READ_CAP: u64 = 5 * 1024 * 1024;
 const HIDDEN_DIRS: [&str; 3] = [".git", ".DS_Store", ".hg"];
@@ -32,7 +32,9 @@ pub fn list_dir(root: &WorkspaceRoot, relative: &str) -> Result<Vec<FileNode>, S
             })
         })
         .collect();
-    nodes.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    nodes.sort_by(|left, right| {
+        right.is_dir.cmp(&left.is_dir).then_with(|| left.name.to_lowercase().cmp(&right.name.to_lowercase()))
+    });
     Ok(nodes)
 }
 
@@ -57,14 +59,15 @@ pub fn read(root: &WorkspaceRoot, relative: &str) -> Result<FileContent, String>
     }
 }
 
-pub fn save(root: &WorkspaceRoot, relative: &str, content: &str, expected: &str) -> Result<SaveResult, String> {
+pub fn save(root: &WorkspaceRoot, update: &FileUpdate) -> Result<SaveResult, String> {
+    let FileUpdate { path: relative, content, expected } = update;
     let path = root.resolve(relative)?;
     let current = match std::fs::read(&path) {
         Ok(bytes) => compute_fingerprint(&bytes),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(error) => return Err(error.to_string()),
     };
-    if current != expected {
+    if &current != expected {
         return Ok(SaveResult { path: relative.to_string(), fingerprint: current, conflict: true });
     }
     if content.len() as u64 > READ_CAP {
@@ -143,7 +146,8 @@ mod tests {
         let (dir, root) = create_workspace();
         let read = read(&root, "a.txt").unwrap();
         std::fs::write(dir.path().join("a.txt"), "changed elsewhere").unwrap();
-        let result = save(&root, "a.txt", "mine", &read.fingerprint).unwrap();
+        let update = FileUpdate { path: "a.txt".into(), content: "mine".into(), expected: read.fingerprint };
+        let result = save(&root, &update).unwrap();
         assert!(result.conflict);
         assert_eq!(std::fs::read_to_string(dir.path().join("a.txt")).unwrap(), "changed elsewhere");
     }
@@ -152,7 +156,8 @@ mod tests {
     fn test_save_writes_and_refreshes_fingerprint() {
         let (dir, root) = create_workspace();
         let read = read(&root, "a.txt").unwrap();
-        let result = save(&root, "a.txt", "updated", &read.fingerprint).unwrap();
+        let update = FileUpdate { path: "a.txt".into(), content: "updated".into(), expected: read.fingerprint };
+        let result = save(&root, &update).unwrap();
         assert!(!result.conflict);
         assert_eq!(result.fingerprint, compute_fingerprint(b"updated"));
         assert_eq!(std::fs::read_to_string(dir.path().join("a.txt")).unwrap(), "updated");

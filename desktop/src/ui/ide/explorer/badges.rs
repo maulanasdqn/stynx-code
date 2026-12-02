@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::domain::ide_git::GitStatus;
+use stynx_remote::git::GitStatus;
 use crate::state::ide::extract_parent;
 use crate::ui::theme::Palette;
 
@@ -44,7 +44,7 @@ pub(super) fn get_badge_color(badge: char, palette: Palette) -> gpui_kit::Hsla {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::ide_git::GitEntry;
+    use stynx_remote::git::GitEntry;
 
     #[test]
     fn test_badges_mark_files_and_parent_folders() {

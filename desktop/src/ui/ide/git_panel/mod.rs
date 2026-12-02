@@ -5,7 +5,7 @@ mod view;
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Window};
 
-use crate::application::git::ops;
+use stynx_remote::git::ops;
 use crate::state::ide::{IdeState, extract_name};
 use crate::ui::dialogs::confirm_destructive;
 

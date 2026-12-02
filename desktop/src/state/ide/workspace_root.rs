@@ -5,7 +5,7 @@ use std::time::Duration;
 use futures::StreamExt as _;
 use gpui_kit::{AnyWindowHandle, AsyncApp, Context, SharedString, WeakEntity};
 
-use crate::application::workspace::{root::WorkspaceRoot, watch::WorkspaceWatcher};
+use stynx_remote::workspace::{WorkspaceRoot, WorkspaceWatcher};
 
 use super::{IdeEvent, IdeState};
 

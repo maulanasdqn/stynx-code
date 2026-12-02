@@ -13,7 +13,7 @@ use gpui_kit::{
     ParentElement as _, Render, Styled as _, Subscription, Task, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use crate::application::workspace::search::{self, SearchFile, SearchResult};
+use stynx_remote::workspace::search::{self, SearchFile, SearchQuery, SearchResult};
 use crate::runtime;
 use crate::state::ide::IdeState;
 use crate::ui::theme::{self, Palette};
@@ -73,7 +73,7 @@ impl SearchPanel {
         cx.notify();
         self._search = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(DEBOUNCE).await;
-            let found = runtime::run_blocking(move || search::search(&root, &query, case_sensitive, regex)).await;
+            let found = runtime::run_blocking(move || search::search(&root, &SearchQuery { text: query, is_case_sensitive: case_sensitive, is_regex: regex })).await;
             this.update(cx, |panel, cx| {
                 panel.busy = false;
                 match found {

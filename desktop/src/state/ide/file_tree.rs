@@ -3,8 +3,7 @@ use std::sync::Arc;
 
 use gpui_kit::{Context, Window};
 
-use crate::application::workspace::{fs_ops, index};
-use crate::domain::ide_fs::FileNode;
+use stynx_remote::workspace::{FileNode, files, index};
 use crate::runtime;
 
 use super::workspace_root::open_in_window;
@@ -24,7 +23,7 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let listing = {
                 let dir = dir.clone();
-                runtime::run_blocking(move || fs_ops::list_dir(&root, &dir)).await
+                runtime::run_blocking(move || files::list_dir(&root, &dir)).await
             };
             this.update(cx, |ide, cx| match listing {
                 Ok(nodes) => {
@@ -86,7 +85,7 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let created = {
                 let path = path.clone();
-                runtime::run_blocking(move || fs_ops::create(&root, &path, is_dir)).await
+                runtime::run_blocking(move || files::create(&root, &path, is_dir)).await
             };
             let ok = this
                 .update(cx, |ide, cx| match created {
@@ -115,7 +114,7 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let renamed = {
                 let (from, to) = (from.clone(), to.clone());
-                runtime::run_blocking(move || fs_ops::rename(&root, &from, &to)).await
+                runtime::run_blocking(move || files::rename(&root, &from, &to)).await
             };
             this.update(cx, |ide, cx| match renamed {
                 Ok(()) => {
@@ -134,7 +133,7 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let deleted = {
                 let path = path.clone();
-                runtime::run_blocking(move || fs_ops::delete(&root, &path)).await
+                runtime::run_blocking(move || files::delete(&root, &path)).await
             };
             this.update(cx, |ide, cx| match deleted {
                 Ok(()) => {

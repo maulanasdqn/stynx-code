@@ -1,6 +1,6 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct GitEntry {
     pub path: String,
@@ -8,7 +8,7 @@ pub struct GitEntry {
     pub status: String,
 }
 
-#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct GitStatus {
     pub is_repo: bool,
@@ -22,7 +22,7 @@ pub struct GitStatus {
     pub conflicted: Vec<GitEntry>,
 }
 
-#[derive(Serialize, Clone, Debug, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct GitDiff {
     pub path: String,
@@ -31,4 +31,13 @@ pub struct GitDiff {
     pub modified: String,
     pub binary: bool,
     pub too_large: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum GitAction {
+    Stage { paths: Vec<String> },
+    Unstage { paths: Vec<String> },
+    Discard { paths: Vec<String> },
+    Commit { message: String },
 }

@@ -3,8 +3,7 @@ use std::time::Duration;
 use gpui_kit::component::diff::{DiffFile, DiffState};
 use gpui_kit::{AppContext as _, Context};
 
-use crate::application::git;
-use crate::domain::ide_git::{GitDiff, GitStatus};
+use stynx_remote::git::{self, GitDiff, GitStatus};
 use crate::runtime;
 
 use super::{IdeState, Tab, TabContent, detect_language, extract_name};

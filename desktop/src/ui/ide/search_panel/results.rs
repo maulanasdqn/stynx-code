@@ -6,7 +6,7 @@ use gpui_kit::{
 };
 
 use super::SearchPanel;
-use crate::application::workspace::search::{SearchFile, SearchMatch};
+use stynx_remote::workspace::{SearchFile, SearchMatch};
 use crate::state::ide::extract_name;
 use crate::ui::theme::Palette;
 

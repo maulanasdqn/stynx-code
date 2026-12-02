@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::cli::{find_repo_root, run};
-use crate::domain::ide_git::{GitEntry, GitStatus};
+use super::changes::{GitEntry, GitStatus};
 
 pub fn load_status(workspace: &Path) -> Result<GitStatus, String> {
     let Some(root) = find_repo_root(workspace) else {
@@ -12,7 +12,7 @@ pub fn load_status(workspace: &Path) -> Result<GitStatus, String> {
     status.is_repo = true;
     status.prefix = workspace
         .strip_prefix(&root)
-        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .map(|relative| relative.to_string_lossy().replace('\\', "/"))
         .unwrap_or_default();
     Ok(status)
 }
@@ -67,8 +67,8 @@ fn apply_header(status: &mut GitStatus, rest: &str) {
         }
     } else if let Some(ab) = rest.strip_prefix("branch.ab ") {
         let mut nums = ab.split_whitespace();
-        status.ahead = nums.next().and_then(|s| s.strip_prefix('+')?.parse().ok());
-        status.behind = nums.next().and_then(|s| s.strip_prefix('-')?.parse().ok());
+        status.ahead = nums.next().and_then(|count| count.strip_prefix('+')?.parse().ok());
+        status.behind = nums.next().and_then(|count| count.strip_prefix('-')?.parse().ok());
     }
 }
 

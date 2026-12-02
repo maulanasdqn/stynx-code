@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use super::{GitPanel, Section};
-use crate::domain::ide_git::GitEntry;
+use stynx_remote::git::GitEntry;
 use crate::state::ide::{IdeState, extract_name, extract_parent};
 use crate::ui::TooltipText as _;
 use crate::ui::theme::Palette;

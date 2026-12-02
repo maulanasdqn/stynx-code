@@ -1,6 +1,5 @@
 pub mod dispatch;
 pub mod env_path;
-pub mod git;
 pub mod interns;
 pub mod lsp;
 pub mod machines;
@@ -8,4 +7,3 @@ pub mod mcp;
 pub mod providers;
 pub mod replay;
 pub mod session;
-pub mod workspace;

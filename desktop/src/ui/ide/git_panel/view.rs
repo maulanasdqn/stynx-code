@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 
 use super::{GitPanel, Section};
-use crate::domain::ide_git::GitStatus;
+use stynx_remote::git::GitStatus;
 use crate::ui::theme::{self, Palette};
 
 impl Render for GitPanel {

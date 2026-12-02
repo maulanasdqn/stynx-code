@@ -2,6 +2,7 @@ mod agent_host;
 mod binary;
 mod client;
 mod error;
+pub mod git;
 mod install;
 mod platform;
 mod protocol;
@@ -11,6 +12,7 @@ mod ssh;
 mod ssh_config;
 mod status;
 pub mod terminal;
+pub mod workspace;
 
 pub use agent_host::{HostOptions, run_agent_host};
 pub use binary::{BINARY_DIR_ENV, fetch_stynx_binary};

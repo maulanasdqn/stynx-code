@@ -4,7 +4,7 @@ use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::{FontWeight, IntoElement, ParentElement as _, Styled as _, div, prelude::FluentBuilder as _};
 
 use super::{GitPanel, Section};
-use crate::domain::ide_git::GitEntry;
+use stynx_remote::git::GitEntry;
 use crate::ui::theme::Palette;
 
 impl GitPanel {

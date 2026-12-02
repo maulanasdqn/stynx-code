@@ -46,14 +46,11 @@ alacritty_terminal = "0.26"
 anyhow = { workspace = true }
 base64 = { workspace = true }
 futures = { workspace = true }
-ignore = "0.4"
-notify = "8"
 regex = { workspace = true }
 lsp-types = { version = "0.97", features = ["proposed"] }
 reqwest = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-sha2 = { workspace = true }
 similar = "2"
 tokio = { workspace = true }
 tracing = { workspace = true }

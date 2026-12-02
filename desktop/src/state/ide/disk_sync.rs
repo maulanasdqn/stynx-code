@@ -1,6 +1,6 @@
 use gpui_kit::{Context, Window};
 
-use crate::application::workspace::fs_ops;
+use stynx_remote::workspace::{FileContent, FileUpdate, files};
 use crate::runtime;
 
 use super::{IdeEvent, IdeState, TabContent, extract_name};
@@ -20,7 +20,7 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let saved = {
                 let path = path.clone();
-                runtime::run_blocking(move || fs_ops::save(&root, &path, &content, &expected)).await
+                runtime::run_blocking(move || files::save(&root, &FileUpdate { path, content, expected })).await
             };
             this.update(cx, |ide, cx| match saved {
                 Ok(result) if result.conflict => {
@@ -65,7 +65,7 @@ impl IdeState {
         cx.spawn(async move |this, cx| {
             let read = {
                 let path = path.clone();
-                runtime::run_blocking(move || fs_ops::read(&root, &path)).await
+                runtime::run_blocking(move || files::read(&root, &path)).await
             };
             let _ = window.update(cx, |_, window, cx| {
                 this.update(cx, |ide, cx| ide.apply_disk_read(&path, read, &known, window, cx))
@@ -77,7 +77,7 @@ impl IdeState {
     fn apply_disk_read(
         &mut self,
         path: &str,
-        read: Result<crate::domain::ide_fs::FileContent, String>,
+        read: Result<FileContent, String>,
         known: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
